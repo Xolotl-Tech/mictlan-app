@@ -202,7 +202,7 @@ func TestAttackFlood(t *testing.T) {
 	b.m.Login(b.now, "SSH0", "root", "203.0.0.0")
 	b.want("Entraron por SSH0 tras fallar varias veces", "Acceso nuevo por SSH0")
 	for i := range 20000 {
-		b.m.WebRequest(b.now, "a", fmt.Sprint(i), 1)
+		b.m.WebRequest(b.now, "a", webHit{ip: fmt.Sprint(i), score: 1, status: 404})
 	}
 	if n := len(b.m.web.hits); n > maxKeys {
 		t.Fatalf("memoria sin límite: %d claves", n)
@@ -225,21 +225,22 @@ func TestWeb(t *testing.T) {
 		{line("127.0.0.1", "GET / HTTP/2.0", "200", ` "1.1.1.1, 203.0.113.77"`), "203.0.113.77", 0},
 		{line("127.0.0.1", "GET / HTTP/2.0", "200", ""), "127.0.0.1", 0},
 	} {
-		if ip, score, ok := parseWeb(c.line); !ok || ip != c.ip || score != c.score {
-			t.Errorf("%s: %s %d %v", c.line, ip, score, ok)
+		if h, ok := parseWeb(c.line); !ok || h.ip != c.ip || h.score != c.score {
+			t.Errorf("%s: %+v %v", c.line, h, ok)
 		}
 	}
 	b := newBench(t)
 	for range 10 {
-		b.m.WebRequest(b.now, "tienda.mx", "127.0.0.1", 4)
+		b.m.WebRequest(b.now, "tienda.mx", webHit{ip: "127.0.0.1", score: 4, status: 404})
 	}
+	b.run(time.Minute)
 	al, _ := b.a.Snapshot()
 	if len(al) != 1 || al[0].IP != "" || !strings.Contains(al[0].Body, "Cloudflare") {
 		t.Fatalf("%+v", al)
 	}
 	b.take()
 	for range 1300 {
-		b.m.WebRequest(b.now, "tienda.mx", "203.0.113.1", 0)
+		b.m.WebRequest(b.now, "tienda.mx", webHit{ip: "203.0.113.1"})
 	}
 	b.want("Tráfico fuera de lo normal")
 }

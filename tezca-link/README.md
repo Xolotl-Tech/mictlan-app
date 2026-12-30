@@ -51,6 +51,22 @@ disco, CPU y memoria, cortes de internet, contraseñas fallidas y accesos nuevos
 por SSH, contraseñas fallidas en aaPanel, bloqueos de fail2ban y tráfico raro en
 los sitios. No depende de que el panel funcione.
 
+### Escaneos
+
+Muchos bots prueban direcciones como `/.env` en busca de claves. La alerta llega
+cuando el escaneo se calma, a los tres minutos y medio como mucho, y dice cómo
+terminó: no encontraron nada, revisa una dirección o falta comprobar.
+
+Si el sitio le contestó «200» al bot, tezca-link pide ese archivo al servidor web
+de esta misma máquina y lo compara con lo que contesta a una dirección que no
+existe. Nunca repite un ataque ni pide nada que ejecute código, y no guarda ni
+muestra el contenido. Hace hasta 60 comprobaciones por sitio y hora, que salen
+en el registro como `tezca-link-…`.
+
+Un archivo expuesto es una alerta urgente aparte. Basta con que lo pidan una vez,
+y no se puede apagar. Solo se comprueba lo que un bot pide: no es una revisión
+completa del sitio.
+
 Lo que no puede ver:
 
 - El servidor apagado: lo nota la app cuando deja de responder. Para un correo

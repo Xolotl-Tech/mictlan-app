@@ -39,7 +39,33 @@ func RunMonitor(ctx context.Context, a *Alerts) {
 
 	events := make(chan func(*Monitor, time.Time), 256)
 	go followSSH(ctx, events)
-	go followFiles(ctx, events)
+	c := newChecker()
+	go followFiles(ctx, c.agent, events)
+	jobs := make(chan [2]string, 256)
+	m.check = func(site, file string) bool {
+		select {
+		case jobs <- [2]string{site, file}:
+			return true
+		default:
+			return false
+		}
+	}
+	// De una en una: comprobar no debe cargar un sitio que ya está atacado.
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case j := <-jobs:
+				f := c.check(ctx, j[0], j[1])
+				select {
+				case events <- func(m *Monitor, _ time.Time) { m.Checked(j[0], j[1], f) }:
+				case <-ctx.Done():
+				}
+				time.Sleep(time.Second)
+			}
+		}
+	}()
 	go followAaPanel(ctx, events)
 	samples := make(chan sample)
 	go func() {
@@ -225,24 +251,30 @@ func followSSH(ctx context.Context, out chan<- func(*Monitor, time.Time)) {
 
 // Lo que buscan los programas que barren sitios en busca de fallos.
 var (
-	reRequest = regexp.MustCompile(`^(\S+) .*?"([A-Z]+) (\S+)[^"]*" (\d{3}) `)
-	reProbe   = regexp.MustCompile(`(?i)/\.(env|git|aws|ssh)|wp-config|\.\./|%2e%2e|union(\+|%20|\s)+(all(\+|%20|\s)+)?select|/etc/passwd|(<|%3c)script|/cgi-bin/|phpunit|eval-stdin|\.(sql|bak)(\?|$)`)
+	reRequest = regexp.MustCompile(`^(\S+) .*?"([A-Z]+) (\S+)(?: [^"]*)?" (\d{3})(?: (\d+|-))?(?: |$)`)
+	reProbe   = regexp.MustCompile(`(?i)/\.(env|git|aws|ssh)|wp-config|\.\./|%2e%2e|union(\+|%20|\s)+(all(\+|%20|\s)+)?select|/etc/passwd|(<|%3c)script|/cgi-bin/|phpunit|eval-stdin|` + backupFile)
 	reLogin   = regexp.MustCompile(`(?i)/(wp-login|xmlrpc)\.php`)
 	reForward = regexp.MustCompile(`"([0-9a-fA-F:., ]+)"\s*$`)
 )
 
-func parseWeb(line string) (ip string, score int, ok bool) {
+func parseWeb(line string) (h webHit, ok bool) {
 	f := reRequest.FindStringSubmatch(line)
 	if f == nil {
-		return "", 0, false
+		return h, false
 	}
-	ip = f[1]
-	if blockable(ip) == "" {
+	h.ip, h.head, h.size = f[1], f[2] == "HEAD", -1
+	h.status, _ = strconv.Atoi(f[4])
+	if f[5] == "-" {
+		h.size = 0
+	} else if n, err := strconv.ParseInt(f[5], 10, 64); err == nil {
+		h.size = n
+	}
+	if blockable(h.ip) == "" {
 		// Detrás de un proxy, el visitante es el último que añadió el proxy.
 		if x := reForward.FindStringSubmatch(line); x != nil {
 			parts := strings.Split(x[1], ",")
 			if last := strings.TrimSpace(parts[len(parts)-1]); net.ParseIP(last) != nil {
-				ip = last
+				h.ip = last
 			}
 		}
 	}
@@ -250,15 +282,18 @@ func parseWeb(line string) (ip string, score int, ok bool) {
 	if p, err := url.PathUnescape(path); err == nil {
 		path += " " + p
 	}
+	login := reLogin.FindStringSubmatch(path)
 	switch {
 	case reProbe.MatchString(path):
-		score = 4
-	case f[2] == "POST" && reLogin.MatchString(path):
-		score = 2
-	case f[4] == "401" || f[4] == "403" || f[4] == "404":
-		score = 1
+		h.score = 4
+		h.file = secretPath(f[3])
+	case f[2] == "POST" && login != nil:
+		h.score = 2
+		h.login = strings.ToLower(login[1])
+	case h.status == 401 || h.status == 403 || h.status == 404:
+		h.score = 1
 	}
-	return ip, score, true
+	return h, true
 }
 
 var webLogs = []string{
@@ -319,7 +354,8 @@ func (t *tail) read(path string) []string {
 	return strings.Split(string(data[:end-1]), "\n")
 }
 
-func followFiles(ctx context.Context, out chan<- func(*Monitor, time.Time)) {
+// own marca las peticiones propias, que no son de un visitante.
+func followFiles(ctx context.Context, own string, out chan<- func(*Monitor, time.Time)) {
 	_, err := exec.LookPath("journalctl")
 	noJournal := err != nil
 	tails := map[string]*tail{}
@@ -354,21 +390,20 @@ func followFiles(ctx context.Context, out chan<- func(*Monitor, time.Time)) {
 				if strings.Contains(filepath.Base(path), "error") {
 					continue
 				}
-				type hit struct {
-					ip    string
-					score int
-				}
-				var hits []hit
+				var hits []webHit
 				for _, l := range lines(path) {
-					if ip, score, ok := parseWeb(l); ok {
-						hits = append(hits, hit{ip, score})
+					if strings.Contains(l, own) {
+						continue
+					}
+					if h, ok := parseWeb(l); ok {
+						hits = append(hits, h)
 					}
 				}
 				if len(hits) > 0 {
 					site := siteName(path)
 					out <- func(m *Monitor, now time.Time) {
 						for _, h := range hits {
-							m.WebRequest(now, site, h.ip, h.score)
+							m.WebRequest(now, site, h)
 						}
 					}
 				}

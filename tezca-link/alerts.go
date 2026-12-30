@@ -23,7 +23,9 @@ const (
 	kindCPU     = "cpu"
 	kindMemory  = "memory"
 	kindOutage  = "outage"
-	kindTest    = "test" // no se puede apagar
+	// Estos dos no se pueden apagar.
+	kindExposed = "exposed"
+	kindTest    = "test"
 )
 
 var kinds = []string{kindOutage, kindAttack, kindLogin, kindService, kindDisk, kindCPU, kindMemory}

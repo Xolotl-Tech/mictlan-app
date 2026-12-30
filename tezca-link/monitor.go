@@ -38,13 +38,18 @@ type Monitor struct {
 	web       *window
 	traffic   *window
 	bans      *window
+	scans     map[string]*scan // por sitio y origen
+	sites     map[string]*siteChecks
+	// Encarga comprobar un archivo; el resultado vuelve por Checked.
+	check func(site, file string) bool
 }
 
 func NewMonitor(a *Alerts, now time.Time) *Monitor {
 	return &Monitor{a: a, started: now, high: map[string]int{}, active: map[string]bool{},
 		missing: map[string]int{}, present: map[string]int{},
 		attackers: newWindow(10 * time.Minute), web: newWindow(5 * time.Minute),
-		traffic: newWindow(time.Minute), bans: newWindow(time.Hour)}
+		traffic: newWindow(time.Minute), bans: newWindow(time.Hour),
+		scans: map[string]*scan{}, sites: map[string]*siteChecks{}}
 }
 
 // Started compara con la última señal de vida guardada: una máquina caída no
@@ -83,6 +88,7 @@ func (m *Monitor) Observe(now time.Time, s sample) {
 	}
 	m.watchServices(now, s.services)
 	m.watchInternet(now, s.online)
+	m.settle(now)
 
 	m.a.mu.Lock()
 	m.a.st.LastAlive = now
@@ -209,23 +215,18 @@ func (m *Monitor) Login(now time.Time, where, user, ip string) {
 	}
 }
 
-// WebRequest recibe cada línea del registro de un sitio. score es lo
-// sospechosa que es; las normales valen 0.
-func (m *Monitor) WebRequest(now time.Time, site, ip string, score int) {
+// WebRequest recibe cada línea del registro de un sitio.
+func (m *Monitor) WebRequest(now time.Time, site string, h webHit) {
 	if n := m.traffic.add(now, site, 1); n >= 1200 {
 		m.a.Raise(now, "flood "+site, time.Hour, Alert{Kind: kindAttack, Level: critical,
 			Title: "Tráfico fuera de lo normal", Body: fmt.Sprintf("%s recibió %d peticiones en un minuto. Puede ser un ataque para saturarlo.", site, n)})
 	}
-	if score == 0 {
+	if h.score == 0 {
 		return
 	}
-	if m.web.add(now, site+" "+ip, score) >= 40 {
-		from := ip
-		if blockable(ip) == "" {
-			from = "Alguien, a través de Cloudflare,"
-		}
-		m.a.Raise(now, "web "+site+" "+ip, time.Hour, Alert{Kind: kindAttack, Level: warning, IP: blockable(ip),
-			Title: "Buscan fallos en " + site, Body: from + " está probando direcciones y accesos típicos de un ataque."})
+	n := m.web.add(now, site+" "+h.ip, h.score)
+	if s := m.track(now, site, h); s != nil && n >= 40 && s.hot.IsZero() {
+		s.hot = now
 	}
 }
 
