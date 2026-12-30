@@ -77,6 +77,8 @@ install_plugin() {
   fi
   restart_service
   migrate_done
+  # aaPanel copia encima sin borrar los archivos de la versión anterior.
+  rm -f "$here"/dist/tezca-link-*
   echo "Listo."
 }
 
@@ -85,6 +87,10 @@ uninstall_plugin() {
   [ -e "$owned" ] || { echo "Mictlan ya estaba instalado antes del plugin: se queda."; return; }
   systemctl disable --now "$service" >/dev/null 2>&1
   rm -f "$unit" "$bin"
+  # Lo que quede de tezca-link si una actualización no pudo terminar.
+  systemctl disable --now tezca-link-agent >/dev/null 2>&1
+  rm -f "$old_unit" /usr/local/bin/tezca-link
+  rm -rf /var/lib/tezca-link
   systemctl daemon-reload >/dev/null 2>&1
   systemctl reset-failed "$service" >/dev/null 2>&1
   rm -rf "$state"
