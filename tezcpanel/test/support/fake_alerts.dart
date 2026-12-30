@@ -4,7 +4,13 @@ AlertState alertState(
   List<ServerAlert> alerts, {
   AlertSettings settings = const AlertSettings(),
   AlertChannels channels = const {},
-}) => AlertState(alerts: alerts, settings: settings, channels: channels);
+  AlertRules? rules,
+}) => AlertState(
+  alerts: alerts,
+  settings: settings,
+  channels: channels,
+  rules: rules,
+);
 
 ServerAlert alert(
   int id, {
@@ -15,6 +21,7 @@ ServerAlert alert(
   DateTime? time,
   String? ip,
   String? service,
+  int? rule,
 }) => ServerAlert(
   id: id,
   time: time ?? DateTime(2026, 1, 2, 3, 4),
@@ -24,6 +31,7 @@ ServerAlert alert(
   body: body,
   ip: ip,
   service: service,
+  rule: rule,
 );
 
 /// Devuelve [replies] en orden (un AlertState, o algo que lanzar) y repite el
@@ -73,6 +81,21 @@ class FakeAlerts implements AlertsClient {
   @override
   Future<AlertState> test(String channel) async {
     calls.add('test $channel');
+    return state;
+  }
+
+  @override
+  Future<AlertState> saveRuleKeys({
+    required String claude,
+    required String cloudflare,
+  }) async {
+    calls.add('keys $claude $cloudflare');
+    return state;
+  }
+
+  @override
+  Future<AlertState> rule(int id, String action) async {
+    calls.add('$action $id');
     return state;
   }
 

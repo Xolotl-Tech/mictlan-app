@@ -73,6 +73,32 @@ Un archivo expuesto es una alerta urgente aparte. Basta con que lo pidan una vez
 y no se puede apagar. Solo se comprueba lo que un bot pide: no es una revisión
 completa del sitio.
 
+### Reglas de Cloudflare con Claude
+
+Es opcional. Con una clave de API de Claude y un token de Cloudflare, después de
+un escaneo la app muestra una propuesta: qué buscaban, qué conviene bloquear y a
+cuántas peticiones habría afectado. La regla se crea solo al tocar Aplicar, y se
+quita con Deshacer. Sin claves, las alertas funcionan igual.
+
+Las claves se escriben en la app (Alertas, Ajustes, Reglas propuestas por Claude).
+El token de Cloudflare lleva permisos de Zona: Zone Read, Zone WAF Edit y
+Analytics Read (sin este último no se calcula a cuántas peticiones afecta).
+
+- Claude solo elige de la lista fija de `cloudflare.go`. No escribe expresiones ni
+  tiene acceso a Cloudflare.
+- Se usa una sola regla por dominio, «Tezcpanel: bloquear escaneos (no editar)»,
+  que se va ampliando: el plan gratuito permite cinco. Vale para el dominio y
+  todos sus subdominios. Las demás reglas no se tocan, y si alguien edita esta a
+  mano, tezca-link deja de cambiarla.
+- Solo se consulta a Claude si el escaneo buscó algo que ninguna regla bloquea ya,
+  y 10 veces al día como mucho.
+- A Claude se le envían el nombre del sitio y hasta 12 direcciones pedidas, sin
+  parámetros ni IP. El modelo, `claude-opus-5-6`, exige que Anthropic conserve los
+  datos 30 días. Si se niega a contestar, la API lo intenta con otro modelo.
+- Las claves quedan en `rules.json`, que solo lee root.
+
+Se probó con servicios simulados, no con cuentas reales.
+
 Lo que no puede ver:
 
 - El servidor apagado: lo nota la app cuando deja de responder. Para un correo

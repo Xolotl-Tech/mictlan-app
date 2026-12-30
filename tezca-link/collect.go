@@ -33,8 +33,9 @@ var processes = map[string]string{
 }
 
 // RunMonitor vigila la máquina hasta que ctx termine.
-func RunMonitor(ctx context.Context, a *Alerts) {
+func RunMonitor(ctx context.Context, a *Alerts, scanned func(scanReport)) {
 	m := NewMonitor(a, time.Now())
+	m.scanned = scanned
 	m.Started(time.Now(), strings.TrimSpace(readFile("/proc/sys/kernel/random/boot_id")))
 
 	events := make(chan func(*Monitor, time.Time), 256)
@@ -292,6 +293,9 @@ func parseWeb(line string) (h webHit, ok bool) {
 		h.login = strings.ToLower(login[1])
 	case h.status == 401 || h.status == 403 || h.status == 404:
 		h.score = 1
+	}
+	if h.score > 1 {
+		h.path = f[3]
 	}
 	return h, true
 }

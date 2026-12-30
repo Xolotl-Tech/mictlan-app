@@ -9,7 +9,7 @@ de que el panel funcione.
 ## Instalar
 
 1. App Store > Third-party Plug-ins > Import plugins, y elige
-   `mictlan-1.0.0.zip` sin descomprimir. (Safari descomprime solo lo que baja:
+   `mictlan-VERSION.zip` sin descomprimir. (Safari descomprime solo lo que baja:
    desactiva "Abrir archivos seguros al descargarlos" o usa otro navegador.)
 2. Abre Mictlan con Setting y sigue los cuatro pasos.
 

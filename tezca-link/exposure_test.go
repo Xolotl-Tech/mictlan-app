@@ -35,7 +35,7 @@ func TestParseWebDetail(t *testing.T) {
 		pre + `POST /xmlrpc.php HTTP/1.1" 200 400 "-" "\xff\0"`: {ip: "127.0.0.1", score: 2, login: "xmlrpc", status: 200, size: 400},
 		pre + `GET /.env\"x HTTP/1.1" 404 5 "-" "x"`:            {ip: "127.0.0.1", score: 4, file: `/.env\"x`, status: 404, size: 5},
 	} {
-		if got, ok := parseWeb(line); !ok || got != want {
+		if got, ok := parseWeb(line); !ok || got.path == "" || func() bool { got.path = ""; return got != want }() {
 			t.Errorf("%s\n%+v", line, got)
 		}
 	}

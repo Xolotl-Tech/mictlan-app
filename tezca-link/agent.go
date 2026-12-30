@@ -28,6 +28,7 @@ type AgentConfig struct {
 	Tunnel   string // dirección local a la que apunta cloudflared
 	Alerts   *Alerts
 	Notifier *Notifier
+	Rules    *Rules
 }
 
 const deviceHeader = "X-Tezca-Device"
@@ -234,7 +235,7 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 		})
 	}
 	if cfg.Alerts != nil {
-		mux.Handle("/_tezca/alerts/", paired(alertsHandler(cfg.Alerts, cfg.Notifier)))
+		mux.Handle("/_tezca/alerts/", paired(alertsHandler(cfg.Alerts, cfg.Notifier, cfg.Rules)))
 	}
 	mux.Handle("/", paired(proxy))
 	return mux, nil

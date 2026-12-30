@@ -441,5 +441,5 @@ func TestMonitorRuns(t *testing.T) {
 	a, _ := OpenAlerts(t.TempDir())
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
-	RunMonitor(ctx, a)
+	RunMonitor(ctx, a, nil)
 }

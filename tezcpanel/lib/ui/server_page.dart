@@ -214,8 +214,13 @@ class _ServerPageState extends State<ServerPage> {
           load: () => _alerts!.fetch(),
           every: const Duration(seconds: 20),
           onUntrusted: _trust,
-          builder: (_, state, _) =>
-              AlertsList(state: state, client: _client, phone: widget.phone),
+          builder: (_, state, reload) => AlertsList(
+            state: state,
+            client: _client,
+            phone: widget.phone,
+            alerts: _alerts!,
+            reload: reload,
+          ),
         ),
         _ => Loader<List<PanelDatabase>>(
           key: key,

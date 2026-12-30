@@ -24,7 +24,7 @@ import (
 )
 
 // Se compara con la del plugin para saber si hay que actualizar.
-const version = "1.4.0"
+const version = "1.5.0"
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
@@ -68,7 +68,11 @@ func main() {
 			}
 			cfg.Alerts.notify = cfg.Notifier.Notify
 			go cfg.Notifier.Run(ctx)
-			go RunMonitor(ctx, cfg.Alerts)
+			if cfg.Rules, err = OpenRules(*dir, cfg.Alerts); err != nil {
+				break
+			}
+			go cfg.Rules.Run(ctx)
+			go RunMonitor(ctx, cfg.Alerts, cfg.Rules.Scanned)
 			err = RunAgent(ctx, cfg)
 		}
 	case "pair":

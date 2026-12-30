@@ -249,6 +249,87 @@ void main() {
       expect(find.text('Activo'), findsOneWidget);
     });
 
+    const pending = RuleProposal(
+      id: 7,
+      site: 'app.pixqui.cloud',
+      zone: 'pixqui.cloud',
+      blocks: ['/.env', '/xmlrpc.php'],
+      text:
+          'Un bot buscó archivos con claves y probó contraseñas de WordPress. '
+          'Tus visitantes no usan esas direcciones.',
+      status: RuleStatus.pending,
+      warnings: ['No la apliques si usas Jetpack.'],
+      matched: 1240,
+      total: 98000,
+      days: 29,
+    );
+    final applied = RuleProposal.fromJson(const {
+      'id': 6,
+      'site': 'pixqui.cloud',
+      'zone': 'pixqui.cloud',
+      'blocks': ['/.git'],
+      'text': 'Buscaban el código del sitio.',
+      'status': 'applied',
+      'warnings': <String>[],
+      'matched': null,
+      'total': null,
+      'days': null,
+    });
+    AlertState withRules() => alertState(
+      [
+        alert(2, rule: 7, title: 'Claude propone una regla para pixqui.cloud'),
+        alert(1, rule: 6, title: 'Claude propone una regla para pixqui.cloud'),
+      ],
+      rules: AlertRules(
+        claude: '••••',
+        cloudflare: '••••',
+        zones: const ['pixqui.cloud'],
+        used: 1,
+        limit: 10,
+        proposals: [applied, pending],
+      ),
+    );
+
+    testWidgets('regla propuesta: nada se aplica sin confirmar', (t) async {
+      await open(t, withRules());
+      expect(find.textContaining('1240 de 98000'), findsOneWidget);
+      expect(find.textContaining('Jetpack'), findsOneWidget);
+      expect(find.textContaining('No se pudo calcular'), findsOneWidget);
+      await tap(t, find.text('Aplicar'));
+      await tap(t, find.text('Cancelar'));
+      expect(alerts.calls, isEmpty);
+      await tap(t, find.text('Aplicar'));
+      final before = alerts.fetches.length;
+      await tap(t, find.text('Aplicar').last);
+      expect(alerts.calls, ['apply 7']);
+      expect(alerts.fetches.length, before + 1);
+      await tap(t, find.text('Descartar'));
+      await tap(t, find.text('Deshacer'));
+      expect(alerts.calls, ['apply 7', 'dismiss 7', 'undo 6']);
+    });
+
+    testWidgets('claves de Claude y Cloudflare', (t) async {
+      await open(t, withRules());
+      await tap(t, find.byTooltip('Ajustes de alertas'));
+      await t.scrollUntilVisible(
+        find.text('Reglas propuestas por Claude'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tap(t, find.text('Reglas propuestas por Claude'));
+      expect(find.textContaining('1 de 10'), findsOneWidget);
+      await t.enterText(find.byType(TextField).first, ' sk-ant-x ');
+      await tap(t, find.text('Guardar y comprobar'));
+      expect(alerts.calls, ['keys sk-ant-x ••••']);
+    });
+
+    testWidgets('un servidor anterior no ofrece reglas', (t) async {
+      await open(t, alertState([alert(1, rule: 7, body: 'Texto de siempre')]));
+      expect(find.text('Texto de siempre'), findsOneWidget);
+      await tap(t, find.byTooltip('Ajustes de alertas'));
+      expect(find.text('Responder a ataques'), findsNothing);
+    });
+
     final shots = Platform.environment['SHOTS'];
     testWidgets('capturas', (t) async {
       await loadFonts(t);
@@ -302,6 +383,26 @@ void main() {
       );
       await tap(t, find.text('WhatsApp'));
       await shot('9-whatsapp');
+      debugDisableShadows = true;
+    }, skip: shots == null);
+
+    testWidgets('capturas de reglas', (t) async {
+      await loadFonts(t);
+      debugDisableShadows = false;
+      await open(t, withRules());
+      Future<void> shot(String name) => expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('$shots/$name.png'),
+      );
+      await shot('10-regla');
+      await tap(t, find.byTooltip('Ajustes de alertas'));
+      await t.scrollUntilVisible(
+        find.text('Reglas propuestas por Claude'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tap(t, find.text('Reglas propuestas por Claude'));
+      await shot('11-claves');
       debugDisableShadows = true;
     }, skip: shots == null);
   });

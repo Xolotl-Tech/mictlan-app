@@ -203,6 +203,7 @@ type webHit struct {
 	status int
 	size   int64 // -1 si el registro no lo dice
 	head   bool
+	path   string // tal como se pidió, solo si es sospechosa
 }
 
 // answered: el sitio entregó algo, o confirmó que existe.
@@ -227,6 +228,8 @@ type scan struct {
 	sizes        map[int64]int // respuestas a ataques que no son un archivo
 	extra        int           // lo que no se pudo comprobar
 	entered, xml bool
+	shapes       map[string]int // lo que Cloudflare podría bloquear
+	samples      []string
 }
 
 type checked struct {
@@ -258,6 +261,7 @@ func (m *Monitor) track(now time.Time, site string, h webHit) *scan {
 		m.scans[key] = s
 	}
 	s.last = now
+	s.note(h.path)
 	if h.login == "" && (!h.answered() || h.empty()) {
 		return s
 	}
@@ -436,7 +440,9 @@ func (m *Monitor) summarize(now time.Time, s *scan) {
 		body += " Usó xmlrpc.php, y el registro no dice si acertó una contraseña."
 	}
 	al.Body = body
-	m.a.Raise(now, "web "+s.site+" "+s.ip, time.Hour, al)
+	if m.a.Raise(now, "web "+s.site+" "+s.ip, time.Hour, al) && m.scanned != nil {
+		m.scanned(s.report())
+	}
 }
 
 func listPaths(paths []string) string {

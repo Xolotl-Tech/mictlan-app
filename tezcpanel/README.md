@@ -13,6 +13,7 @@ Las claves se guardan en el llavero de iOS o cifradas con Android Keystore.
 | Ver y respaldar bases de datos | Sí (MySQL) | Sí |
 | Reiniciar el servidor | Sí | No (el agente no lo permite) |
 | Alertas (con tezca-link) | Sí | Sí |
+| Reglas de Cloudflare propuestas por Claude (con tezca-link) | Sí | Sí |
 | Bloquear una IP | Sí | Sí, en SSH (con fail2ban activo) |
 
 ## Conectar aaPanel

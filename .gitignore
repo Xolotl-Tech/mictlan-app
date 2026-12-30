@@ -16,3 +16,4 @@ identity.pem
 state.json
 alerts.json
 channels.json
+rules.json

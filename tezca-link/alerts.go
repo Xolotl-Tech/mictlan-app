@@ -23,7 +23,8 @@ const (
 	kindCPU     = "cpu"
 	kindMemory  = "memory"
 	kindOutage  = "outage"
-	// Estos dos no se pueden apagar.
+	// Estos no se pueden apagar.
+	kindRule    = "rule" // propuesta de Claude
 	kindExposed = "exposed"
 	kindTest    = "test"
 )
@@ -50,6 +51,7 @@ type Alert struct {
 	// Con qué puede responder la app: bloquear IP o reiniciar Service.
 	IP      string `json:"ip,omitempty"`
 	Service string `json:"service,omitempty"`
+	Rule    int64  `json:"rule,omitempty"`
 }
 
 type Settings struct {

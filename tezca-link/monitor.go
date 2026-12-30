@@ -42,6 +42,8 @@ type Monitor struct {
 	sites     map[string]*siteChecks
 	// Encarga comprobar un archivo; el resultado vuelve por Checked.
 	check func(site, file string) bool
+	// Recibe cada escaneo del que se avisó.
+	scanned func(scanReport)
 }
 
 func NewMonitor(a *Alerts, now time.Time) *Monitor {

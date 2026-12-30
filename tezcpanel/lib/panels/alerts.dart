@@ -39,6 +39,7 @@ class ServerAlert {
     required this.body,
     this.ip,
     this.service,
+    this.rule,
   });
 
   final int id;
@@ -52,6 +53,9 @@ class ServerAlert {
   final String? ip;
   final String? service;
 
+  /// Id de la [RuleProposal] de la que habla.
+  final int? rule;
+
   factory ServerAlert.fromJson(Map<String, dynamic> j) => ServerAlert(
     id: j['id'] as int,
     time: DateTime.parse(j['time'] as String).toLocal(),
@@ -61,6 +65,7 @@ class ServerAlert {
     body: j['body'] as String,
     ip: j['ip'] as String?,
     service: j['service'] as String?,
+    rule: j['rule'] as int?,
   );
 }
 
@@ -105,6 +110,99 @@ class AlertSettings {
   );
 }
 
+enum RuleStatus {
+  pending,
+  applied,
+  undone,
+  dismissed;
+
+  static RuleStatus parse(Object? v) => values.asNameMap()[v] ?? dismissed;
+}
+
+/// Regla de Cloudflare que propone Claude. El servidor la arma con piezas
+/// fijas; de Claude solo es [text].
+class RuleProposal {
+  const RuleProposal({
+    required this.id,
+    required this.site,
+    required this.zone,
+    required this.blocks,
+    required this.text,
+    required this.status,
+    this.warnings = const [],
+    this.matched,
+    this.total,
+    this.days,
+  });
+
+  final int id;
+  final String site;
+
+  /// Dominio de Cloudflare: la regla vale también para sus subdominios.
+  final String zone;
+  final List<String> blocks;
+  final String text;
+  final RuleStatus status;
+  final List<String> warnings;
+
+  /// Visitas que habría parado, de cuántas y en cuántos días. Nulos si el
+  /// token no puede ver el tráfico.
+  final int? matched;
+  final int? total;
+  final int? days;
+
+  factory RuleProposal.fromJson(Map<String, dynamic> j) => RuleProposal(
+    id: j['id'] as int,
+    site: j['site'] as String,
+    zone: j['zone'] as String,
+    blocks: (j['blocks'] as List).cast(),
+    text: j['text'] as String,
+    status: RuleStatus.parse(j['status']),
+    warnings: (j['warnings'] as List).cast(),
+    matched: j['matched'] as int?,
+    total: j['total'] as int?,
+    days: j['days'] as int?,
+  );
+}
+
+class AlertRules {
+  const AlertRules({
+    this.claude = '',
+    this.cloudflare = '',
+    this.zones = const [],
+    this.used = 0,
+    this.limit = 0,
+    this.problem = '',
+    this.proposals = const [],
+  });
+
+  /// Claves tapadas, o vacías si faltan.
+  final String claude;
+  final String cloudflare;
+  final List<String> zones;
+
+  /// Consultas a Claude de hoy, y cuántas se permiten.
+  final int used;
+  final int limit;
+  final String problem;
+  final List<RuleProposal> proposals;
+
+  bool get on => claude.isNotEmpty && cloudflare.isNotEmpty;
+
+  factory AlertRules.fromJson(Map<String, dynamic> j) => AlertRules(
+    claude: j['claude'] as String,
+    cloudflare: j['cloudflare'] as String,
+    zones: (j['zones'] as List).cast(),
+    used: j['used'] as int,
+    limit: j['limit'] as int,
+    problem: j['problem'] as String,
+    proposals: [
+      for (final p in j['proposals'] as List)
+        RuleProposal.fromJson((p as Map).cast()),
+    ],
+  );
+}
+
 /// Datos de cada canal, tal como los guarda el servidor. Los secretos llegan
 /// tapados, y devolverlos tapados significa «sin cambios».
 typedef AlertChannels = Map<String, Map<String, dynamic>>;
@@ -114,12 +212,16 @@ class AlertState {
     required this.alerts,
     required this.settings,
     required this.channels,
+    this.rules,
   });
 
   /// De la más nueva a la más vieja.
   final List<ServerAlert> alerts;
   final AlertSettings settings;
   final AlertChannels channels;
+
+  /// Nulo si el servidor es anterior a las reglas.
+  final AlertRules? rules;
 
   int get newest => alerts.isEmpty ? 0 : alerts.first.id;
 
@@ -133,6 +235,9 @@ class AlertState {
       for (final e in (j['channels'] as Map).entries)
         e.key as String: (e.value as Map).cast<String, dynamic>(),
     },
+    rules: j['rules'] is Map
+        ? AlertRules.fromJson((j['rules'] as Map).cast())
+        : null,
   );
 }
 
@@ -170,6 +275,21 @@ class AlertsClient {
   /// [channel] es `app`, `telegram`, `whatsapp` o `slack`.
   Future<AlertState> test(String channel) =>
       _call('POST', 'test/$channel', timeout: const Duration(seconds: 40));
+
+  /// Vacías, apagan las propuestas. El servidor las comprueba al guardar.
+  Future<AlertState> saveRuleKeys({
+    required String claude,
+    required String cloudflare,
+  }) => _call(
+    'PUT',
+    'rules/keys',
+    json: {'claude': claude, 'cloudflare': cloudflare},
+    timeout: const Duration(seconds: 90),
+  );
+
+  /// [action] es `apply`, `undo` o `dismiss`.
+  Future<AlertState> rule(int id, String action) =>
+      _call('POST', 'rules/$id/$action', timeout: const Duration(seconds: 70));
 
   Future<AlertState> _call(
     String method,

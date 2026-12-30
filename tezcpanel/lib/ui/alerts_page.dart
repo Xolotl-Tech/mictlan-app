@@ -5,6 +5,7 @@ import '../panels/alerts.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
+import 'rules_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -15,10 +16,22 @@ class AlertsList extends StatelessWidget {
     required this.state,
     required this.client,
     required this.phone,
+    required this.alerts,
+    required this.reload,
   });
   final AlertState state;
   final PanelClient client;
+  final AlertsClient alerts;
+  final Future<void> Function() reload;
   final PhoneAlerts? phone;
+
+  RuleProposal? _proposal(int? id) {
+    if (id == null) return null;
+    for (final p in state.rules?.proposals ?? const <RuleProposal>[]) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -58,7 +71,14 @@ class AlertsList extends StatelessWidget {
       for (final a in state.alerts)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: _AlertCard(a, client),
+          child: _AlertCard(
+            a,
+            client,
+            extra: switch (_proposal(a.rule)) {
+              final p? => RuleDetails(p, alerts, reload),
+              null => null,
+            },
+          ),
         ),
     ],
   );
@@ -79,9 +99,12 @@ Future<void> enablePhoneAlerts(BuildContext context, PhoneAlerts phone) async {
 }
 
 class _AlertCard extends StatelessWidget {
-  const _AlertCard(this.alert, this.client);
+  const _AlertCard(this.alert, this.client, {this.extra});
   final ServerAlert alert;
   final PanelClient client;
+
+  /// Sustituye al texto de la alerta.
+  final Widget? extra;
 
   Future<void> _restart(BuildContext context) async {
     final name = alert.service!;
@@ -157,7 +180,7 @@ class _AlertCard extends StatelessWidget {
                 children: [
                   Text(alert.title, style: theme.textTheme.titleSmall),
                   const SizedBox(height: 2),
-                  Text(alert.body),
+                  extra ?? Text(alert.body),
                   const SizedBox(height: 4),
                   Text(
                     formatWhen(alert.time, DateTime.now()),
@@ -262,6 +285,15 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(describeError(e))));
     }
+  }
+
+  Future<void> _rules(AlertRules rules) async {
+    final s = await Navigator.of(context).push(
+      MaterialPageRoute<AlertState>(
+        builder: (_) => RulesPage(client: widget.client, rules: rules),
+      ),
+    );
+    if (s != null && mounted) _use(s);
   }
 
   Future<void> _channel(ChannelSpec spec) async {
@@ -371,6 +403,23 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
                   ],
                 ),
               ),
+              if (_state!.rules case final rules?) ...[
+                const _Heading('Responder a ataques'),
+                Card(
+                  child: ListTile(
+                    title: const Text('Reglas propuestas por Claude'),
+                    subtitle: Text(
+                      rules.problem.isNotEmpty
+                          ? rules.problem
+                          : rules.on
+                          ? 'Activo'
+                          : 'Apagado',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _rules(rules),
+                  ),
+                ),
+              ],
               const _Heading('Avisar también por'),
               Card(
                 child: Column(

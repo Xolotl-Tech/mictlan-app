@@ -11,7 +11,7 @@ import (
 // Menos que el tiempo ocioso de tezca-link y que el de Cloudflare.
 const maxWait = 50 * time.Second
 
-func alertsHandler(a *Alerts, n *Notifier) http.Handler {
+func alertsHandler(a *Alerts, n *Notifier, rules *Rules) http.Handler {
 	mux := http.NewServeMux()
 	reply := func(w http.ResponseWriter, v any) {
 		w.Header().Set("Content-Type", "application/json")
@@ -31,7 +31,14 @@ func alertsHandler(a *Alerts, n *Notifier) http.Handler {
 	}
 	state := func(w http.ResponseWriter) {
 		list, set := a.Snapshot()
-		reply(w, map[string]any{"alerts": list, "settings": set, "channels": n.Channels().public()})
+		out := map[string]any{"alerts": list, "settings": set, "channels": n.Channels().public()}
+		if rules != nil {
+			out["rules"] = rules.public()
+		}
+		reply(w, out)
+	}
+	if rules != nil {
+		rules.routes(mux, read, fail, state)
 	}
 
 	// ?after=ID&wait=SEGUNDOS responde en cuanto haya algo más nuevo que ID.
