@@ -1,0 +1,272 @@
+<style>
+.mictlan{padding:20px 24px;color:#444;font-size:13px;line-height:1.5;max-height:70vh;overflow-y:auto}
+.mictlan .m-step{display:flex;padding-bottom:20px}
+.mictlan .m-mark{flex:0 0 24px;height:24px;margin-right:12px;border-radius:50%;background:#e6e6e6;color:#555;text-align:center;line-height:24px;font-weight:bold}
+.mictlan .m-mark.ok{background:#20a53a;color:#fff}
+.mictlan .m-mark.bad{background:#d9534f;color:#fff}
+.mictlan .m-body{flex:1;min-width:0}
+.mictlan h4{margin:2px 0 4px;font-size:14px;font-weight:bold;color:#222}
+.mictlan p{margin:0 0 8px;overflow-wrap:anywhere}
+.mictlan .m-bad{color:#c0392b}
+.mictlan .m-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mictlan .m-row input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid #ccc;border-radius:3px}
+.mictlan .m-device{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #eee}
+.mictlan .m-qr{display:flex;gap:20px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
+.mictlan .m-qr svg{width:232px;height:232px;flex:none;background:#fff}
+.mictlan .m-qr div{flex:1;min-width:200px}
+.mictlan textarea{width:100%;height:64px;font-family:monospace;font-size:11px;resize:none}
+.mictlan details{margin-bottom:8px}
+.mictlan summary{cursor:pointer;color:#20a53a}
+.mictlan ol{margin:8px 0;padding-left:20px}
+.mictlan .m-foot{border-top:1px solid #eee;padding-top:12px;color:#666;font-size:12px}
+.mictlan [hidden]{display:none!important}
+</style>
+<div class="mictlan" id="mictlan">
+  <p class="m-bad" id="m-error" role="alert" hidden></p>
+  <p id="m-loading">Cargando…</p>
+  <div id="m-steps" hidden>
+    <div class="m-step">
+      <span class="m-mark" id="m-mark-service">1</span>
+      <div class="m-body">
+        <h4>Servicio en este servidor</h4>
+        <p id="m-service"></p>
+        <button class="btn btn-default btn-sm" id="m-repair" type="button">Reparar</button>
+        <button class="btn btn-default btn-sm" id="m-retarget" type="button">Usar con este aaPanel</button>
+      </div>
+    </div>
+    <div class="m-step">
+      <span class="m-mark" id="m-mark-api">2</span>
+      <div class="m-body">
+        <h4>API de aaPanel</h4>
+        <p id="m-api"></p>
+      </div>
+    </div>
+    <div class="m-step">
+      <span class="m-mark" id="m-mark-tunnel">3</span>
+      <div class="m-body">
+        <h4>Dirección del túnel</h4>
+        <p id="m-tunnel"></p>
+        <div class="m-row">
+          <input id="m-host" type="text" aria-label="Dirección del túnel" placeholder="panel.tudominio.com" autocomplete="off" spellcheck="false">
+          <button class="btn btn-success btn-sm" id="m-save" type="button">Guardar y comprobar</button>
+        </div>
+        <details>
+          <summary>Cómo crear la dirección en Cloudflare</summary>
+          <ol>
+            <li>Abre Networking &gt; Tunnels, elige tu túnel y entra a Routes &gt; Add route &gt; Published application.</li>
+            <li>Escribe un nombre nuevo, por ejemplo <b>panel.tudominio.com</b>.</li>
+            <li>En Service URL pon <b id="m-origin"></b>.</li>
+            <li>No le pongas Cloudflare Access: la app no puede pasar por su página de entrada.</li>
+          </ol>
+        </details>
+      </div>
+    </div>
+    <div class="m-step">
+      <span class="m-mark" id="m-mark-devices">4</span>
+      <div class="m-body">
+        <h4>Teléfonos</h4>
+        <div class="m-qr" id="m-pairing" hidden>
+          <span id="m-qr"></span>
+          <div>
+            <p>En la app Tezcpanel: <b>Agregar servidor</b>, activa <b>Acceso remoto</b> y toca <b>Escanear QR</b>.</p>
+            <p id="m-left"></p>
+            <details>
+              <summary>No puedo escanearlo</summary>
+              <p>Copia este código y pégalo en la app:</p>
+              <textarea id="m-link" readonly aria-label="Código de enlace"></textarea>
+            </details>
+          </div>
+        </div>
+        <p id="m-paired" role="status" hidden></p>
+        <button class="btn btn-success btn-sm" id="m-pair" type="button">Enlazar un teléfono</button>
+        <div id="m-devices" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="m-foot" id="m-foot"></div>
+  </div>
+</div>
+<script>
+(function () {
+  /*QRCODE*/
+  var root = document.getElementById('mictlan');
+  var state = null, tunnel = null, timer = null;
+  function el(id) { return document.getElementById('m-' + id); }
+  function text(id, value) { el(id).textContent = value; }
+  function show(id, visible) { el(id).hidden = !visible; }
+
+  function call(method, data, done, failed) {
+    $.ajax({
+      url: '/plugin?action=a&name=mictlan&s=' + method, type: 'POST', data: data || {},
+      dataType: 'json', timeout: 90000, headers: { 'X-Mictlan': '1' },
+      success: function (r) {
+        // Según la versión, aaPanel envuelve la respuesta en "message".
+        if (r && r.message && typeof r.message === 'object') r = r.message;
+        if (r && r.status === true) return done(r.data);
+        failed((r && (r.msg || r.message)) || 'El panel no respondió como se esperaba.');
+      },
+      error: function () { failed('El panel no respondió. Revisa tu conexión y vuelve a intentar.'); }
+    });
+  }
+
+  function fail(message) {
+    show('loading', false);
+    text('error', message);
+    show('error', true);
+    root.scrollTop = 0;
+  }
+
+  // Bloquea el botón mientras trabaja: ningún clic se manda dos veces.
+  function work(button, label, method, data, done) {
+    var before = button.textContent;
+    button.disabled = true;
+    button.textContent = label;
+    show('error', false);
+    function restore() { button.disabled = false; button.textContent = before; }
+    call(method, data, function (d) { restore(); done(d); }, function (m) { restore(); fail(m); });
+  }
+
+  function mark(id, value) {
+    el('mark-' + id).className = 'm-mark' + (value === true ? ' ok' : value === false ? ' bad' : '');
+  }
+
+  function render() {
+    var s = state, ready = s.installed && s.active;
+    show('loading', false);
+    show('steps', true);
+
+    mark('service', ready && s.target_ok);
+    text('service', !s.installed ? 'No está instalado. ' + s.error
+      : !s.active ? 'Está detenido. ' + s.error
+      : s.target_ok ? 'Funcionando, versión ' + s.version + '.'
+      : 'Funcionando, pero abre ' + s.target + ' y este aaPanel está en ' + s.panel + '.');
+    show('repair', !ready);
+    show('retarget', ready && !s.target_ok);
+
+    mark('api', s.api === 'on');
+    text('api', s.api === 'on' ? 'Activa. La app te pedirá la clave: está en Settings > API interface.'
+      : s.api === 'off' ? 'Está apagada. Actívala en Settings > API interface y agrega 127.0.0.1 a IP whitelist.'
+      : 'Está activa, pero falta agregar 127.0.0.1 a IP whitelist en Settings > API interface.');
+
+    mark('tunnel', tunnel ? tunnel.ok : null);
+    text('tunnel', tunnelText());
+    el('tunnel').className = tunnel && !tunnel.ok ? 'm-bad' : '';
+    text('origin', 'http://' + s.tunnel);
+    if (document.activeElement !== el('host')) el('host').value = s.host;
+
+    mark('devices', s.devices.length ? true : null);
+    el('pair').disabled = !ready || !s.target_ok || !s.host;
+    renderDevices();
+    text('foot', s.owned
+      ? 'Al desinstalar el plugin se borran el servicio y todos los accesos. Para actualizarlo, importa la versión nueva encima, sin desinstalar.'
+      : 'tezca-link ya estaba instalado antes que el plugin. Si desinstalas el plugin, el servicio y los teléfonos se quedan.');
+  }
+
+  function tunnelText() {
+    var s = state;
+    if (!s.host) return s.cloudflared ? 'Es la dirección pública por la que entra la app.'
+      : 'Es la dirección pública por la que entra la app. No veo cloudflared en este servidor: instálalo primero, o usa uno que alcance ' + s.tunnel + '.';
+    if (!tunnel) return 'Comprobando…';
+    if (tunnel.ok) return 'Funciona: la app puede llegar a este servidor.';
+    return {
+      'unreachable': 'Esa dirección no responde. Si la acabas de crear, espera un minuto y comprueba de nuevo.',
+      'offline': 'La dirección existe, pero no llega a este servidor. Revisa que cloudflared esté funcionando y que Service URL sea http://' + s.tunnel + '.',
+      'wrong-route': 'La dirección lleva a otro sitio. Service URL debe ser http://' + s.tunnel + '.',
+      'blocked': 'Cloudflare está bloqueando la conexión. Quita Access y la verificación de bots de esa dirección.',
+      'other-server': 'Esa dirección lleva a tezca-link en otro servidor.'
+    }[tunnel.reason] || 'No se pudo comprobar.';
+  }
+
+  function renderDevices() {
+    var box = el('devices');
+    box.textContent = '';
+    if (!state.devices.length) box.textContent = 'Todavía no hay ninguno.';
+    state.devices.forEach(function (d) {
+      // El nombre lo escribe el teléfono: siempre como texto, nunca como HTML.
+      var row = document.createElement('div'), name = document.createElement('span'), remove = document.createElement('button');
+      row.className = 'm-device';
+      name.textContent = (d.name || 'Teléfono') + ', desde el ' + new Date(d.added * 1000).toLocaleString('es');
+      remove.className = 'btn btn-default btn-xs';
+      remove.type = 'button';
+      remove.textContent = 'Quitar';
+      remove.onclick = function () {
+        if (remove.textContent === 'Quitar') {
+          remove.textContent = '¿Quitar el acceso?';
+          setTimeout(function () { if (!remove.disabled) remove.textContent = 'Quitar'; }, 4000);
+          return;
+        }
+        work(remove, 'Quitando…', 'revoke', { device: d.id }, function (left) { state.devices = left; render(); });
+      };
+      row.appendChild(name);
+      row.appendChild(remove);
+      box.appendChild(row);
+    });
+  }
+
+  function load(check) {
+    call('status', null, function (s) {
+      state = s;
+      render();
+      if (check && s.active && s.host) checkTunnel();
+    }, fail);
+  }
+
+  function checkTunnel() {
+    tunnel = null;
+    render();
+    call('check', null, function (r) { tunnel = r; render(); }, fail);
+  }
+
+  function stopPairing() {
+    clearInterval(timer);
+    el('qr').textContent = '';
+    el('link').value = '';
+    show('pairing', false);
+    text('pair', 'Enlazar un teléfono');
+  }
+
+  function startPairing(code) {
+    var qr = qrcode(0, 'M'), known = {}, end = Date.now() + code.seconds * 1000, tick = 0;
+    state.devices.forEach(function (d) { known[d.id] = true; });
+    qr.addData(code.link);
+    qr.make();
+    el('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+    el('link').value = code.link;
+    show('paired', false);
+    show('pairing', true);
+    text('pair', 'Crear otro código');
+    clearInterval(timer);
+    function step() {
+      // Al cerrar la ventana, aaPanel quita estos elementos.
+      if (!document.body.contains(root)) return clearInterval(timer);
+      var left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      if (!left) return stopPairing();
+      text('left', 'Sirve una vez y vence en ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + '.');
+      if (tick++ % 3) return;
+      call('devices', null, function (list) {
+        var added = list.filter(function (d) { return !known[d.id]; })[0];
+        if (!added || el('pairing').hidden) return;
+        stopPairing();
+        state.devices = list;
+        render();
+        text('paired', 'Listo, se enlazó: ' + (added.name || 'Teléfono') + '. Termina en la app con la clave de API.');
+        show('paired', true);
+      }, function () {});
+    }
+    step();
+    timer = setInterval(step, 1000);
+  }
+
+  el('repair').onclick = function () { work(this, 'Reparando…', 'repair', null, function () { load(true); }); };
+  el('retarget').onclick = function () {
+    if (this.textContent !== '¿Cambiar de panel?') { this.textContent = '¿Cambiar de panel?'; return; }
+    work(this, 'Cambiando…', 'retarget', null, function () { text('retarget', 'Usar con este aaPanel'); load(true); });
+  };
+  el('save').onclick = function () {
+    work(this, 'Guardando…', 'set_host', { host: el('host').value }, function (host) { el('host').value = state.host = host; checkTunnel(); });
+  };
+  el('host').onkeydown = function (e) { if (e.keyCode === 13) el('save').click(); };
+  el('pair').onclick = function () { work(this, 'Creando…', 'pair', null, startPairing); };
+  el('link').onclick = function () { this.select(); };
+  load(true);
+})();
+</script>

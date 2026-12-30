@@ -1,0 +1,100 @@
+#!/bin/bash
+# Lo ejecuta aaPanel al importar, actualizar o desinstalar el plugin.
+#   install    instala o repara tezca-link; se puede repetir sin perder nada
+#   retarget   apunta tezca-link a este aaPanel
+#   uninstall  deja el servidor como estaba antes del plugin
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+here=$(cd "$(dirname "$0")" && pwd)
+panel=/www/server/panel
+bin=/usr/local/bin/tezca-link
+service=tezca-link-agent
+unit=/etc/systemd/system/$service.service
+state=/var/lib/tezca-link
+# Existe solo si tezca-link lo puso el plugin. Si ya estaba, desinstalar el
+# plugin no debe llevarse una instalación que no es suya.
+owned=$here/instalado-por-mictlan
+errors=$here/error.log
+
+fail() { echo "$1" | tee "$errors" >&2; exit 1; }
+
+panel_url() {
+  local port scheme=http
+  port=$(tr -dc 0-9 < "$panel/data/port.pl" 2>/dev/null)
+  [ -f "$panel/data/ssl.pl" ] && scheme=https
+  echo "$scheme://127.0.0.1:${port:-7800}"
+}
+
+need_systemd() {
+  [ "$(id -u)" = 0 ] || fail "El plugin necesita permisos de root."
+  [ -d /run/systemd/system ] || fail "Este servidor no usa systemd, y tezca-link lo necesita para seguir funcionando cuando el panel se cae."
+}
+
+restart_service() {
+  systemctl daemon-reload
+  systemctl enable "$service" >/dev/null 2>&1
+  systemctl restart "$service"
+  # Con Restart=always, un fallo al arrancar tarda un momento en notarse.
+  sleep 2
+  systemctl is-active --quiet "$service" && return
+  fail "tezca-link no arrancó: $(journalctl -u "$service" -n 4 --no-pager -o cat 2>/dev/null)"
+}
+
+set_target() {
+  if grep -Eq '^ExecStart=.* -{1,2}target[ =]' "$unit"; then
+    sed -Ei "/^ExecStart=/s#( -{1,2}target[ =])[^ ]+#\1$1#" "$unit"
+  else
+    sed -Ei "/^ExecStart=/s#\$# -target $1#" "$unit"
+  fi
+}
+
+install_plugin() {
+  rm -f "$errors"
+  need_systemd
+  local arch have new
+  case $(uname -m) in
+    x86_64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) fail "Procesador no compatible: $(uname -m)" ;;
+  esac
+  new=$(cat "$here/dist/version") || fail "El paquete está incompleto: impórtalo de nuevo."
+  # Antes de tocar nada: una instalación a medias también es nuestra.
+  [ -e "$unit" ] || [ -e "$bin" ] || touch "$owned"
+
+  # Las versiones anteriores a 1.4.0 no conocen "version".
+  have=$("$bin" version 2>/dev/null) || have=0
+  if [ "$have" != "$new" ] && [ "$(printf '%s\n' "$have" "$new" | sort -V | tail -1)" = "$new" ]; then
+    install -m755 "$here/dist/tezca-link-linux-$arch" "$bin" || fail "No se pudo copiar tezca-link a $bin."
+  fi
+  if [ ! -e "$unit" ]; then
+    install -m644 "$here/dist/$service.service" "$unit" || fail "No se pudo crear el servicio."
+    set_target "$(panel_url)"
+  elif [ -e "$owned" ]; then
+    set_target "$(panel_url)" # el puerto del panel pudo cambiar
+  fi
+  restart_service
+  echo "Listo."
+}
+
+uninstall_plugin() {
+  rm -f "$panel/BTPanel/static/img/soft_ico/ico-mictlan.png"
+  [ -e "$owned" ] || { echo "tezca-link ya estaba instalado antes del plugin: se queda."; return; }
+  systemctl disable --now "$service" >/dev/null 2>&1
+  rm -f "$unit" "$bin"
+  systemctl daemon-reload >/dev/null 2>&1
+  systemctl reset-failed "$service" >/dev/null 2>&1
+  rm -rf "$state"
+  echo "Listo."
+}
+
+case ${1:-} in
+  install|update) install_plugin ;;
+  retarget)
+    rm -f "$errors"
+    need_systemd
+    [ -e "$unit" ] || fail "tezca-link no está instalado."
+    set_target "$(panel_url)"
+    restart_service ;;
+  uninstall) uninstall_plugin ;;
+  *) echo "uso: install.sh install|retarget|uninstall" >&2; exit 2 ;;
+esac

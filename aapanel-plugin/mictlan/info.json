@@ -1,0 +1,9 @@
+{
+  "title": "Mictlan",
+  "name": "mictlan",
+  "ps": "Administra este panel desde el teléfono con la app Tezcpanel, sin IP pública ni terminal.",
+  "versions": "1.0.0",
+  "checks": "/www/server/panel/plugin/mictlan",
+  "author": "Xolotl Tech",
+  "home": "https://xolotl.tech"
+}
