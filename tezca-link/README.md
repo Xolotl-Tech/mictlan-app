@@ -44,6 +44,31 @@ En aaPanel, la IP whitelist de la API debe incluir `127.0.0.1`.
 Teléfonos: `sudo tezca-link devices` y `sudo tezca-link devices -revoke ID`.
 Quitar todo: `sudo systemctl disable --now tezca-link-agent` y borra la ruta.
 
+## Alertas
+
+tezca-link vigila el servidor y se lo cuenta a la app: servicios que se detienen,
+disco, CPU y memoria, cortes de internet, contraseñas fallidas y accesos nuevos
+por SSH, contraseñas fallidas en aaPanel, bloqueos de fail2ban y tráfico raro en
+los sitios. No depende de que el panel funcione.
+
+Lo que no puede ver:
+
+- El servidor apagado: lo nota la app cuando deja de responder. Para un correo
+  al momento, activa en Cloudflare la notificación Tunnel Health Alert.
+- Los intentos de entrar a Tezcapanel: el panel no los registra.
+- Los accesos correctos a aaPanel.
+
+Además de la app puede avisar por WhatsApp, Telegram y Slack. Los datos se
+escriben en la app (Alertas, Ajustes) y se guardan en el servidor, en un archivo
+que solo lee root. Estos tres envíos no se han probado con cuentas reales.
+
+WhatsApp usa la API de Meta y necesita una plantilla aprobada, categoría
+Utilidad, llamada `alerta_servidor`, en `es_MX`:
+
+    Alerta de tu servidor {{1}}: {{2}}. Hora: {{3}}. Abre Tezcpanel para revisar.
+
+`{{1}}` es el servidor, `{{2}}` lo que pasó y `{{3}}` la hora.
+
 ## Seguridad
 
 - El código lleva la huella SHA-256 del certificado de tezca-link. La app exige

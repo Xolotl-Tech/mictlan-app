@@ -52,7 +52,17 @@ func main() {
 		}
 		var st *Store
 		if st, err = OpenStore(*dir); err == nil {
-			err = RunAgent(ctx, AgentConfig{Store: st, Relay: *relay, RelayKey: key, Target: *target, LAN: *lan, Tunnel: *tunnel})
+			cfg := AgentConfig{Store: st, Relay: *relay, RelayKey: key, Target: *target, LAN: *lan, Tunnel: *tunnel}
+			if cfg.Alerts, err = OpenAlerts(*dir); err != nil {
+				break
+			}
+			if cfg.Notifier, err = OpenNotifier(*dir); err != nil {
+				break
+			}
+			cfg.Alerts.notify = cfg.Notifier.Notify
+			go cfg.Notifier.Run(ctx)
+			go RunMonitor(ctx, cfg.Alerts)
+			err = RunAgent(ctx, cfg)
 		}
 	case "pair":
 		dir, relay := state(), relayFlag()

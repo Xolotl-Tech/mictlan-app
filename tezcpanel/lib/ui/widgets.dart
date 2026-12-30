@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../panels/panel_http.dart';
@@ -186,4 +188,44 @@ Future<bool> confirmCertificate(BuildContext context, UntrustedCertificate e) {
     action: 'Confiar',
     destructive: e.changed,
   );
+}
+
+const listPadding = EdgeInsets.fromLTRB(16, 8, 16, 24);
+
+/// Ejecuta una acción con aviso de progreso y de resultado.
+Future<bool> runAction(
+  BuildContext context,
+  Future<void> Function() action, {
+  required String done,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final barrier = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const PopScope(
+      canPop: false,
+      child: Center(child: CircularProgressIndicator()),
+    ),
+  );
+  unawaited(navigator.push(barrier));
+  String text;
+  var ok = false;
+  try {
+    await action();
+    text = done;
+    ok = true;
+  } catch (e) {
+    text = describeError(e);
+  }
+  if (barrier.isActive) navigator.removeRoute(barrier);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: Duration(seconds: ok ? 4 : 8),
+      ),
+    );
+  return ok;
 }

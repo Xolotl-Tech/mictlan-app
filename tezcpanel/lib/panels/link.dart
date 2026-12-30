@@ -176,7 +176,7 @@ class PanelLink {
         customClient: http,
       ).timeout(const Duration(seconds: 15));
     } on WebSocketException catch (e) {
-      throw PanelException(_explainTunnel(e.httpStatusCode));
+      throw _explainTunnel(e.httpStatusCode);
     } on HandshakeException {
       throw const PanelException(
         'El certificado de la dirección del túnel no es válido. La app cortó '
@@ -185,7 +185,7 @@ class PanelLink {
     } on HttpException catch (e) {
       // Si el fallo es de otra dirección, algo nos redirigió: Access.
       final redirected = e.uri?.path != '/_tezca/tunnel';
-      throw PanelException(_explainTunnel(redirected ? 302 : 502));
+      throw _explainTunnel(redirected ? 302 : 502);
     } on IOException {
       throw const PanelException(
         'No se pudo llegar al túnel. Revisa tu internet.',
@@ -198,18 +198,23 @@ class PanelLink {
     return _secure(await _asSocket(ws));
   }
 
-  static String _explainTunnel(int? status) => switch (status) {
-    502 || 503 || 504 || 530 =>
+  static PanelException _explainTunnel(int? status) => switch (status) {
+    502 || 503 || 504 || 530 => const ServerDown(
       'Tu servidor no está en línea. Comprueba que esté encendido, y que '
-          'cloudflared y tezca-link estén funcionando.',
+      'cloudflared y tezca-link estén funcionando.',
+    ),
     // Access redirige a su página de entrada, que contesta 200.
-    200 || 302 || 403 =>
+    200 || 302 || 403 => const PanelException(
       'Cloudflare bloqueó la conexión. La dirección del túnel no debe tener '
-          'Access ni verificación de bots.',
-    404 =>
+      'Access ni verificación de bots.',
+    ),
+    404 => const PanelException(
       'La dirección del túnel no apunta a tezca-link. Revisa la ruta en '
-          'Cloudflare.',
-    _ => 'El túnel respondió algo inesperado (${status ?? 'sin código'}).',
+      'Cloudflare.',
+    ),
+    _ => PanelException(
+      'El túnel respondió algo inesperado (${status ?? 'sin código'}).',
+    ),
   };
 
   /// TLS necesita un socket del sistema, no un WebSocket: se unen con una
@@ -262,12 +267,14 @@ class PanelLink {
       socket.write('DIAL $id\n');
       final line = await _firstLine(socket);
       if (line != 'OK') {
-        throw PanelException(
-          line == 'ERR busy'
-              ? 'Hay demasiadas conexiones abiertas con tu servidor.'
-              : 'Tu servidor no está en línea. Comprueba que esté encendido, '
-                    'con internet, y que tezca-link esté funcionando.',
-        );
+        throw line == 'ERR busy'
+            ? const PanelException(
+                'Hay demasiadas conexiones abiertas con tu servidor.',
+              )
+            : const ServerDown(
+                'Tu servidor no está en línea. Comprueba que esté encendido, '
+                'con internet, y que tezca-link esté funcionando.',
+              );
       }
       return await _secure(socket);
     } catch (_) {

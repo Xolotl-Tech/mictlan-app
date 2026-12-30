@@ -11,7 +11,7 @@ StateDirectory=tezca-link
 StateDirectoryMode=0700
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+ProtectHome=read-only
 PrivateTmp=yes
 
 [Install]

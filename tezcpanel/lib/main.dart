@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/phone_alerts.dart';
 import 'data/server_store.dart';
 import 'panels/panel_client.dart';
 import 'panels/models.dart';
@@ -8,7 +9,8 @@ import 'ui/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(TezcpanelApp(store: ServerStore()));
+  final store = ServerStore();
+  runApp(TezcpanelApp(store: store, phone: PhoneAlerts(store)));
 }
 
 /// Crea el cliente de un servidor. Las pruebas lo sustituyen.
@@ -19,10 +21,12 @@ class TezcpanelApp extends StatelessWidget {
     super.key,
     required this.store,
     this.createClient = PanelClient.create,
+    this.phone,
   });
 
   final ServerStore store;
   final ClientFactory createClient;
+  final PhoneAlerts? phone;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -30,6 +34,6 @@ class TezcpanelApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
-    home: HomePage(store: store, createClient: createClient),
+    home: HomePage(store: store, createClient: createClient, phone: phone),
   );
 }

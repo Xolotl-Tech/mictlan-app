@@ -15,6 +15,11 @@ class PanelException implements Exception {
   String toString() => message;
 }
 
+/// El servidor no contesta, aunque el teléfono sí tiene internet.
+class ServerDown extends PanelException {
+  const ServerDown(super.message);
+}
+
 /// El servidor usa un certificado que ninguna autoridad respalda (lo normal
 /// en aaPanel por IP). El usuario decide si confía en esta huella concreta.
 class UntrustedCertificate extends PanelException {

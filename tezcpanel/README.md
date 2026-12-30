@@ -12,6 +12,8 @@ Las claves se guardan en el llavero de iOS o cifradas con Android Keystore.
 | Pausar y activar sitios | Sí | No (el panel no lo aplica en Nginx) |
 | Ver y respaldar bases de datos | Sí (MySQL) | Sí |
 | Reiniciar el servidor | Sí | No (el agente no lo permite) |
+| Alertas (con tezca-link) | Sí | Sí |
+| Bloquear una IP | Sí | Sí, en SSH (con fail2ban activo) |
 
 ## Conectar aaPanel
 
@@ -35,6 +37,18 @@ contrario la contraseña viaja sin cifrar.
 Con [tezca-link](../tezca-link/README.md), activa "Acceso remoto" al agregar el
 servidor y pega el código que da `tezca-link pair`. En aaPanel, la IP que va en
 IP whitelist es entonces `127.0.0.1`.
+
+## Alertas
+
+Las detecta tezca-link en el servidor. Cada teléfono decide si notifica, en
+Alertas, Ajustes.
+
+- Android: al momento, también con la app cerrada. Mantiene una notificación
+  fija, que es lo que Android exige para no cortar la conexión.
+- iPhone: al momento con la app abierta. Cerrada, solo cuando iOS concede una
+  revisión en segundo plano, que puede tardar horas; si se cierra a la fuerza,
+  no revisa. Avisar siempre al momento requiere push de Apple, que necesita la
+  cuenta de desarrollador de pago.
 
 ## Desarrollo
 

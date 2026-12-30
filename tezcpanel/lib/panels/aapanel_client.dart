@@ -96,6 +96,13 @@ class AaPanelClient implements PanelClient {
       return 'aaPanel bloqueó este teléfono durante 1 hora por demasiados '
           'intentos fallidos.';
     }
+    if (text.contains('system firewall is not open')) {
+      return 'El firewall del servidor está apagado. Actívalo en aaPanel, '
+          'Security.';
+    }
+    if (text.contains('exists in block list')) {
+      return 'Esa dirección ya estaba bloqueada.';
+    }
     return text;
   }
 
@@ -310,6 +317,19 @@ class AaPanelClient implements PanelClient {
 
   @override
   Future<void> reboot() => _call('/system', 'RestartServer');
+
+  @override
+  String get blockEffect =>
+      'aaPanel la bloqueará en el firewall del servidor. Puedes quitarla en '
+      'aaPanel, Security.';
+
+  @override
+  Future<void> blockIp(String ip) => _call(
+    '/firewall',
+    'AddDropAddress',
+    params: {'port': ip, 'ps': 'Tezcpanel'},
+    timeout: const Duration(seconds: 40),
+  );
 }
 
 class _NotApi implements Exception {

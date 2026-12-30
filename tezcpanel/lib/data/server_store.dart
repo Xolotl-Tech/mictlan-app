@@ -5,10 +5,19 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../panels/models.dart';
 
+/// Legible con el teléfono bloqueado, una vez desbloqueado tras encenderlo:
+/// sin eso, iOS no dejaría revisar las alertas en segundo plano. No sale del
+/// teléfono en las copias de seguridad.
+const secureStorage = FlutterSecureStorage(
+  iOptions: IOSOptions(
+    accessibility: KeychainAccessibility.first_unlock_this_device,
+  ),
+);
+
 /// Servidores guardados. Todo, incluidas las claves, vive en el llavero de
 /// iOS o cifrado con Android Keystore; nada sale del teléfono.
 class ServerStore extends ChangeNotifier {
-  ServerStore([this._storage = const FlutterSecureStorage()]);
+  ServerStore([this._storage = secureStorage]);
 
   static const _key = 'servers_v1';
   final FlutterSecureStorage _storage;
@@ -25,6 +34,12 @@ class ServerStore extends ChangeNotifier {
       ];
     }
     notifyListeners();
+  }
+
+  /// Vuelve a escribir la lista para que lo guardado por versiones anteriores
+  /// se pueda leer con el teléfono bloqueado.
+  Future<void> migrate() async {
+    if (_servers.isNotEmpty) await _write(_servers);
   }
 
   /// Agrega el servidor, o reemplaza el que tenga el mismo id.

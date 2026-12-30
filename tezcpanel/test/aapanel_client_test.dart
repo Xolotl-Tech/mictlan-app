@@ -62,6 +62,12 @@ void main() {
     expect(panel.actions.single['type'], 'start');
   });
 
+  test('bloquear una IP', () async {
+    await start();
+    await client.blockIp('203.0.113.9');
+    expect(panel.actions.single['port'], '203.0.113.9');
+  });
+
   test('pausar y activar un sitio cambia su estado', () async {
     await start();
     var sites = await client.sites();

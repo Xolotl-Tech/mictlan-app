@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/phone_alerts.dart';
 import '../data/server_store.dart';
 import '../main.dart';
+import '../panels/alerts.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
+import 'alerts_page.dart';
 import 'server_form_page.dart';
 import 'widgets.dart';
 
@@ -16,10 +19,18 @@ class ServerPage extends StatefulWidget {
     required this.store,
     required this.server,
     required this.createClient,
+    this.connectAlerts = AlertsClient.new,
+    this.phone,
+    this.showAlerts = false,
   });
   final ServerStore store;
   final ServerConfig server;
   final ClientFactory createClient;
+  final AlertsClient Function(ServerConfig) connectAlerts;
+  final PhoneAlerts? phone;
+
+  /// Abre directo en las alertas, por ejemplo desde una notificación.
+  final bool showAlerts;
 
   @override
   State<ServerPage> createState() => _ServerPageState();
@@ -28,19 +39,26 @@ class ServerPage extends StatefulWidget {
 class _ServerPageState extends State<ServerPage> {
   late ServerConfig _server = widget.server;
   late PanelClient _client = widget.createClient(_server);
-  int _tab = 0;
+  late AlertsClient? _alerts = _connectAlerts();
+  late int _tab = widget.showAlerts ? 4 : 0;
+
+  AlertsClient? _connectAlerts() =>
+      _server.link == null ? null : widget.connectAlerts(_server);
 
   @override
   void dispose() {
     _client.close();
+    _alerts?.close();
     super.dispose();
   }
 
   void _use(ServerConfig server) {
     _client.close();
+    _alerts?.close();
     setState(() {
       _server = server;
       _client = widget.createClient(server);
+      _alerts = _connectAlerts();
     });
   }
 
@@ -117,6 +135,17 @@ class _ServerPageState extends State<ServerPage> {
           ],
         ),
         actions: [
+          if (_tab == 4 && _alerts != null)
+            IconButton(
+              tooltip: 'Ajustes de alertas',
+              icon: const Icon(Icons.tune),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      AlertSettingsPage(client: _alerts!, phone: widget.phone),
+                ),
+              ),
+            ),
           PopupMenuButton<VoidCallback>(
             tooltip: 'Más opciones',
             onSelected: (f) => f(),
@@ -146,6 +175,10 @@ class _ServerPageState extends State<ServerPage> {
           ),
           NavigationDestination(icon: Icon(Icons.language), label: 'Sitios'),
           NavigationDestination(icon: Icon(Icons.storage), label: 'Bases'),
+          NavigationDestination(
+            icon: Icon(Icons.notifications_outlined),
+            label: 'Alertas',
+          ),
         ],
       ),
       body: switch (_tab) {
@@ -168,6 +201,22 @@ class _ServerPageState extends State<ServerPage> {
           onUntrusted: _trust,
           builder: (_, list, reload) => _Sites(_client, list, reload),
         ),
+        4 when _alerts == null => MessageView(
+          icon: Icons.notifications_off_outlined,
+          text:
+              'Las alertas necesitan tezca-link en el servidor. Instálalo y '
+              'activa Acceso remoto en esta conexión.',
+          actionLabel: 'Editar conexión',
+          onAction: _edit,
+        ),
+        4 => Loader<AlertState>(
+          key: key,
+          load: () => _alerts!.fetch(),
+          every: const Duration(seconds: 20),
+          onUntrusted: _trust,
+          builder: (_, state, _) =>
+              AlertsList(state: state, client: _client, phone: widget.phone),
+        ),
         _ => Loader<List<PanelDatabase>>(
           key: key,
           load: () => _client.databases(),
@@ -177,44 +226,6 @@ class _ServerPageState extends State<ServerPage> {
       },
     );
   }
-}
-
-/// Ejecuta una acción con aviso de progreso y de resultado.
-Future<bool> runAction(
-  BuildContext context,
-  Future<void> Function() action, {
-  required String done,
-}) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final barrier = DialogRoute<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => const PopScope(
-      canPop: false,
-      child: Center(child: CircularProgressIndicator()),
-    ),
-  );
-  unawaited(navigator.push(barrier));
-  String text;
-  var ok = false;
-  try {
-    await action();
-    text = done;
-    ok = true;
-  } catch (e) {
-    text = describeError(e);
-  }
-  if (barrier.isActive) navigator.removeRoute(barrier);
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(text),
-        duration: Duration(seconds: ok ? 4 : 8),
-      ),
-    );
-  return ok;
 }
 
 /// Pide datos, los refresca al deslizar y, si [every] no es nulo, cada cierto
@@ -341,8 +352,6 @@ class _LoaderState<T> extends State<Loader<T>> with WidgetsBindingObserver {
   }
 }
 
-const _listPadding = EdgeInsets.fromLTRB(16, 8, 16, 24);
-
 class _Overview extends StatelessWidget {
   const _Overview(this.m);
   final Metrics m;
@@ -366,7 +375,7 @@ class _Overview extends StatelessWidget {
     final theme = Theme.of(context);
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: _listPadding,
+      padding: listPadding,
       children: [
         Card(
           child: Padding(
@@ -445,7 +454,7 @@ class _Rows extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
-    padding: _listPadding,
+    padding: listPadding,
     children: [
       if (children.isEmpty)
         Padding(

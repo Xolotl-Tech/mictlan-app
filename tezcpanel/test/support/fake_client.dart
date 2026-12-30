@@ -102,4 +102,10 @@ class FakeClient implements PanelClient {
 
   @override
   Future<void> reboot() async => calls.add('reboot');
+
+  @override
+  String get blockEffect => 'Quedará bloqueada.';
+
+  @override
+  Future<void> blockIp(String ip) async => calls.add('block $ip');
 }

@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +12,7 @@ import 'package:tezcpanel/ui/server_form_page.dart';
 import 'package:tezcpanel/ui/theme.dart';
 
 import 'support/fake_client.dart';
+import 'support/fonts.dart';
 
 final prod = ServerConfig(
   id: '1',
@@ -228,25 +228,7 @@ void main() {
   // Capturas: SHOTS=carpeta flutter test --update-goldens test/app_test.dart
   final shots = Platform.environment['SHOTS'];
   testWidgets('capturas', (t) async {
-    final fonts =
-        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
-        'material_fonts';
-    for (final (family, files) in [
-      (
-        'Roboto',
-        ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf'],
-      ),
-      ('MaterialIcons', ['MaterialIcons-Regular.otf']),
-    ]) {
-      await t.runAsync(() {
-        final loader = FontLoader(family);
-        for (final f in files) {
-          final bytes = File('$fonts/$f').readAsBytesSync();
-          loader.addFont(Future.value(ByteData.sublistView(bytes)));
-        }
-        return loader.load();
-      });
-    }
+    await loadFonts(t);
     Future<void> shot(String name) => expectLater(
       find.byType(TezcpanelApp),
       matchesGoldenFile('$shots/$name.png'),

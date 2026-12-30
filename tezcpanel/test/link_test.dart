@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tezcpanel/panels/alerts.dart';
 import 'package:tezcpanel/panels/link.dart';
 import 'package:tezcpanel/panels/models.dart';
 import 'package:tezcpanel/panels/panel_client.dart';
@@ -163,6 +164,41 @@ void main() {
         for (var i = 0; i < 20; i++) {
           expect((await client.metrics()).hostname, m.hostname);
         }
+
+        // Alertas: la espera termina en cuanto hay una nueva.
+        final alerts = AlertsClient(config(paired));
+        addTearDown(alerts.close);
+        final before = (await alerts.fetch()).newest;
+        final waiting = alerts.fetch(
+          after: before,
+          wait: const Duration(seconds: 30),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        final clock = Stopwatch()..start();
+        await alerts.test('app');
+        final got = await waiting;
+        expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
+        expect(got.alerts.first.title, 'Prueba de alertas');
+        expect(got.newest, greaterThan(before));
+
+        final muted = await alerts.saveSettings(
+          got.settings.copyWith(muted: {AlertKind.cpu.name}, disk: 80),
+        );
+        expect(muted.settings.muted, {'cpu'});
+        expect(muted.settings.disk, 80);
+        final saved = await alerts.saveChannels({
+          ...muted.channels,
+          'telegram': {
+            'on': false,
+            'token': '123456:${'A' * 35}',
+            'chat': '1234567',
+          },
+        });
+        expect(saved.channels['telegram']!['token'], isNot(contains('AAA')));
+        await expectLater(
+          AlertsClient(config(via(tunnelAddress))).fetch(),
+          fails('ya no tiene acceso'),
+        );
 
         // Quien controle el túnel no puede hacerse pasar por el servidor.
         final other = PanelLink(

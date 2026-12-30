@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/phone_alerts.dart';
 import '../data/server_store.dart';
 import '../main.dart';
 import '../panels/models.dart';
@@ -10,9 +11,15 @@ import 'server_page.dart';
 import 'widgets.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.store, required this.createClient});
+  const HomePage({
+    super.key,
+    required this.store,
+    required this.createClient,
+    this.phone,
+  });
   final ServerStore store;
   final ClientFactory createClient;
+  final PhoneAlerts? phone;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -38,10 +45,33 @@ class _HomePageState extends State<HomePage> {
     });
     try {
       await widget.store.load();
+      await widget.store.migrate();
+      await widget.phone?.init();
+      widget.phone?.opened.addListener(_openTapped);
     } catch (_) {
       _failed = true;
     }
     if (mounted) setState(() => _loading = false);
+    _openTapped();
+  }
+
+  @override
+  void dispose() {
+    widget.phone?.opened.removeListener(_openTapped);
+    super.dispose();
+  }
+
+  /// Lleva a las alertas del servidor cuya notificación se tocó.
+  void _openTapped() {
+    final id = widget.phone?.opened.value;
+    if (id == null || !mounted) return;
+    widget.phone!.opened.value = null;
+    for (final s in widget.store.servers) {
+      if (s.id == id) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        _open(s, showAlerts: true);
+      }
+    }
   }
 
   Future<void> _edit([ServerConfig? server]) => Navigator.of(context).push(
@@ -54,13 +84,15 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  Future<void> _open(ServerConfig server) async {
+  Future<void> _open(ServerConfig server, {bool showAlerts = false}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ServerPage(
           store: widget.store,
           server: server,
           createClient: widget.createClient,
+          phone: widget.phone,
+          showAlerts: showAlerts,
         ),
       ),
     );

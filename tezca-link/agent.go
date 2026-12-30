@@ -26,12 +26,14 @@ type AgentConfig struct {
 	Target   string
 	LAN      string
 	Tunnel   string // dirección local a la que apunta cloudflared
+	Alerts   *Alerts
+	Notifier *Notifier
 }
 
 const deviceHeader = "X-Tezca-Device"
 
 func RunAgent(ctx context.Context, cfg AgentConfig) error {
-	handler, err := newHandler(cfg.Store, cfg.Target)
+	handler, err := newHandler(cfg)
 	if err != nil {
 		return err
 	}
@@ -176,7 +178,8 @@ func (l *connListener) Accept() (net.Conn, error) {
 func (l *connListener) Close() error   { l.once.Do(func() { close(l.done) }); return nil }
 func (l *connListener) Addr() net.Addr { return &net.TCPAddr{} }
 
-func newHandler(st *Store, target string) (http.Handler, error) {
+func newHandler(cfg AgentConfig) (http.Handler, error) {
+	st, target := cfg.Store, cfg.Target
 	u, err := url.Parse(target)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, fmt.Errorf("-target no es una dirección válida: %q", target)
@@ -221,13 +224,19 @@ func newHandler(st *Store, target string) (http.Handler, error) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"token": token})
 	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if !st.Authorized(r.Header.Get(deviceHeader)) {
-			linkError(w, http.StatusForbidden, "unpaired")
-			return
-		}
-		proxy.ServeHTTP(w, r)
-	})
+	paired := func(h http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !st.Authorized(r.Header.Get(deviceHeader)) {
+				linkError(w, http.StatusForbidden, "unpaired")
+				return
+			}
+			h.ServeHTTP(w, r)
+		})
+	}
+	if cfg.Alerts != nil {
+		mux.Handle("/_tezca/alerts/", paired(alertsHandler(cfg.Alerts, cfg.Notifier)))
+	}
+	mux.Handle("/", paired(proxy))
 	return mux, nil
 }
 

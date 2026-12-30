@@ -246,6 +246,34 @@ class TezcapanelClient implements PanelClient {
 
   @override
   Future<void> reboot() => throw UnsupportedError('Tezcapanel no lo admite');
+
+  @override
+  String get blockEffect =>
+      'fail2ban le impedirá entrar por SSH durante un tiempo. Los sitios '
+      'seguirán disponibles para ella.';
+
+  // Las reglas de firewall de Tezcapanel se agregan al final, después de las
+  // que permiten los puertos, y no bloquearían nada. fail2ban sí.
+  @override
+  Future<void> blockIp(String ip) async {
+    final d = await _call('GET', '/api/security/brute-force');
+    final jails = [
+      if (d['jails'] case final List list)
+        for (final j in list) '${j is Map ? j['name'] : j}',
+    ];
+    if (d['running'] != true || !jails.contains('sshd')) {
+      throw const PanelException(
+        'Para bloquear, activa fail2ban con la protección de SSH en '
+        'Tezcapanel, Seguridad.',
+      );
+    }
+    await _call(
+      'POST',
+      '/api/security/brute-force/ban',
+      json: {'jail': 'sshd', 'ip': ip},
+      timeout: const Duration(seconds: 40),
+    );
+  }
 }
 
 String formatBytes(double bytes) {

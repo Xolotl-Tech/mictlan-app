@@ -24,5 +24,11 @@ abstract class PanelClient {
   Future<List<PanelDatabase>> databases();
   Future<void> backupDatabase(PanelDatabase db);
   Future<void> reboot();
+
+  /// Impide la entrada desde una dirección.
+  Future<void> blockIp(String ip);
+
+  /// Qué deja de poder hacer una dirección bloqueada en este panel.
+  String get blockEffect;
   void close();
 }
