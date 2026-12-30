@@ -3,11 +3,14 @@
 //	agent   junto al panel; recibe a la app por un Cloudflare Tunnel o la red local
 //	pair    crea un código de un solo uso para enlazar un teléfono
 //	devices lista los teléfonos enlazados, o quita uno con -revoke
+//	check   comprueba que el túnel llega hasta este servidor
+//	version dice qué versión es
 //	relay   punto de encuentro propio, si algún día no quieres usar Cloudflare
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -20,6 +23,9 @@ import (
 	"time"
 )
 
+// Se compara con la del plugin para saber si hay que actualizar.
+const version = "1.4.0"
+
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
 	if len(os.Args) < 2 {
@@ -30,6 +36,7 @@ func main() {
 	fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	state := func() *string { return fs.String("state", "/var/lib/tezca-link", "carpeta de estado del agente") }
 	relayFlag := func() *string { return fs.String("relay", "", "punto de encuentro, host:puerto") }
+	jsonFlag := func() *bool { return fs.Bool("json", false, "responde en JSON, para el plugin del panel") }
 	var err error
 	switch os.Args[1] {
 	case "relay":
@@ -67,7 +74,8 @@ func main() {
 	case "pair":
 		dir, relay := state(), relayFlag()
 		host := fs.String("host", "", "nombre público del túnel, por ejemplo panel.ejemplo.com")
-		lanPort := fs.String("lan-port", "7444", "puerto del agente en la red local")
+		lanPort := fs.String("lan-port", "7444", "puerto del agente en la red local; vacío si está apagado")
+		asJSON := jsonFlag()
 		parse(fs)
 		if *host != "" {
 			if strings.ContainsAny(*host, ":/ ") {
@@ -79,17 +87,25 @@ func main() {
 		var st *Store
 		if st, err = OpenStore(*dir); err == nil {
 			var code string
-			if code, err = st.NewPairing(10 * time.Minute); err == nil {
+			if code, err = st.NewPairing(pairingTTL); err == nil {
 				q := url.Values{"relay": {*relay}, "id": {st.ID}, "code": {code}}
-				for _, ip := range lanAddresses() {
-					q.Add("lan", net.JoinHostPort(ip, *lanPort))
+				if *lanPort != "" {
+					for _, ip := range lanAddresses() {
+						q.Add("lan", net.JoinHostPort(ip, *lanPort))
+					}
 				}
-				fmt.Printf("Pega este código en la app. Sirve una vez y vence en 10 minutos:\n\ntezca://link?%s\n", q.Encode())
+				link := "tezca://link?" + q.Encode()
+				if *asJSON {
+					printJSON(map[string]any{"link": link, "seconds": int(pairingTTL.Seconds())})
+					break
+				}
+				fmt.Printf("Pega este código en la app. Sirve una vez y vence en 10 minutos:\n\n%s\n", link)
 			}
 		}
 	case "devices":
 		dir := state()
 		revoke := fs.String("revoke", "", "id del teléfono que pierde el acceso")
+		asJSON := jsonFlag()
 		parse(fs)
 		var st *Store
 		if st, err = OpenStore(*dir); err == nil {
@@ -100,10 +116,37 @@ func main() {
 			if err == nil {
 				list, err = st.Devices()
 			}
+			if err == nil && *asJSON {
+				out := []map[string]any{} // sin la huella del token
+				for _, d := range list {
+					out = append(out, map[string]any{"id": d.ID, "name": d.Name, "added": d.Added.Unix()})
+				}
+				printJSON(out)
+				break
+			}
 			for _, d := range list {
 				fmt.Printf("%s  %s  %s\n", d.ID, d.Added.Format("2006-01-02 15:04"), d.Name)
 			}
 		}
+	case "check":
+		dir := state()
+		host := fs.String("host", "", "nombre público del túnel")
+		asJSON := jsonFlag()
+		parse(fs)
+		need(*host, "-host")
+		var st *Store
+		if st, err = OpenStore(*dir); err == nil {
+			reason, status := CheckTunnel(ctx, "wss://"+*host, st.ID)
+			if *asJSON {
+				printJSON(map[string]any{"ok": reason == "", "reason": reason, "status": status})
+			} else if reason == "" {
+				fmt.Println("El túnel llega a este servidor.")
+			} else {
+				err = fmt.Errorf("el túnel no funciona: %s (%d)", reason, status)
+			}
+		}
+	case "version":
+		fmt.Println(version)
 	default:
 		usage()
 	}
@@ -111,6 +154,10 @@ func main() {
 		log.Fatal(err)
 	}
 }
+
+const pairingTTL = 10 * time.Minute
+
+func printJSON(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
 
 func parse(fs *flag.FlagSet) { _ = fs.Parse(os.Args[2:]) }
 
@@ -130,7 +177,7 @@ func relayKey() []byte {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "uso: tezca-link relay|agent|pair|devices [opciones]")
+	fmt.Fprintln(os.Stderr, "uso: tezca-link relay|agent|pair|devices|check|version [opciones]")
 	os.Exit(2)
 }
 

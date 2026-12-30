@@ -9,6 +9,9 @@ está en tu red local, sin IP pública, sin abrir puertos y sin VPS.
 
 ## Puesta en marcha
 
+En aaPanel, lo más fácil es el [plugin Mictlan](../aapanel-plugin/README.md): no
+hace falta terminal. Lo que sigue es la instalación a mano.
+
 En el servidor del panel:
 
     sudo sh instalar.sh http://127.0.0.1:8080      # Tezcapanel
@@ -40,6 +43,9 @@ Enlaza el teléfono con el código que da este comando:
     sudo tezca-link pair -host panel.tudominio.com
 
 En aaPanel, la IP whitelist de la API debe incluir `127.0.0.1`.
+
+Para comprobar que el túnel llega a este servidor:
+`sudo tezca-link check -host panel.tudominio.com`.
 
 Teléfonos: `sudo tezca-link devices` y `sudo tezca-link devices -revoke ID`.
 Quitar todo: `sudo systemctl disable --now tezca-link-agent` y borra la ruta.
