@@ -23,9 +23,16 @@ bounty. Only the latest version gets fixes.
 - Pairing gives full access to aaPanel through its API, with no second secret.
   Only a panel administrator, or root, can create a pairing code. It works once
   and expires in 10 minutes. Treat it like a password.
-- The aaPanel API key stays on the server, which signs the requests of paired
-  phones. Removing a phone in the plugin cuts its access within seconds. If you
-  typed the key on a phone, as versions before 2.1 required, change the key too.
+- Mictlan signs the requests of paired phones on the server and does not send
+  them the aaPanel API key. Removing a phone in the plugin cuts its access
+  through Mictlan within seconds. It does not undo what was done before: full
+  API access is enough to read the key or change the server. If someone else may
+  have used a paired phone, or you typed the key on it, change the key and
+  review the server.
+- aaPanel's IP list is not a strong barrier. Versions 7.65 and 8.3 trust the
+  `X-Real-Ip` header, so anyone who can reach the panel's port can pretend to be
+  127.0.0.1. They still need the API key, but with repeated failures they can
+  block the app for an hour. Do not expose the panel's port to the internet.
 - Unpaired connections are limited in number and time. A large distributed
   attack can still make remote access unavailable, but does not let anyone in.
 - Cloudflare sees IP addresses, times and traffic volume, not content.
@@ -42,5 +49,11 @@ reales. Puedes escribir en español. Solo la última versión recibe correccione
 
 Enlazar un teléfono le da acceso completo a aaPanel, sin otra contraseña. Cuida
 el código como una: sirve una vez y vence en 10 minutos. Si pierdes un teléfono,
-quítalo en el plugin y pierde el acceso en segundos. Si en él escribiste la clave
-de API, como pedían las versiones anteriores a la 2.1, cámbiala también.
+quítalo en el plugin y pierde el acceso en segundos. Eso no deshace lo que se
+haya hecho antes: si alguien más pudo usarlo, o si escribiste en él la clave de
+API, cambia la clave y revisa el servidor.
+
+La lista de IP de aaPanel no es una barrera fuerte: las versiones 7.65 y 8.3
+confían en la cabecera `X-Real-Ip`. Quien alcance el puerto del panel aún
+necesita la clave, pero puede bloquear la app una hora con intentos fallidos. No
+expongas ese puerto a internet.
