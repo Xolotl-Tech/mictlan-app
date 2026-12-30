@@ -16,6 +16,7 @@ done
 sed -n 's/^const version = "\(.*\)"$/\1/p' ../server/main.go > "$p/dist/version"
 [ -s "$p/dist/version" ]
 cp ../server/systemd/mictlan.service ../server/migrar.sh "$p/dist/"
+cp ../LICENSE ../NOTICE ../THIRD_PARTY_LICENSES.txt "$p/"
 # aaPanel inserta index.html como un fragmento: la biblioteca del QR va dentro.
 sed -i.bak -e '/\/\*QRCODE\*\//{r terceros/qrcode-generator-2.0.4.js
 d

@@ -8,6 +8,9 @@ migrating=
 migrate_start() {
   [ -e "$old_unit" ] && [ ! -e "$new_unit" ] || return 0
   migrating=1
+  # Cualquier salida antes de migrate_done deja funcionando lo anterior.
+  trap migrate_undo EXIT
+  trap 'exit 1' HUP INT TERM
   systemctl stop tezca-link-agent
   mkdir -p /var/lib/mictlan && chmod 700 /var/lib/mictlan &&
     cp -a /var/lib/tezca-link/. /var/lib/mictlan/ &&
