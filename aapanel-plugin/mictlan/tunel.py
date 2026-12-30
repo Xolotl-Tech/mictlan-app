@@ -200,6 +200,9 @@ def editable():
     unit, path, data = own_unit(pid), config_path(pid), running_config(pid)
     if not unit or not path or data is None or data.get('version', -1) >= 0 or uses_token(pid):
         raise RouteError('No se puede agregar sola en este servidor.')
+    # Sin conexión con Cloudflare no se podría comprobar la ruta nueva.
+    if not run(['systemctl', 'is-active', '--quiet', unit]):
+        raise RouteError('cloudflared no está conectado. Revísalo primero.')
     text = read(path)
     try:
         rules = yaml.safe_load(text)['ingress']

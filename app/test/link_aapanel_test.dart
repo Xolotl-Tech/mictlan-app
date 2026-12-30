@@ -88,6 +88,7 @@ void main() {
     Future<void> open(bool on) => api.writeAsString(
       jsonEncode({
         'open': on,
+        'limit_addr': ['127.0.0.1'],
         'token': '${md5.convert(utf8.encode(FakeAaPanel.key))}',
       }),
     );

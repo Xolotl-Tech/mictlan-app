@@ -372,6 +372,10 @@ class PanelLink {
     'api-off' =>
       'La API de aaPanel está apagada. Enciéndela en tu panel, en el plugin '
           'Mictlan, y vuelve a intentar.',
+    'api-ip' =>
+      'aaPanel no deja entrar a Mictlan. En tu panel abre el plugin Mictlan y '
+          'toca Permitir a Mictlan, o agrega 127.0.0.1 en Settings, API '
+          'interface, IP whitelist.',
     'no-sign' =>
       'Mictlan no está usando el aaPanel de ese servidor. Ábrelo en tu panel, '
           'en el plugin Mictlan, para corregirlo.',

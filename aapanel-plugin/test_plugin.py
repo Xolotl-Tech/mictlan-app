@@ -107,13 +107,19 @@ class Real(unittest.TestCase):
                        'TunnelID': '11111111-2222-3333-4444-555555555555'}, f)
         real = tunel.run, tunel.own_unit
         tunel.own_unit = lambda pid: 'cloudflared.service'
-        tunel.run = lambda c, timeout=60: self.start() if c[0] == 'systemctl' else real[0](c, timeout)
+        tunel.run = self.run_command
+        self.real_run, self.active = real[0], True
 
         def restore():
             tunel.run, tunel.own_unit = real
             self.stop()
             shutil.rmtree(self.dir)
         self.addCleanup(restore)
+
+    def run_command(self, command, timeout=60):
+        if command[:2] == ['systemctl', 'is-active']:
+            return self.active
+        return self.start() if command[0] == 'systemctl' else self.real_run(command, timeout)
 
     def stop(self):
         if self.process:
@@ -147,6 +153,9 @@ class Real(unittest.TestCase):
     def test_adds_the_route(self):
         self.config()
         self.assertEqual(tunel.find(TUNNEL)['options'], ['sitio.com', 'tienda.com'])
+        self.active = False
+        self.assertEqual(tunel.find(TUNNEL)['options'], [])
+        self.active = True
         copy = tunel.add_route('tienda.com', TUNNEL, lambda: tunel.find(TUNNEL)['hosts'] == ['tienda.com'])
         self.assertEqual((tunel.read(copy), self.starts), (self.text, 2))
         self.assertEqual(stat.S_IMODE(os.stat(self.path).st_mode), 0o640)

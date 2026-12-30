@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,19 +42,27 @@ func (dir aaPanel) serves(target *url.URL) bool {
 
 // token lee lo que aaPanel compara al recibir una petición: md5(clave). Se lee
 // cada vez, porque la clave y el interruptor se cambian desde el panel.
-func (dir aaPanel) token() (token string, on bool) {
+//
+// Si no se puede usar devuelve el motivo, sin preguntarle a aaPanel: con 20
+// rechazos bloquea a 127.0.0.1 una hora, aunque después se corrija.
+func (dir aaPanel) token() (token, problem string) {
 	raw, err := os.ReadFile(filepath.Join(string(dir), "config/api.json"))
 	if err != nil {
-		return "", false
+		return "", "api-off"
 	}
 	var c struct {
 		Open  bool
 		Token string
+		IPs   []string `json:"limit_addr"`
 	}
 	if json.Unmarshal(raw, &c) != nil || !c.Open || c.Token == "" {
-		return "", false
+		return "", "api-off"
 	}
-	return c.Token, true
+	// Literal: aaPanel 6.8 no entiende comodines.
+	if !slices.Contains(c.IPs, "127.0.0.1") {
+		return "", "api-ip"
+	}
+	return c.Token, ""
 }
 
 // signed agrega la firma al final del formulario. Va ahí y no en la dirección
@@ -74,9 +83,9 @@ func signed(dir aaPanel, target *url.URL, h http.Handler) http.Handler {
 			linkError(w, http.StatusBadRequest, "bad-request")
 			return
 		}
-		token, on := dir.token()
-		if !on {
-			linkError(w, http.StatusConflict, "api-off")
+		token, problem := dir.token()
+		if problem != "" {
+			linkError(w, http.StatusConflict, problem)
 			return
 		}
 		now := strconv.FormatInt(time.Now().UnixMilli(), 10)

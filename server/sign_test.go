@@ -99,6 +99,10 @@ func TestSignsForPairedPhones(t *testing.T) {
 			t.Fatalf("%s: %v", config, w.Header())
 		}
 	}
+	write("config/api.json", `{"open":true,"token":"`+token+`","limit_addr":["*","203.0.113.7"]}`)
+	if w := ask("POST", "", device); w.Header().Get("X-Mictlan-Link") != "api-ip" || got != nil {
+		t.Fatal(w.Header())
+	}
 	// El panel de esta máquina es otro: su firma no se manda.
 	write("data/port.pl", "1")
 	if w := ask("POST", "", device); w.Header().Get("X-Mictlan-Link") != "no-sign" || got != nil {
