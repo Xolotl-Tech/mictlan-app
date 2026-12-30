@@ -20,8 +20,12 @@ bounty. Only the latest version gets fixes.
 ## What to expect from the design
 
 - The server program runs as root.
-- Anyone holding an unlocked, paired phone has whatever access that phone has.
-  Remove lost phones from the plugin, and change the panel's API key.
+- Pairing gives full access to aaPanel through its API, with no second secret.
+  Only a panel administrator, or root, can create a pairing code. It works once
+  and expires in 10 minutes. Treat it like a password.
+- The aaPanel API key stays on the server, which signs the requests of paired
+  phones. Removing a phone in the plugin cuts its access within seconds. If you
+  typed the key on a phone, as versions before 2.1 required, change the key too.
 - Unpaired connections are limited in number and time. A large distributed
   attack can still make remote access unavailable, but does not let anyone in.
 - Cloudflare sees IP addresses, times and traffic volume, not content.
@@ -36,5 +40,7 @@ repositorio, con la versión, los pasos para reproducir el problema y lo que
 podría hacer un atacante. No incluyas claves, tokens ni códigos de enlace
 reales. Puedes escribir en español. Solo la última versión recibe correcciones.
 
-Si pierdes un teléfono enlazado, quítalo en el plugin y cambia la clave de API
-del panel.
+Enlazar un teléfono le da acceso completo a aaPanel, sin otra contraseña. Cuida
+el código como una: sirve una vez y vence en 10 minutos. Si pierdes un teléfono,
+quítalo en el plugin y pierde el acceso en segundos. Si en él escribiste la clave
+de API, como pedían las versiones anteriores a la 2.1, cámbiala también.

@@ -43,7 +43,8 @@ Enlaza el teléfono con el código que da este comando:
 
     sudo mictlan pair -host panel.tudominio.com
 
-En aaPanel, la IP whitelist de la API debe incluir `127.0.0.1`.
+En aaPanel, enciende la API en Settings > API interface y agrega `127.0.0.1` a IP
+whitelist. La clave no hace falta en el teléfono.
 
 Para comprobar que el túnel llega a este servidor:
 `sudo mictlan check -host panel.tudominio.com`.
@@ -125,7 +126,9 @@ Utilidad, llamada `alerta_servidor`, en `es_MX`:
   ve direcciones IP, horarios y volumen.
 - El código sirve una vez y vence en 10 minutos. Se canjea por una credencial
   propia de cada teléfono, que se puede revocar.
-- Aun enlazado, hace falta la contraseña o la clave de API del panel.
+- En aaPanel, un teléfono enlazado puede usar toda la API: el programa firma sus
+  peticiones con la clave, que no sale del servidor. Solo firma para el aaPanel
+  de la misma máquina. En Tezcapanel sigue haciendo falta la contraseña.
 - TLS 1.3 y ECDSA de las bibliotecas estándar de Go y de Dart; nada propio.
 - Beta: tuvo una revisión interna, no una auditoría externa.
 

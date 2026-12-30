@@ -6,10 +6,14 @@ solo tiene los métodos públicos, todos con @admin_only. Lo demás son funcione
 del módulo.
 """
 import functools
+import hashlib
+import importlib.util
 import json
 import os
 import re
+import secrets
 import shlex
+import string
 import subprocess
 
 import public
@@ -21,6 +25,18 @@ SERVICE = 'mictlan'
 UNIT = '/etc/systemd/system/%s.service' % SERVICE
 CONFIG = HERE + '/config.json'
 HOST = re.compile(r'^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$')
+API = PANEL + '/config/api.json'
+
+
+def load(name):
+    # Por ruta: "import tunel" podría traer el de otro plugin.
+    spec = importlib.util.spec_from_file_location('mictlan_' + name, '%s/%s.py' % (HERE, name))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+tunel = load('tunel')
 
 
 class Problem(Exception):
@@ -131,22 +147,61 @@ def same_panel(target):
 
 
 def api_state():
-    config = read_json(PANEL + '/config/api.json')
+    config = read_json(API)
     if not config.get('open'):
         return 'off'
-    allowed = config.get('limit_addr') or []
-    return 'on' if '127.0.0.1' in allowed or '*' in allowed else 'not-allowed'
+    # Literal: aaPanel 6.8 no entiende comodines.
+    return 'on' if '127.0.0.1' in allowed_ips(config) else 'not-allowed'
 
 
-def cloudflared_running():
-    for pid in os.listdir('/proc'):
-        if pid.isdigit() and read('/proc/%s/comm' % pid) == 'cloudflared':
-            return True
-    return False
+def allowed_ips(config):
+    ips = config.get('limit_addr') or []
+    ips = ips.split('\n') if isinstance(ips, str) else ips
+    return [ip.strip() for ip in ips if ip.strip()]
+
+
+def open_api():
+    """Enciende la API y permite 127.0.0.1. Conserva la clave y las demás IP.
+
+    Equivale a hacerlo en Settings > API interface, con el mismo formato en
+    todas las versiones de aaPanel.
+    """
+    config = read_json(API)
+    if read(API) and not config:
+        raise Problem('No se pudo leer la configuración de la API de aaPanel. Enciéndela en Settings > API interface.')
+    config['open'] = True
+    ips = allowed_ips(config)
+    config['limit_addr'] = ips if '127.0.0.1' in ips else ips + ['127.0.0.1']
+    if not config.get('token'):
+        key = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32))
+        config['token'] = hashlib.md5(key.encode()).hexdigest()
+        # aaPanel la guarda así, y de aquí la toma su página de ajustes.
+        config['token_crypt'] = key
+    # De una sola vez: si el panel lo lee a medias, borra el archivo.
+    temporary = API + '.mictlan'
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as f:
+        json.dump(config, f)
+    os.replace(temporary, API)
 
 
 def saved_host():
     return read_json(CONFIG).get('host', '')
+
+
+def save_host(host):
+    config = read_json(CONFIG)
+    config['host'] = host
+    with open(CONFIG, 'w') as f:
+        json.dump(config, f)
+
+
+def clean_host(args):
+    # Se suele pegar la dirección completa desde Cloudflare.
+    host = re.sub(r'^\s*(https?://)?([^/\s]*).*$', r'\2', str(getattr(args, 'host', '')), flags=re.S).lower()
+    if not HOST.match(host):
+        raise Problem('Escribe el nombre completo, por ejemplo panel.tudominio.com.')
+    return host
 
 
 class mictlan_main:
@@ -155,6 +210,9 @@ class mictlan_main:
     def status(self, args):
         installed = os.path.exists(BIN) and os.path.exists(UNIT)
         options = unit_options()
+        found = tunel.find(options['tunnel'])
+        if found['hosts'] and not saved_host():
+            save_host(found['hosts'][0])
         return {
             'installed': installed,
             'active': installed and run(['systemctl', 'is-active', '--quiet', SERVICE])[0] == 0,
@@ -166,7 +224,7 @@ class mictlan_main:
             'panel': panel_url(),
             'tunnel': options['tunnel'],
             'api': api_state(),
-            'cloudflared': cloudflared_running(),
+            'found': found,
             'host': saved_host(),
             'devices': program('devices') if installed else [],
         }
@@ -185,15 +243,27 @@ class mictlan_main:
 
     @admin_only
     def set_host(self, args):
-        # Se suele pegar la dirección completa desde Cloudflare.
-        host = re.sub(r'^\s*(https?://)?([^/\s]*).*$', r'\2', str(getattr(args, 'host', '')), flags=re.S).lower()
-        if not HOST.match(host):
-            raise Problem('Escribe el nombre completo, por ejemplo panel.tudominio.com.')
-        config = read_json(CONFIG)
-        config['host'] = host
-        with open(CONFIG, 'w') as f:
-            json.dump(config, f)
+        host = clean_host(args)
+        save_host(host)
         return host
+
+    @admin_only
+    def add_route(self, args):
+        host = clean_host(args)
+        try:
+            copy = tunel.add_route(host, unit_options()['tunnel'],
+                                   lambda: program('check', '-host', host)['ok'])
+        except tunel.RouteError as e:
+            raise Problem(str(e))
+        save_host(host)
+        public.WriteLog('Mictlan', 'Se agregó la ruta de la app en %s. Copia del archivo anterior: %s' % (host, copy))
+        return {'host': host, 'copy': copy}
+
+    @admin_only
+    def enable_api(self, args):
+        open_api()
+        public.WriteLog('Mictlan', 'Se encendió la API de aaPanel para 127.0.0.1')
+        return api_state()
 
     @admin_only
     def check(self, args):

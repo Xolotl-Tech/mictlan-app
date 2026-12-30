@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,11 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:mictlan/data/server_store.dart';
 import 'package:mictlan/panels/link.dart';
+import 'package:mictlan/panels/models.dart';
+import 'package:mictlan/panels/panel_http.dart';
 import 'package:mictlan/ui/scan_page.dart';
 import 'package:mictlan/ui/server_form_page.dart';
 import 'package:mictlan/ui/theme.dart';
 
 import 'support/fake_client.dart';
+import 'support/fonts.dart';
 
 /// Cámara de mentira: las pruebas deciden qué "ve".
 class FakeCamera extends MobileScannerPlatform {
@@ -49,51 +53,130 @@ void main() {
       'mictlan://link?relay=wss%3A%2F%2Fpanel.ejemplo.com&id=${'A' * 43}'
       '&code=abc';
 
-  testWidgets('escanear el QR llena el código y enlaza', (t) async {
+  late ServerStore store;
+  final camera = FakeCamera();
+  late String? paired;
+
+  Future<void> open(
+    WidgetTester t, {
+    required bool signs,
+    void Function(ServerConfig)? onMetrics,
+  }) async {
     t.view
       ..physicalSize = const Size(1170, 2532)
       ..devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    final camera = FakeCamera();
+    MobileScannerController.resetPlatformSessionOwner();
     MobileScannerPlatform.instance = camera;
     FlutterSecureStorage.setMockInitialValues({});
-    final store = ServerStore();
-    String? paired;
+    store = ServerStore();
+    paired = null;
     await t.pumpWidget(
       MaterialApp(
         theme: buildTheme(Brightness.light),
-        home: ServerFormPage(
-          store: store,
-          pair: (l, code) async {
-            paired = '${l.relay} $code';
-            return PanelLink(relay: l.relay, id: l.id, token: 'tk');
-          },
-          createClient: FakeClient.new,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => ServerFormPage(
+                  store: store,
+                  pair: (l, code) async {
+                    paired = '${l.relay} $code';
+                    return PanelLink(
+                      relay: l.relay,
+                      id: l.id,
+                      token: 'tk',
+                      signs: signs,
+                    );
+                  },
+                  createClient: (c) => FakeClient(c, onMetrics: onMetrics),
+                ),
+              ),
+            ),
+            child: const Text('abrir'),
+          ),
         ),
       ),
     );
+    await t.tap(find.text('abrir'));
+    await t.pumpAndSettle();
+    expect(find.text('Dirección del panel'), findsOneWidget);
+    expect(find.text('Clave de API'), findsOneWidget);
     await t.tap(find.text('Acceso remoto'));
     await t.pumpAndSettle();
+    // Solo el nombre y el QR.
+    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.text('Conectar y guardar'), findsNothing);
     await t.tap(find.text('Escanear QR'));
     await t.pumpAndSettle();
+  }
 
+  testWidgets('escanear el QR basta: ni código ni clave', (t) async {
+    var apiOn = false;
+    await open(
+      t,
+      signs: true,
+      onMetrics: (c) {
+        expect(c.signedByServer, isTrue);
+        if (!apiOn) throw PanelException(PanelLink.explain('api-off')!);
+      },
+    );
     camera.see('https://ejemplo.com');
     await t.pumpAndSettle();
     expect(find.textContaining('no es de Mictlan'), findsOneWidget);
-
     camera
       ..see(link)
       ..see(link); // repetido: no debe cerrar dos pantallas
     await t.pumpAndSettle();
     expect(find.byType(ScanPage), findsNothing);
-    expect(find.byType(ServerFormPage), findsOneWidget);
+    expect(paired, 'wss://panel.ejemplo.com abc');
+    expect(find.textContaining('API de aaPanel está apagada'), findsOneWidget);
+    expect(find.byType(TextFormField), findsOneWidget);
 
-    await t.enterText(find.byType(TextFormField).at(2), 'clave');
+    apiOn = true;
     await t.tap(find.text('Conectar y guardar'));
     await t.pumpAndSettle();
-    expect(paired, 'wss://panel.ejemplo.com abc');
-    expect(store.servers.single.link!.token, 'tk');
+    expect(find.text('abrir'), findsOneWidget);
+    final saved = store.servers.single;
+    expect((saved.link!.token, saved.secret, saved.name), ('tk', '', 'web-01'));
+    expect(ServerConfig.fromJson(saved.toJson()).signedByServer, isTrue);
   });
+
+  testWidgets('si el servidor no pone la clave, la pide', (t) async {
+    await open(t, signs: false);
+    camera.see(link);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Pégala aquí abajo'), findsOneWidget);
+    await t.tap(find.text('Conectar y guardar'));
+    await t.pumpAndSettle();
+    expect(find.text('Pega la clave de API.'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField).last, 'clave');
+    await t.tap(find.text('Conectar y guardar'));
+    await t.pumpAndSettle();
+    expect(store.servers.single.secret, 'clave');
+  });
+
+  final shots = Platform.environment['SHOTS'];
+  testWidgets('capturas', (t) async {
+    await loadFonts(t);
+    Future<void> shot(String name) => expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('$shots/$name.png'),
+    );
+    await open(t, signs: false);
+    Navigator.of(t.element(find.byType(ScanPage))).pop();
+    await t.pumpAndSettle();
+    await shot('enlazar-1-qr');
+    await t.tap(find.text('No puedo escanear'));
+    await t.pumpAndSettle();
+    await shot('enlazar-2-a-mano');
+    MobileScannerController.resetPlatformSessionOwner();
+    await t.tap(find.text('Escanear QR'));
+    await t.pumpAndSettle();
+    camera.see(link);
+    await t.pumpAndSettle();
+    await shot('enlazar-3-pide-clave');
+  }, skip: shots == null);
 
   testWidgets('sin permiso de cámara explica qué hacer', (t) async {
     await t.pumpWidget(

@@ -15,9 +15,21 @@ de que el panel funcione.
 
 Para actualizar, importa el zip nuevo encima. Los teléfonos se conservan.
 
-Necesita systemd y un procesador x86_64 o arm64. El servidor necesita además
-cloudflared con un túnel: el plugin explica qué ruta agregar y comprueba que
-funcione, pero no la crea.
+Necesita systemd y un procesador x86_64 o arm64, y un túnel de Cloudflare.
+
+## Qué cambia en el servidor, y solo si lo pides
+
+- **Encender la API**: agrega 127.0.0.1 a las IP permitidas. Conserva la clave y
+  las demás IP; si no hay clave, crea una.
+- **Agregar la ruta**: aparece si el túnel usa un archivo de este servidor y
+  todavía no lleva a Mictlan. Pone la ruta `/_mictlan/tunnel` en una dirección que
+  ya tengas, valida el archivo con cloudflared, guarda una copia y reinicia
+  cloudflared, así que los sitios del túnel se cortan unos segundos. Si la ruta no
+  funciona, deja el archivo como estaba. No se ofrece si el archivo tiene cambios
+  sin aplicar.
+
+Si el túnel se administra desde Cloudflare, la dirección también se detecta sola,
+pero la ruta se agrega allá: el plugin dice cómo.
 
 ## Si el programa ya estaba instalado
 
@@ -41,6 +53,7 @@ un código y quitar un teléfono quedan en el registro del panel.
 ## Desarrollo
 
     sh construir.sh            # deja salida/mictlan-VERSION.zip; necesita Go
+    python3 -m unittest test_plugin   # necesita PyYAML
 
 - La versión del plugin está en `mictlan/info.json`; la del programa, en la
   constante `version` de `main.go`. Hay que subirla para que el plugin

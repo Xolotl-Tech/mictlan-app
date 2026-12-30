@@ -208,6 +208,7 @@ void main() {
       ),
     );
     await tap(t, find.text('Acceso remoto'));
+    await tap(t, find.text('No puedo escanear'));
     final fields = find.byType(TextFormField);
     await t.enterText(fields.at(1), 'mictlan://link?relay=x');
     await t.enterText(fields.at(2), 'clave');

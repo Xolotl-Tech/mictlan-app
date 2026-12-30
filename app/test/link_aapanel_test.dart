@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mictlan/panels/aapanel_client.dart';
 import 'package:mictlan/panels/alerts.dart';
 import 'package:mictlan/panels/link.dart';
 import 'package:mictlan/panels/models.dart';
+import 'package:mictlan/panels/panel_http.dart';
 
 import 'support/fake_aapanel.dart';
 
@@ -71,6 +73,83 @@ void main() {
     await client.setSiteActive(site, false);
     expect((await client.sites()).first.active, isFalse);
   }, skip: bin == null ? 'Define MICTLAN_BIN' : false);
+
+  // Escribe en /www/server/panel: solo en una máquina sin aaPanel.
+  final sign = Platform.environment['MICTLAN_SIGN'] != null;
+  test('sin la clave en el teléfono, firma el servidor', () async {
+    final panel = await FakeAaPanel.start(tls: true);
+    final dir = await Directory.systemTemp.createTemp('link');
+    const home = '/www/server/panel';
+    expect(File('$home/data/port.pl').existsSync(), isFalse);
+    await Directory('$home/data').create(recursive: true);
+    await Directory('$home/config').create(recursive: true);
+    await File('$home/data/port.pl').writeAsString('${panel.port}');
+    final api = File('$home/config/api.json');
+    Future<void> open(bool on) => api.writeAsString(
+      jsonEncode({
+        'open': on,
+        'token': '${md5.convert(utf8.encode(FakeAaPanel.key))}',
+      }),
+    );
+    await open(true);
+    const address = '127.0.0.1:17446';
+    final server = await Process.start(bin!, [
+      'agent',
+      '-state=${dir.path}',
+      '-target=https://127.0.0.1:${panel.port}',
+      '-lan=',
+      '-tunnel=$address',
+    ]);
+    server.stdout.drain<void>();
+    server.stderr.drain<void>();
+    addTearDown(() async {
+      server.kill();
+      await server.exitCode;
+      await panel.stop();
+      await dir.delete(recursive: true);
+      await Directory(home).delete(recursive: true);
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    final out = await Process.run(bin, [
+      'pair',
+      '-state=${dir.path}',
+      '-host=panel.ejemplo.com',
+    ]);
+    final (parsed, code) = PanelLink.parse(
+      (out.stdout as String).split('\n').firstWhere((l) => l.contains('://')),
+    )!;
+    final link = await PanelLink(
+      relay: 'ws://$address',
+      id: parsed.id,
+    ).pair(code, 'iPhone');
+    expect(link.signs, isTrue);
+    final client = AaPanelClient(
+      ServerConfig(
+        id: '1',
+        name: 't',
+        kind: PanelKind.aapanel,
+        origin: PanelLink.origin,
+        secret: '',
+        link: link,
+      ),
+    );
+    addTearDown(client.close);
+    expect((await client.metrics()).hostname, 'web-01');
+    final site = (await client.sites()).first;
+    await client.setSiteActive(site, false);
+    expect((await client.sites()).first.active, isFalse);
+    await open(false);
+    await expectLater(
+      client.metrics(),
+      throwsA(
+        isA<PanelException>().having(
+          (e) => e.message,
+          'message',
+          contains('API de aaPanel está apagada'),
+        ),
+      ),
+    );
+  }, skip: bin == null || !sign ? 'Define MICTLAN_SIGN' : false);
 
   final oldBin = Platform.environment['TEZCA_LINK_1X'];
   test(

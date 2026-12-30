@@ -18,6 +18,7 @@ class PanelLink {
     this.lan = const [],
     this.token = '',
     this.old = false,
+    this.signs = false,
   });
 
   /// `wss://host` del túnel, o `host:puerto` de un punto de encuentro propio.
@@ -36,6 +37,10 @@ class PanelLink {
   /// Enlazado cuando el servidor se llamaba tezca-link. Sigue usando esos
   /// nombres, que son los de su ruta en Cloudflare y valen en ambas versiones.
   final bool old;
+
+  /// El servidor firma las peticiones a aaPanel, así que no hace falta la
+  /// clave. Solo se sabe al enlazar; no se guarda.
+  final bool signs;
 
   static final origin = Uri.parse('http://mictlan');
 
@@ -119,12 +124,14 @@ class PanelLink {
             'El código ya se usó o venció. Genera otro en el servidor.',
           );
         }
+        final answer = jsonDecode(body) as Map;
         return PanelLink(
           relay: relay,
           id: id,
           lan: lan,
           old: old,
-          token: (jsonDecode(body) as Map)['token'] as String,
+          token: answer['token'] as String,
+          signs: answer['panel'] == 'aapanel',
         );
       }().timeout(const Duration(seconds: 25));
     } on TimeoutException {
@@ -362,6 +369,12 @@ class PanelLink {
     'unpaired' =>
       'Este teléfono ya no tiene acceso. Enlázalo de nuevo con un código.',
     'panel-offline' => 'Tu servidor está en línea, pero el panel no responde.',
+    'api-off' =>
+      'La API de aaPanel está apagada. Enciéndela en tu panel, en el plugin '
+          'Mictlan, y vuelve a intentar.',
+    'no-sign' =>
+      'Mictlan no está usando el aaPanel de ese servidor. Ábrelo en tu panel, '
+          'en el plugin Mictlan, para corregirlo.',
     null => null,
     _ => 'El enlace con tu servidor falló ($reason).',
   };

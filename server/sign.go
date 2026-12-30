@@ -1,0 +1,96 @@
+package main
+
+import (
+	"crypto/md5"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// signHeader pide que el agente firme la petición con la clave de API de
+// aaPanel. Así el teléfono no necesita la clave, y al quitarle el acceso no se
+// queda con nada que sirva.
+const signHeader = "X-Mictlan-Sign"
+
+// aaPanel es la carpeta del panel instalado en esta máquina.
+type aaPanel string
+
+// serves dice si target es este mismo aaPanel. La firma de uno no debe
+// mandarse a otro programa ni a otra máquina.
+func (dir aaPanel) serves(target *url.URL) bool {
+	if dir == "" {
+		return false
+	}
+	ip := net.ParseIP(target.Hostname())
+	if target.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return false
+	}
+	port, err := os.ReadFile(filepath.Join(string(dir), "data/port.pl"))
+	return err == nil && target.Port() == strings.TrimSpace(string(port))
+}
+
+// token lee lo que aaPanel compara al recibir una petición: md5(clave). Se lee
+// cada vez, porque la clave y el interruptor se cambian desde el panel.
+func (dir aaPanel) token() (token string, on bool) {
+	raw, err := os.ReadFile(filepath.Join(string(dir), "config/api.json"))
+	if err != nil {
+		return "", false
+	}
+	var c struct {
+		Open  bool
+		Token string
+	}
+	if json.Unmarshal(raw, &c) != nil || !c.Open || c.Token == "" {
+		return "", false
+	}
+	return c.Token, true
+}
+
+// signed agrega la firma al final del formulario. Va ahí y no en la dirección
+// porque aaPanel guarda las direcciones en su registro y una firma no caduca.
+func signed(dir aaPanel, target *url.URL, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(signHeader) == "" {
+			h.ServeHTTP(w, r)
+			return
+		}
+		r.Header.Del(signHeader)
+		if !dir.serves(target) {
+			linkError(w, http.StatusConflict, "no-sign")
+			return
+		}
+		kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if r.Method != http.MethodPost || kind != "application/x-www-form-urlencoded" {
+			linkError(w, http.StatusBadRequest, "bad-request")
+			return
+		}
+		token, on := dir.token()
+		if !on {
+			linkError(w, http.StatusConflict, "api-off")
+			return
+		}
+		now := strconv.FormatInt(time.Now().UnixMilli(), 10)
+		sum := md5.Sum([]byte(now + token))
+		tail := fmt.Sprintf("&request_time=%s&request_token=%s", now, hex.EncodeToString(sum[:]))
+		body := r.Body
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.MultiReader(body, strings.NewReader(tail)), body}
+		if r.ContentLength >= 0 {
+			r.ContentLength += int64(len(tail))
+			r.Header.Set("Content-Length", strconv.FormatInt(r.ContentLength, 10))
+		}
+		h.ServeHTTP(w, r)
+	})
+}

@@ -24,7 +24,7 @@ import (
 )
 
 // Se compara con la del plugin para saber si hay que actualizar.
-const version = "2.0.0"
+const version = "2.1.0"
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
@@ -59,7 +59,7 @@ func main() {
 		}
 		var st *Store
 		if st, err = OpenStore(*dir); err == nil {
-			cfg := AgentConfig{Store: st, Relay: *relay, RelayKey: key, Target: *target, LAN: *lan, Tunnel: *tunnel}
+			cfg := AgentConfig{Store: st, Relay: *relay, RelayKey: key, Target: *target, LAN: *lan, Tunnel: *tunnel, Panel: "/www/server/panel"}
 			if cfg.Alerts, err = OpenAlerts(*dir); err != nil {
 				break
 			}

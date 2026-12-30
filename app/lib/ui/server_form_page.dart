@@ -55,10 +55,19 @@ class _ServerFormPageState extends State<ServerFormPage> {
   late final _user = TextEditingController(text: widget.server?.user);
   late final _secret = TextEditingController(text: widget.server?.secret);
   bool _showSecret = false;
+
+  /// Abierto "No puedo escanear": código y clave a mano.
+  bool _manual = false;
+
+  /// Enlazado, pero ese servidor no pone la clave.
+  bool _needsKey = false;
   bool _busy = false;
   String? _error;
 
   bool get _isAa => _kind == PanelKind.aapanel;
+
+  /// Escanear basta: ni la clave ni el botón de guardar hacen falta.
+  bool get _onlyScan => _remote && _isAa && !_manual;
 
   Uri? get _origin => ServerConfig.parseOrigin(
     _url.text,
@@ -81,6 +90,7 @@ class _ServerFormPageState extends State<ServerFormPage> {
       _code.text = code;
       _error = null;
     });
+    if (_isAa) await _submit();
   }
 
   Future<void> _submit() async {
@@ -89,12 +99,14 @@ class _ServerFormPageState extends State<ServerFormPage> {
     final origin = _remote ? PanelLink.origin : _origin!;
     final old = widget.server;
     final name = _name.text.trim();
-    ServerConfig build(PanelLink? link) => ServerConfig(
+    ServerConfig build(PanelLink? link, [String host = '']) => ServerConfig(
       id: old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
       name: name.isNotEmpty
           ? name
           : link == null
           ? origin.host
+          : host.isNotEmpty
+          ? host
           : _kind.label,
       kind: _kind,
       origin: origin,
@@ -115,10 +127,23 @@ class _ServerFormPageState extends State<ServerFormPage> {
         final (link, code) = PanelLink.parse(_code.text)!;
         _link = await widget.pair(link, code);
         _code.clear();
+        if (_link!.signs) {
+          _kind = PanelKind.aapanel;
+          _secret.clear();
+        }
+        _needsKey = _isAa && !_link!.signs && _secret.text.trim().isEmpty;
+        if (_needsKey) {
+          _manual = true;
+          throw const PanelException(
+            'El teléfono ya quedó enlazado, pero este servidor no puede poner '
+            'la clave de API por ti. Pégala aquí abajo.',
+          );
+        }
       }
       config = build(_remote ? _link : null);
       try {
-        await _test(config);
+        final metrics = await _test(config);
+        config = build(config.link, metrics.hostname);
       } on UntrustedCertificate catch (e) {
         if (!mounted || !await confirmCertificate(context, e)) return;
         config = config.withCert(e.fingerprint);
@@ -148,10 +173,10 @@ class _ServerFormPageState extends State<ServerFormPage> {
     }
   }
 
-  Future<void> _test(ServerConfig config) async {
+  Future<Metrics> _test(ServerConfig config) async {
     final client = widget.createClient(config);
     try {
-      await client.metrics();
+      return await client.metrics();
     } finally {
       client.close();
     }
@@ -160,6 +185,17 @@ class _ServerFormPageState extends State<ServerFormPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final error = [
+      if (_error != null) ...[
+        const SizedBox(height: 16),
+        Text(
+          _error!,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.error,
+          ),
+        ),
+      ],
+    ];
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -202,39 +238,67 @@ class _ServerFormPageState extends State<ServerFormPage> {
                 'Para un servidor sin IP pública, con Mictlan instalado en él.',
               ),
               value: _remote,
-              onChanged: _busy ? null : (v) => setState(() => _remote = v),
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                      _remote = v;
+                      _error = null;
+                    }),
             ),
             const SizedBox(height: 8),
             if (_remote) ...[
-              OutlinedButton.icon(
+              FilledButton.icon(
                 onPressed: _busy ? null : _scan,
                 icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Escanear QR'),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _code,
-                autocorrect: false,
-                enableSuggestions: false,
-                minLines: 1,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: 'Código de enlace',
-                  hintText: 'mictlan://link?…',
-                  helperText: _link != null
-                      ? 'Ya está enlazado. Escanea o pega otro código solo '
-                            'para enlazarlo de nuevo.'
-                      : 'Lo muestra el plugin Mictlan en tu panel, junto al '
-                            'QR. Sin plugin: mictlan pair',
+                label: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    _busy && _onlyScan ? 'Conectando…' : 'Escanear QR',
+                  ),
                 ),
-                validator: (v) => (v ?? '').trim().isEmpty
-                    ? _link == null
-                          ? 'Escanea el QR o pega el código de enlace.'
-                          : null
-                    : PanelLink.parse(v!) == null
-                    ? 'El código no está completo. Cópialo entero.'
-                    : null,
               ),
+              const SizedBox(height: 8),
+              Text(
+                _link != null
+                    ? 'Este teléfono ya está enlazado. Escanea otro código solo '
+                          'para enlazarlo de nuevo.'
+                    : 'Lo muestra el plugin Mictlan en tu panel, en Teléfonos.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall,
+              ),
+              // Junto al botón: más abajo no se vería sin deslizar.
+              ...error,
+              if (!_manual)
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() => _manual = true),
+                  child: const Text('No puedo escanear'),
+                )
+              else if (!_needsKey) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _code,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: InputDecoration(
+                    labelText: 'Código de enlace',
+                    hintText: 'mictlan://link?…',
+                    helperText:
+                        'El plugin lo muestra en "No puedo escanearlo". Sin '
+                        'plugin: mictlan pair',
+                  ),
+                  validator: (v) => (v ?? '').trim().isEmpty
+                      ? _link == null
+                            ? 'Escanea el QR o pega el código de enlace.'
+                            : null
+                      : PanelLink.parse(v!) == null
+                      ? 'El código no está completo. Cópialo entero.'
+                      : null,
+                ),
+              ],
             ] else
               TextFormField(
                 controller: _url,
@@ -273,50 +337,53 @@ class _ServerFormPageState extends State<ServerFormPage> {
               ),
               const SizedBox(height: 16),
             ],
-            TextFormField(
-              controller: _secret,
-              obscureText: !_showSecret,
-              autocorrect: false,
-              enableSuggestions: false,
-              onFieldSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: _isAa ? 'Clave de API' : 'Contraseña',
-                helperText: _isAa
-                    ? 'En aaPanel: Settings, API interface. Actívala, agrega '
-                          '${_remote ? '127.0.0.1' : 'la IP de este teléfono'} '
-                          'a IP whitelist y copia la clave.'
-                    : null,
-                suffixIcon: IconButton(
-                  tooltip: _showSecret ? 'Ocultar' : 'Mostrar',
-                  icon: Icon(
-                    _showSecret ? Icons.visibility_off : Icons.visibility,
+            if (!_onlyScan)
+              TextFormField(
+                controller: _secret,
+                obscureText: !_showSecret,
+                autocorrect: false,
+                enableSuggestions: false,
+                onFieldSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: !_isAa
+                      ? 'Contraseña'
+                      : _remote && !_needsKey
+                      ? 'Clave de API (opcional)'
+                      : 'Clave de API',
+                  helperText: _isAa && _remote && !_needsKey
+                      ? 'Déjala vacía. Si hace falta, la app te la pide.'
+                      : _isAa
+                      ? 'En aaPanel: Settings, API interface. Actívala, agrega '
+                            '${_remote ? '127.0.0.1' : 'la IP de este teléfono'} '
+                            'a IP whitelist y copia la clave.'
+                      : null,
+                  suffixIcon: IconButton(
+                    tooltip: _showSecret ? 'Ocultar' : 'Mostrar',
+                    icon: Icon(
+                      _showSecret ? Icons.visibility_off : Icons.visibility,
+                    ),
+                    onPressed: () => setState(() => _showSecret = !_showSecret),
                   ),
-                  onPressed: () => setState(() => _showSecret = !_showSecret),
                 ),
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty &&
+                        !(_isAa && _remote && !_needsKey)
+                    ? _isAa
+                          ? 'Pega la clave de API.'
+                          : 'Escribe tu contraseña.'
+                    : null,
               ),
-              validator: (v) => (v ?? '').trim().isEmpty
-                  ? _isAa
-                        ? 'Pega la clave de API.'
-                        : 'Escribe tu contraseña.'
-                  : null,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                _error!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.error,
+            if (!_remote) ...error,
+            if (!_onlyScan || _link != null || _code.text.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(_busy ? 'Conectando…' : 'Conectar y guardar'),
                 ),
               ),
             ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(_busy ? 'Conectando…' : 'Conectar y guardar'),
-              ),
-            ),
           ],
         ),
       ),

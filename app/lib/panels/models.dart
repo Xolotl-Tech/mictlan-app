@@ -33,7 +33,8 @@ class ServerConfig {
   /// Correo (solo Tezcapanel).
   final String user;
 
-  /// Clave de API (aaPanel) o contraseña (Tezcapanel).
+  /// Clave de API (aaPanel) o contraseña (Tezcapanel). Vacía si Mictlan firma
+  /// las peticiones en el servidor.
   final String secret;
 
   /// SHA-256 del certificado autofirmado que el usuario aceptó.
@@ -41,6 +42,10 @@ class ServerConfig {
 
   /// Si no es nulo, se llega al panel por Mictlan y no por [origin].
   final PanelLink? link;
+
+  /// El servidor pone la clave de API; el teléfono no la tiene.
+  bool get signedByServer =>
+      kind == PanelKind.aapanel && link != null && secret.isEmpty;
 
   String get place => link == null ? origin.host : 'Enlace remoto';
 

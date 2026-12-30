@@ -10,6 +10,7 @@
 .mictlan .m-bad{color:#c0392b}
 .mictlan .m-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .mictlan .m-row input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid #ccc;border-radius:3px}
+.mictlan .m-row select{flex:1;min-width:0;height:32px}
 .mictlan .m-device{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #eee}
 .mictlan .m-qr{display:flex;gap:20px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
 .mictlan .m-qr svg{width:232px;height:232px;flex:none;background:#fff}
@@ -39,6 +40,7 @@
       <div class="m-body">
         <h4>API de aaPanel</h4>
         <p id="m-api"></p>
+        <button class="btn btn-success btn-sm" id="m-open-api" type="button">Encender la API</button>
       </div>
     </div>
     <div class="m-step">
@@ -46,18 +48,40 @@
       <div class="m-body">
         <h4>Dirección del túnel</h4>
         <p id="m-tunnel"></p>
-        <div class="m-row">
-          <input id="m-host" type="text" aria-label="Dirección del túnel" placeholder="panel.tudominio.com" autocomplete="off" spellcheck="false">
-          <button class="btn btn-success btn-sm" id="m-save" type="button">Guardar y comprobar</button>
+        <div id="m-add" hidden>
+          <div class="m-row">
+            <select id="m-option" aria-label="Dirección de tu túnel"></select>
+            <button class="btn btn-success btn-sm" id="m-add-route" type="button">Agregar la ruta</button>
+          </div>
+          <p>Tu sitio sigue igual: solo <b>/_mictlan/tunnel</b> de esa dirección llegará a Mictlan. Se guarda una copia del archivo, se reinicia cloudflared y tus sitios se cortan unos segundos. Si algo falla, queda como estaba.</p>
         </div>
-        <details>
-          <summary>Cómo crear la dirección en Cloudflare</summary>
-          <ol>
-            <li>Abre Networking &gt; Tunnels, elige tu túnel y entra a Routes &gt; Add route &gt; Published application.</li>
-            <li>Escribe un nombre nuevo, por ejemplo <b>panel.tudominio.com</b>.</li>
-            <li>En Service URL pon <b id="m-origin"></b>.</li>
-            <li>No le pongas Cloudflare Access: la app no puede pasar por su página de entrada.</li>
-          </ol>
+        <details id="m-manual">
+          <summary id="m-manual-title">Escribirla a mano</summary>
+          <div id="m-help-create">
+            <ol>
+              <li>Entra a dash.cloudflare.com con la cuenta de tu dominio y abre Networking &gt; Tunnels.</li>
+              <li>Crea un túnel de tipo cloudflared y ponle nombre.</li>
+              <li>Copia el comando que te da para Linux y ejecútalo en este servidor. Eso lo instala y lo deja funcionando.</li>
+              <li>Vuelve a abrir esta ventana.</li>
+            </ol>
+          </div>
+          <div id="m-help-route">
+            <ol>
+              <li>En dash.cloudflare.com abre Networking &gt; Tunnels, elige tu túnel y entra a Routes &gt; Add route &gt; Published application.</li>
+              <li>Escribe un nombre nuevo, por ejemplo <b>panel.tudominio.com</b>.</li>
+              <li>En Service URL pon <b class="m-origin"></b>.</li>
+              <li>No le pongas Cloudflare Access: la app no puede pasar por su página de entrada.</li>
+              <li>Vuelve a abrir esta ventana.</li>
+            </ol>
+          </div>
+          <div id="m-help-file">
+            <p>Tu túnel usa un archivo en este servidor. Agrega esto al principio de <b>ingress</b>, con una dirección que ya esté en tu túnel, y reinicia cloudflared:</p>
+            <pre id="m-rule"></pre>
+          </div>
+          <div class="m-row">
+            <input id="m-host" type="text" aria-label="Dirección del túnel" placeholder="panel.tudominio.com" autocomplete="off" spellcheck="false">
+            <button class="btn btn-default btn-sm" id="m-save" type="button">Guardar y comprobar</button>
+          </div>
         </details>
       </div>
     </div>
@@ -68,11 +92,11 @@
         <div class="m-qr" id="m-pairing" hidden>
           <span id="m-qr"></span>
           <div>
-            <p>En la app Mictlan: <b>Agregar servidor</b>, activa <b>Acceso remoto</b> y toca <b>Escanear QR</b>.</p>
+            <p>En la app Mictlan: <b>Agregar servidor</b>, activa <b>Acceso remoto</b> y toca <b>Escanear QR</b>. Con eso queda listo.</p>
             <p id="m-left"></p>
             <details>
               <summary>No puedo escanearlo</summary>
-              <p>Copia este código y pégalo en la app:</p>
+              <p>En la app toca <b>No puedo escanear</b> y pega este código:</p>
               <textarea id="m-link" readonly aria-label="Código de enlace"></textarea>
             </details>
           </div>
@@ -89,15 +113,15 @@
 (function () {
   /*QRCODE*/
   var root = document.getElementById('mictlan');
-  var state = null, tunnel = null, timer = null;
+  var state = null, tunnel = null, timer = null, opened = false;
   function el(id) { return document.getElementById('m-' + id); }
   function text(id, value) { el(id).textContent = value; }
   function show(id, visible) { el(id).hidden = !visible; }
 
-  function call(method, data, done, failed) {
+  function call(method, data, done, failed, patience) {
     $.ajax({
       url: '/plugin?action=a&name=mictlan&s=' + method, type: 'POST', data: data || {},
-      dataType: 'json', timeout: 90000, headers: { 'X-Mictlan': '1' },
+      dataType: 'json', timeout: patience || 90000, headers: { 'X-Mictlan': '1' },
       success: function (r) {
         // Según la versión, aaPanel envuelve la respuesta en "message".
         if (r && r.message && typeof r.message === 'object') r = r.message;
@@ -116,13 +140,13 @@
   }
 
   // Bloquea el botón mientras trabaja: ningún clic se manda dos veces.
-  function work(button, label, method, data, done) {
+  function work(button, label, method, data, done, patience) {
     var before = button.textContent;
     button.disabled = true;
     button.textContent = label;
     show('error', false);
     function restore() { button.disabled = false; button.textContent = before; }
-    call(method, data, function (d) { restore(); done(d); }, function (m) { restore(); fail(m); });
+    call(method, data, function (d) { restore(); done(d); }, function (m) { restore(); fail(m); }, patience);
   }
 
   function mark(id, value) {
@@ -143,30 +167,53 @@
     show('retarget', ready && !s.target_ok);
 
     mark('api', s.api === 'on');
-    text('api', s.api === 'on' ? 'Activa. La app te pedirá la clave: está en Settings > API interface.'
-      : s.api === 'off' ? 'Está apagada. Actívala en Settings > API interface y agrega 127.0.0.1 a IP whitelist.'
-      : 'Está activa, pero falta agregar 127.0.0.1 a IP whitelist en Settings > API interface.');
+    text('api', s.api === 'on' ? 'Encendida. La app no te pedirá la clave: Mictlan la usa aquí y no sale de este servidor.'
+      : (s.api === 'off' ? 'Está apagada, y la app la necesita. ' : 'Está encendida, pero no deja entrar a Mictlan. ')
+        + 'Solo se permitirá desde este mismo servidor (127.0.0.1); tu clave y las demás IP se quedan igual.');
+    text('open-api', s.api === 'off' ? 'Encender la API' : 'Permitir a Mictlan');
+    show('open-api', s.api !== 'on');
 
-    mark('tunnel', tunnel ? tunnel.ok : null);
-    text('tunnel', tunnelText());
-    el('tunnel').className = tunnel && !tunnel.ok ? 'm-bad' : '';
-    text('origin', 'http://' + s.tunnel);
-    if (document.activeElement !== el('host')) el('host').value = s.host;
+    renderTunnel();
 
     mark('devices', s.devices.length ? true : null);
-    el('pair').disabled = !ready || !s.target_ok || !s.host;
+    el('pair').disabled = !ready || !s.target_ok || !s.host || s.api !== 'on';
     renderDevices();
     text('foot', s.owned
       ? 'Al desinstalar el plugin se borran el servicio y todos los accesos. Para actualizarlo, importa la versión nueva encima, sin desinstalar.'
       : 'Mictlan ya estaba instalado antes que el plugin. Si desinstalas el plugin, el servicio y los teléfonos se quedan.');
   }
 
+  function renderTunnel() {
+    var s = state, f = s.found, working = !!(tunnel && tunnel.ok), missing = !f.hosts.length;
+    mark('tunnel', tunnel ? tunnel.ok : null);
+    text('tunnel', tunnelText());
+    el('tunnel').className = tunnel && !tunnel.ok ? 'm-bad' : '';
+
+    show('add', !working && f.options.length > 0);
+    if (el('option').options.length !== f.options.length) {
+      el('option').textContent = '';
+      f.options.forEach(function (name) { el('option').appendChild(new Option(name, name)); });
+    }
+    var help = working || !missing ? '' : f.kind === 'none' ? 'create' : f.kind === 'local' ? 'file' : f.kind === 'stopped' ? '' : 'route';
+    ['create', 'route', 'file'].forEach(function (name) { show('help-' + name, name === help); });
+    text('manual-title', working ? 'Usar otra dirección' : help === 'create' ? 'Cómo crear el túnel'
+      : help && !f.options.length ? 'Cómo agregar la ruta' : 'Hacerlo a mano');
+    if (!opened && !s.host && !f.options.length) { opened = true; el('manual').open = true; }
+    text('rule', f.rule);
+    [].forEach.call(root.querySelectorAll('.m-origin'), function (e) { e.textContent = 'http://' + s.tunnel; });
+    if (document.activeElement !== el('host')) el('host').value = s.host;
+  }
+
   function tunnelText() {
-    var s = state;
-    if (!s.host) return s.cloudflared ? 'Es la dirección pública por la que entra la app.'
-      : 'Es la dirección pública por la que entra la app. No veo cloudflared en este servidor: instálalo primero, o usa uno que alcance ' + s.tunnel + '.';
+    var s = state, f = s.found;
+    if (!s.host) return {
+      'none': 'Este servidor no tiene un túnel de Cloudflare. La app entra por ahí, sin abrir puertos.',
+      'stopped': 'cloudflared está instalado, pero no está funcionando. Arráncalo y vuelve a abrir esta ventana.',
+      'unknown': 'cloudflared está funcionando, pero no pude ver sus direcciones. Si ya tienes una para Mictlan, escríbela.'
+    }[f.kind] || 'Ya tienes un túnel. Solo falta la ruta que lleve a la app hasta Mictlan.';
     if (!tunnel) return 'Comprobando…';
-    if (tunnel.ok) return 'Funciona: la app puede llegar a este servidor.';
+    if (tunnel.ok) return s.host + ' funciona: la app puede llegar a este servidor.';
+    if (f.hosts.length && f.hosts.indexOf(s.host) < 0) return s.host + ' no funciona, pero tu túnel tiene otra dirección para Mictlan: ' + f.hosts[0] + '. Úsala abajo.';
     return {
       'unreachable': 'Esa dirección no responde. Si la acabas de crear, espera un minuto y comprueba de nuevo.',
       'offline': 'La dirección existe, pero no llega a este servidor. Revisa que cloudflared esté funcionando y que Service URL sea http://' + s.tunnel + '.',
@@ -248,7 +295,7 @@
         stopPairing();
         state.devices = list;
         render();
-        text('paired', 'Listo, se enlazó: ' + (added.name || 'Teléfono') + '. Termina en la app con la clave de API.');
+        text('paired', 'Listo, se enlazó: ' + (added.name || 'Teléfono') + '.');
         show('paired', true);
       }, function () {});
     }
@@ -260,6 +307,13 @@
   el('retarget').onclick = function () {
     if (this.textContent !== '¿Cambiar de panel?') { this.textContent = '¿Cambiar de panel?'; return; }
     work(this, 'Cambiando…', 'retarget', null, function () { text('retarget', 'Usar con este aaPanel'); load(true); });
+  };
+  el('open-api').onclick = function () { work(this, 'Encendiendo…', 'enable_api', null, function (api) { state.api = api; render(); }); };
+  el('option').onchange = function () { text('add-route', 'Agregar la ruta'); };
+  el('add-route').onclick = function () {
+    if (this.textContent !== '¿Reiniciar cloudflared?') { this.textContent = '¿Reiniciar cloudflared?'; return; }
+    this.textContent = 'Agregar la ruta';
+    work(this, 'Agregando…', 'add_route', { host: el('option').value }, function () { load(true); }, 240000);
   };
   el('save').onclick = function () {
     work(this, 'Guardando…', 'set_host', { host: el('host').value }, function (host) { el('host').value = state.host = host; checkTunnel(); });

@@ -14,11 +14,13 @@ import 'panel_http.dart';
 class AaPanelClient implements PanelClient {
   AaPanelClient(ServerConfig config, {DateTime Function()? now})
     : _http = PanelHttp(config),
-      _keyHash = _md5(config.secret.trim()),
+      _keyHash = config.signedByServer ? null : _md5(config.secret.trim()),
       _now = now ?? DateTime.now;
 
   final PanelHttp _http;
-  final String _keyHash;
+
+  /// Null si firma el servidor.
+  final String? _keyHash;
   final DateTime Function() _now;
 
   /// `/v2` en versiones actuales; vacío en las antiguas. Se detecta una vez.
@@ -47,9 +49,12 @@ class AaPanelClient implements PanelClient {
       query: {'action': action},
       form: {
         ...params,
-        'request_time': time,
-        'request_token': _md5('$time$_keyHash'),
+        if (_keyHash != null) ...{
+          'request_time': time,
+          'request_token': _md5('$time$_keyHash'),
+        },
       },
+      headers: {if (_keyHash == null) 'X-Mictlan-Sign': '1'},
       timeout: timeout,
     );
     if (res.status >= 500) {
@@ -84,6 +89,13 @@ class AaPanelClient implements PanelClient {
 
   static String _explain(String raw) {
     final text = plainText(raw);
+    // Con el enlace, quien llega al panel es el propio servidor. En la 8.x el
+    // texto es otro, pero también termina con la dirección.
+    if (text.endsWith('[127.0.0.1]')) {
+      return 'aaPanel no deja entrar a Mictlan. En tu panel abre el plugin '
+          'Mictlan y toca Permitir a Mictlan, o agrega 127.0.0.1 en Settings, '
+          'API interface, IP whitelist.';
+    }
     final ip = RegExp(r'IP validation failed.*?\[([^\]]+)\]').firstMatch(text);
     if (ip != null) {
       return 'aaPanel bloqueó la IP de este teléfono (${ip[1]}). Agrégala en '
@@ -116,6 +128,12 @@ class AaPanelClient implements PanelClient {
       final prefix = _prefix ??= await _detectPrefix();
       return await _raw(prefix, path, action, params, timeout);
     } on _NotApi {
+      if (_keyHash == null) {
+        throw const PanelException(
+          'El servidor no pudo entrar a aaPanel sin la clave. Actualiza el '
+          'plugin Mictlan en tu panel.',
+        );
+      }
       throw const PanelException(
         'aaPanel no respondió como API. Actívala en Settings, API interface, '
         'y revisa la dirección y el puerto.',

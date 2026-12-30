@@ -26,6 +26,7 @@ type AgentConfig struct {
 	Target   string
 	LAN      string
 	Tunnel   string // dirección local a la que apunta cloudflared
+	Panel    aaPanel
 	Alerts   *Alerts
 	Notifier *Notifier
 	Rules    *Rules
@@ -232,7 +233,11 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 		}
 		log.Printf("teléfono enlazado")
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"token": token})
+		out := map[string]string{"token": token}
+		if cfg.Panel.serves(u) {
+			out["panel"] = "aapanel" // no hace falta pedir la clave: ver signed
+		}
+		_ = json.NewEncoder(w).Encode(out)
 	})
 	paired := func(h http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -249,7 +254,7 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 	if cfg.Alerts != nil {
 		mux.Handle("/_mictlan/alerts/", paired(alertsHandler(cfg.Alerts, cfg.Notifier, cfg.Rules)))
 	}
-	mux.Handle("/", paired(proxy))
+	mux.Handle("/", paired(signed(cfg.Panel, u, proxy)))
 	return oldNames(mux), nil
 }
 

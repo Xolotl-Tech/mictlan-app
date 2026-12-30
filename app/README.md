@@ -37,8 +37,8 @@ contrario la contraseña viaja sin cifrar.
 
 Con [Mictlan en el servidor](../server/README.md), activa "Acceso remoto" al agregar el
 servidor y escanea el QR del [plugin Mictlan](../aapanel-plugin/README.md), o pega
-el código que da `mictlan pair`. En aaPanel, la IP que va en
-IP whitelist es entonces `127.0.0.1`.
+el código que da `mictlan pair`. Con aaPanel no hace falta la clave de API: la
+pone el servidor.
 
 ## Alertas
 

@@ -34,10 +34,11 @@ found anything.
 1. Download the plugin zip and the APK from **Releases**. Do not unzip the
    plugin; Safari may do it for you.
 2. In aaPanel, open App Store > Third-party Plug-ins > Import plugins.
-3. Open Mictlan and follow its four steps. It tells you which Cloudflare route
-   to add and checks that it works.
-4. In the app, add a server, turn on remote access and scan the QR code. Then
-   paste your aaPanel API key.
+3. Open Mictlan and follow its four steps. A button turns on aaPanel's API for
+   this server only. The plugin finds your tunnel's address by itself; if the
+   route is missing, it offers to add it or tells you how.
+4. In the app, add a server, turn on remote access and scan the QR code. You do
+   not need to copy the aaPanel API key: it never leaves the server.
 
 To install without aaPanel's plugin, see the [server program](server/README.md). To remove
 it, uninstall the plugin in aaPanel, then delete the route in Cloudflare.
