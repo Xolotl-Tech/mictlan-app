@@ -1,12 +1,84 @@
 # Mictlan
 
-- `app/`: app de iOS y Android (Flutter) para administrar aaPanel y Tezcapanel.
-- `server/`: programa (Go) que corre junto al panel y da el acceso remoto.
-- `aapanel-plugin/`: plugin Mictlan, que instala el programa desde aaPanel con un QR.
+**Your server on your phone, without opening ports to the internet.** · [Español](README.es.md)
 
-Binarios para el instalador, desde `server/`:
+Mictlan connects an Android or iOS app to an aaPanel server that has no public
+IP. It watches the server and tells you what happened: a service that stopped,
+a full disk, an SSH attack, or a bot scanning your sites, and whether that bot
+found anything.
 
-    for a in amd64 arm64; do CGO_ENABLED=0 GOOS=linux GOARCH=$a go build -trimpath -ldflags='-s -w' -o dist/mictlan-linux-$a . ; done
+> **Beta.** The server program runs as root. It has had an internal review, not
+> an external security audit. Try it on a server you can afford to break.
 
-Las claves de `app/test/fixtures` son de un certificado inventado para las
-pruebas; no protegen nada.
+## How it works
+
+    phone ──► Cloudflare Tunnel ──► Mictlan ──► local panel
+      └───── end-to-end TLS ───────────┘
+
+- An aaPanel plugin installs a small Go service next to the panel.
+- You pair a phone by scanning a QR code. The code works once and expires in
+  10 minutes.
+- The QR code carries the fingerprint of the server's certificate, and the app
+  accepts only that certificate. Cloudflare carries the traffic but cannot read
+  it. It does see IP addresses, times and volume.
+- Alerts keep working when the panel is down.
+
+## What you need
+
+- A Linux server with systemd (x86_64 or arm64) and aaPanel.
+- A domain on Cloudflare and a tunnel (`cloudflared`) running on the server.
+- Android 7 or later. On iPhone you build the app yourself with Xcode for now.
+
+## Install
+
+1. Download the plugin zip and the APK from **Releases**. Do not unzip the
+   plugin; Safari may do it for you.
+2. In aaPanel, open App Store > Third-party Plug-ins > Import plugins.
+3. Open Mictlan and follow its four steps. It tells you which Cloudflare route
+   to add and checks that it works.
+4. In the app, add a server, turn on remote access and scan the QR code. Then
+   paste your aaPanel API key.
+
+To install without aaPanel's plugin, see the [server program](server/README.md). To remove
+it, uninstall the plugin in aaPanel, then delete the route in Cloudflare.
+Uninstalling does not delete firewall rules that you applied from the app. Your
+Claude and Cloudflare keys also stay valid: revoke them where you created them.
+
+## Firewall rules suggested by Claude (optional)
+
+After a scan, Claude can suggest what to block in Cloudflare. You use your own
+Claude API key and Cloudflare token.
+
+- Claude picks from a fixed list. It cannot write rules and has no access to
+  Cloudflare.
+- Nothing changes until you tap Apply, and you can undo it.
+- Claude receives the site name and up to 12 requested paths, without query
+  strings or IP addresses. It is called at most 10 times a day.
+
+Without keys, everything else works the same. Mictlan is not affiliated with or
+endorsed by Anthropic, aaPanel or Cloudflare.
+
+## Known limits
+
+- **iPhone alerts** are instant only while the app is open. In the background,
+  iOS decides when to check, which can take hours.
+- **Android background alerts** have not been tested on many phones.
+- Telegram, Slack and WhatsApp alerts are experimental.
+- The app and alerts are in Spanish only.
+- The plugin was tested on aaPanel 6.8 and 7.65. ARM servers are untested.
+- Every paired phone has the same permissions.
+- A server that is switched off cannot send its own alert.
+
+## Development
+
+- `app/`: Android and iOS app (Flutter).
+- `server/`: the Go program that runs next to the panel.
+- `aapanel-plugin/`: the plugin. `sh aapanel-plugin/construir.sh` builds its zip.
+
+Run the tests with `go test ./...` in `server/` and `flutter test` in `app/`.
+Each folder has its own README, in Spanish. The keys in `app/test/fixtures`
+belong to a made-up certificate for the tests and protect nothing.
+
+## Security
+
+Please report vulnerabilities privately: see [SECURITY.md](SECURITY.md).

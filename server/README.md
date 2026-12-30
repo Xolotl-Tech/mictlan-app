@@ -1,7 +1,8 @@
 # Mictlan en el servidor
 
 Programa que corre junto al panel. Administra desde el teléfono un panel que
-está en tu red local, sin IP pública, sin abrir puertos y sin VPS.
+está en tu red local, sin IP pública, sin abrir puertos a
+internet y sin VPS.
 
     iPhone  ──►  Cloudflare Tunnel  ──►  mictlan  ──►  panel local
        └────── TLS de extremo a extremo ─────┘
@@ -126,7 +127,7 @@ Utilidad, llamada `alerta_servidor`, en `es_MX`:
   propia de cada teléfono, que se puede revocar.
 - Aun enlazado, hace falta la contraseña o la clave de API del panel.
 - TLS 1.3 y ECDSA de las bibliotecas estándar de Go y de Dart; nada propio.
-- Prototipo, sin auditoría externa.
+- Beta: tuvo una revisión interna, no una auditoría externa.
 
 ## Sin Cloudflare
 
