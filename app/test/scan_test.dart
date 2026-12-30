@@ -56,10 +56,12 @@ void main() {
   late ServerStore store;
   final camera = FakeCamera();
   late String? paired;
+  final forgotten = <String>[];
 
   Future<void> open(
     WidgetTester t, {
     required bool signs,
+    ServerConfig? server,
     void Function(ServerConfig)? onMetrics,
   }) async {
     t.view
@@ -71,6 +73,8 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     store = ServerStore();
     paired = null;
+    forgotten.clear();
+    if (server != null) await store.save(server);
     await t.pumpWidget(
       MaterialApp(
         theme: buildTheme(Brightness.light),
@@ -80,6 +84,9 @@ void main() {
               MaterialPageRoute(
                 builder: (_) => ServerFormPage(
                   store: store,
+                  server: server,
+                  forget: (link, previous) async =>
+                      forgotten.add('${link.token} ${previous.token}'),
                   pair: (l, code) async {
                     paired = '${l.relay} $code';
                     return PanelLink(
@@ -100,13 +107,18 @@ void main() {
     );
     await t.tap(find.text('abrir'));
     await t.pumpAndSettle();
-    expect(find.text('Dirección del panel'), findsOneWidget);
-    expect(find.text('Clave de API'), findsOneWidget);
-    await t.tap(find.text('Acceso remoto'));
-    await t.pumpAndSettle();
+    if (server == null) {
+      expect(find.text('Dirección del panel'), findsOneWidget);
+      expect(find.text('Clave de API'), findsOneWidget);
+      await t.tap(find.text('Acceso remoto'));
+      await t.pumpAndSettle();
+    }
     // Solo el nombre y el QR.
     expect(find.byType(TextFormField), findsOneWidget);
-    expect(find.text('Conectar y guardar'), findsNothing);
+    expect(
+      find.text('Conectar y guardar'),
+      server == null ? findsNothing : findsOneWidget,
+    );
     await t.tap(find.text('Escanear QR'));
     await t.pumpAndSettle();
   }
@@ -140,6 +152,51 @@ void main() {
     final saved = store.servers.single;
     expect((saved.link!.token, saved.secret, saved.name), ('tk', '', 'web-01'));
     expect(ServerConfig.fromJson(saved.toJson()).signedByServer, isTrue);
+  });
+
+  testWidgets('enlazar de nuevo un servidor ya enlazado', (t) async {
+    var works = false;
+    await open(
+      t,
+      signs: true,
+      server: ServerConfig(
+        id: '7',
+        name: 'anthon',
+        kind: PanelKind.aapanel,
+        origin: PanelLink.origin,
+        secret: 'clave',
+        link: PanelLink(
+          relay: 'wss://panel.ejemplo.com',
+          id: 'A' * 43,
+          token: 'viejo',
+          old: true,
+        ),
+      ),
+      onMetrics: (_) {
+        if (!works) throw const PanelException('Tardó demasiado.');
+      },
+    );
+    camera.see(link);
+    await t.pumpAndSettle();
+    // El panel falló, pero el enlace nuevo no se pierde.
+    expect(find.text('Tardó demasiado.'), findsOneWidget);
+    var saved = store.servers.single;
+    expect((saved.id, saved.name, saved.secret), ('7', 'anthon', ''));
+    expect((saved.link!.token, saved.link!.old), ('tk', false));
+    expect(forgotten, ['tk viejo']);
+
+    // Escanear otra vez el mismo código no lo gasta de nuevo.
+    works = true;
+    paired = null;
+    MobileScannerController.resetPlatformSessionOwner();
+    await t.tap(find.text('Escanear QR'));
+    await t.pumpAndSettle();
+    camera.see(link);
+    await t.pumpAndSettle();
+    expect(find.text('abrir'), findsOneWidget);
+    expect(paired, isNull);
+    saved = store.servers.single;
+    expect((saved.id, saved.link!.token), ('7', 'tk'));
   });
 
   testWidgets('si el servidor no pone la clave, la pide', (t) async {

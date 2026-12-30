@@ -143,6 +143,27 @@ class PanelLink {
     }
   }
 
+  /// Quita del servidor el enlace anterior de este mismo teléfono.
+  Future<void> forget(PanelLink previous) async {
+    final client = HttpClient()
+      ..findProxy = ((_) => 'DIRECT')
+      ..connectionFactory = connectionFactory;
+    try {
+      await () async {
+        final req = await client.postUrl(origin.replace(path: path('forget')));
+        req.headers
+          ..contentType = ContentType.json
+          ..set(tokenHeader, token);
+        req.write(jsonEncode({'token': previous.token}));
+        await (await req.close()).drain<void>();
+      }().timeout(const Duration(seconds: 15));
+    } catch (_) {
+      // Solo sobra una línea en el plugin; ahí se puede quitar.
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<ConnectionTask<Socket>> connectionFactory(
     Uri uri,
     String? proxyHost,

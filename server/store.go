@@ -17,6 +17,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 )
@@ -161,6 +162,16 @@ func (s *Store) Revoke(id string) error {
 			}
 		}
 		return errors.New("no hay ningún teléfono con ese id")
+	})
+}
+
+// Forget quita el teléfono que tiene ese token. Lo pide el mismo teléfono al
+// enlazarse de nuevo, para no quedar dos veces en la lista.
+func (s *Store) Forget(token string) error {
+	h := hashToken(token)
+	return s.update(func(st *stateFile) error {
+		st.Devices = slices.DeleteFunc(st.Devices, func(d Device) bool { return same(d.Hash, h) })
+		return nil
 	})
 }
 

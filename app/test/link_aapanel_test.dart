@@ -139,6 +139,24 @@ void main() {
     final site = (await client.sites()).first;
     await client.setSiteActive(site, false);
     expect((await client.sites()).first.active, isFalse);
+    // Enlazar otra vez deja sin acceso solo al enlace anterior.
+    final code2 = await Process.run(bin, [
+      'pair',
+      '-state=${dir.path}',
+      '-host=panel.ejemplo.com',
+    ]);
+    final (_, second) = PanelLink.parse(
+      (code2.stdout as String).split('\n').firstWhere((l) => l.contains('://')),
+    )!;
+    final again = await link.pair(second, 'iPhone');
+    await link.forget(again);
+    final devices = await Process.run(bin, [
+      'devices',
+      '-state=${dir.path}',
+      '-json',
+    ]);
+    expect(jsonDecode(devices.stdout as String), hasLength(1));
+    expect((await client.metrics()).hostname, 'web-01');
     await open(false);
     await expectLater(
       client.metrics(),

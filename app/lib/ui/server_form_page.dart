@@ -16,6 +16,7 @@ class ServerFormPage extends StatefulWidget {
     required this.createClient,
     this.pair = _pair,
     this.scan = scanLink,
+    this.forget = _forget,
     this.server,
   });
   final ServerStore store;
@@ -26,6 +27,12 @@ class ServerFormPage extends StatefulWidget {
 
   /// Lee el código con la cámara. Las pruebas lo sustituyen.
   final Future<String?> Function(BuildContext context) scan;
+
+  /// Quita el enlace anterior de este teléfono. Las pruebas lo sustituyen.
+  final Future<void> Function(PanelLink link, PanelLink previous) forget;
+
+  static Future<void> _forget(PanelLink link, PanelLink previous) =>
+      link.forget(previous);
 
   static Future<PanelLink> _pair(PanelLink link, String code) => link.pair(
     code,
@@ -52,6 +59,11 @@ class _ServerFormPageState extends State<ServerFormPage> {
   /// Enlace ya canjeado: el código sirve una vez, y reintentar tras escribir
   /// mal la contraseña no debe pedir otro.
   late PanelLink? _link = widget.server?.link;
+
+  /// El último código canjeado: escanearlo otra vez no es un error.
+  String? _redeemed;
+  late final _id =
+      widget.server?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
   late final _user = TextEditingController(text: widget.server?.user);
   late final _secret = TextEditingController(text: widget.server?.secret);
   bool _showSecret = false;
@@ -100,7 +112,7 @@ class _ServerFormPageState extends State<ServerFormPage> {
     final old = widget.server;
     final name = _name.text.trim();
     ServerConfig build(PanelLink? link, [String host = '']) => ServerConfig(
-      id: old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      id: _id,
       name: name.isNotEmpty
           ? name
           : link == null
@@ -125,11 +137,24 @@ class _ServerFormPageState extends State<ServerFormPage> {
     try {
       if (_remote && _code.text.trim().isNotEmpty) {
         final (link, code) = PanelLink.parse(_code.text)!;
-        _link = await widget.pair(link, code);
+        final previous = _link;
+        final again = code == _redeemed;
+        if (!again) {
+          _link = await widget.pair(link, code);
+          _redeemed = code;
+        }
         _code.clear();
         if (_link!.signs) {
           _kind = PanelKind.aapanel;
           _secret.clear();
+        }
+        // El código ya se gastó y el servidor ya muestra este teléfono: se
+        // guarda aunque el panel falle ahora, para no tener que repetirlo.
+        if (!again && (old != null || _link!.signs)) {
+          await widget.store.save(build(_link));
+          if (previous != null && previous.id == link.id) {
+            await widget.forget(_link!, previous);
+          }
         }
         _needsKey = _isAa && !_link!.signs && _secret.text.trim().isEmpty;
         if (_needsKey) {

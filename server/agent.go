@@ -251,6 +251,17 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 			h.ServeHTTP(w, r)
 		})
 	}
+	mux.Handle("POST /_mictlan/forget", paired(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Token string }
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil || in.Token == r.Header.Get(deviceHeader) {
+			linkError(w, http.StatusBadRequest, "bad-request")
+			return
+		}
+		if err := st.Forget(in.Token); err != nil {
+			log.Printf("olvidar: %v", err)
+			linkError(w, http.StatusInternalServerError, "error")
+		}
+	})))
 	if cfg.Alerts != nil {
 		mux.Handle("/_mictlan/alerts/", paired(alertsHandler(cfg.Alerts, cfg.Notifier, cfg.Rules)))
 	}

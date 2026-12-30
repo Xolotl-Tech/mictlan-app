@@ -193,6 +193,7 @@ void main() {
         theme: buildTheme(Brightness.light),
         home: ServerFormPage(
           store: store,
+          forget: (_, _) async {},
           pair: (link, code) async {
             pairs++;
             expect(code, 'abc');
