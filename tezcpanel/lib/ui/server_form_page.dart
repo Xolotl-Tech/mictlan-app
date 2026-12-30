@@ -6,6 +6,7 @@ import '../main.dart';
 import '../panels/link.dart';
 import '../panels/models.dart';
 import '../panels/panel_http.dart';
+import 'scan_page.dart';
 import 'widgets.dart';
 
 class ServerFormPage extends StatefulWidget {
@@ -14,6 +15,7 @@ class ServerFormPage extends StatefulWidget {
     required this.store,
     required this.createClient,
     this.pair = _pair,
+    this.scan = scanLink,
     this.server,
   });
   final ServerStore store;
@@ -21,6 +23,9 @@ class ServerFormPage extends StatefulWidget {
 
   /// Canjea un código de enlace. Las pruebas lo sustituyen.
   final Future<PanelLink> Function(PanelLink link, String code) pair;
+
+  /// Lee el código con la cámara. Las pruebas lo sustituyen.
+  final Future<String?> Function(BuildContext context) scan;
 
   static Future<PanelLink> _pair(PanelLink link, String code) => link.pair(
     code,
@@ -67,6 +72,15 @@ class _ServerFormPageState extends State<ServerFormPage> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _scan() async {
+    final code = await widget.scan(context);
+    if (code == null || !mounted) return;
+    setState(() {
+      _code.text = code;
+      _error = null;
+    });
   }
 
   Future<void> _submit() async {
@@ -191,7 +205,13 @@ class _ServerFormPageState extends State<ServerFormPage> {
               onChanged: _busy ? null : (v) => setState(() => _remote = v),
             ),
             const SizedBox(height: 8),
-            if (_remote)
+            if (_remote) ...[
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _scan,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Escanear QR'),
+              ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _code,
                 autocorrect: false,
@@ -202,19 +222,20 @@ class _ServerFormPageState extends State<ServerFormPage> {
                   labelText: 'Código de enlace',
                   hintText: 'tezca://link?…',
                   helperText: _link != null
-                      ? 'Ya está enlazado. Pega otro código solo para '
-                            'enlazarlo de nuevo.'
-                      : 'Créalo en el servidor con: tezca-link pair',
+                      ? 'Ya está enlazado. Escanea o pega otro código solo '
+                            'para enlazarlo de nuevo.'
+                      : 'Lo muestra el plugin Mictlan en tu panel, junto al '
+                            'QR. Sin plugin: tezca-link pair',
                 ),
                 validator: (v) => (v ?? '').trim().isEmpty
                     ? _link == null
-                          ? 'Pega el código de enlace.'
+                          ? 'Escanea el QR o pega el código de enlace.'
                           : null
                     : PanelLink.parse(v!) == null
                     ? 'El código no está completo. Cópialo entero.'
                     : null,
-              )
-            else
+              ),
+            ] else
               TextFormField(
                 controller: _url,
                 keyboardType: TextInputType.url,

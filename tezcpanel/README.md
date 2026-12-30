@@ -35,7 +35,8 @@ contrario la contraseña viaja sin cifrar.
 ## Acceso remoto sin IP pública
 
 Con [tezca-link](../tezca-link/README.md), activa "Acceso remoto" al agregar el
-servidor y pega el código que da `tezca-link pair`. En aaPanel, la IP que va en
+servidor y escanea el QR del [plugin Mictlan](../aapanel-plugin/README.md), o pega
+el código que da `tezca-link pair`. En aaPanel, la IP que va en
 IP whitelist es entonces `127.0.0.1`.
 
 ## Alertas
