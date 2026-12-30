@@ -15,7 +15,7 @@ import workmanager_apple
     }
     // iOS exige registrarla antes de terminar de arrancar.
     WorkmanagerPlugin.registerPeriodicTask(
-      withIdentifier: "tech.xolotl.mictlan.alerts", earliestBeginInSeconds: 900)
+      withIdentifier: "tech.xolotl.tezcpanel.alerts", earliestBeginInSeconds: 900)
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

@@ -214,8 +214,9 @@ void _followAll(ServerStore store, Future<void> stopped) {
   }
 }
 
-/// El mismo nombre va en Info.plist y en AppDelegate.swift.
-const checkTask = 'tech.xolotl.mictlan.alerts';
+/// El mismo nombre va en Info.plist y en AppDelegate.swift. No cambia con el
+/// nombre de la app: iOS puede tener una revisión pendiente con este.
+const checkTask = 'tech.xolotl.tezcpanel.alerts';
 
 /// Lo que ejecuta iOS cuando concede una revisión con la app cerrada.
 @pragma('vm:entry-point')

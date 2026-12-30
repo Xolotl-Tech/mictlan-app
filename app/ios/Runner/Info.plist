@@ -49,7 +49,7 @@
 	</dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>tech.xolotl.mictlan.alerts</string>
+		<string>tech.xolotl.tezcpanel.alerts</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

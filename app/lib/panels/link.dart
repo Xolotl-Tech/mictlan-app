@@ -17,6 +17,7 @@ class PanelLink {
     required this.id,
     this.lan = const [],
     this.token = '',
+    this.old = false,
   });
 
   /// `wss://host` del túnel, o `host:puerto` de un punto de encuentro propio.
@@ -32,15 +33,24 @@ class PanelLink {
   /// Credencial de este teléfono, obtenida al enlazar.
   final String token;
 
+  /// Enlazado cuando el servidor se llamaba tezca-link. Sigue usando esos
+  /// nombres, que son los de su ruta en Cloudflare y valen en ambas versiones.
+  final bool old;
+
   static final origin = Uri.parse('http://mictlan');
-  static const tokenHeader = 'X-Mictlan-Device';
-  static const errorHeader = 'X-Mictlan-Link';
+
+  String get tokenHeader => old ? 'X-Tezca-Device' : 'X-Mictlan-Device';
+  String get errorHeader => old ? 'X-Tezca-Link' : 'X-Mictlan-Link';
+
+  /// Rutas propias del enlace, aparte de las del panel.
+  String path(String name) => old ? '/_tezca/$name' : '/_mictlan/$name';
 
   Map<String, dynamic> toJson() => {
     'relay': relay,
     'id': id,
     'lan': lan,
     'token': token,
+    'old': old,
   };
 
   factory PanelLink.fromJson(Map<String, dynamic> j) => PanelLink(
@@ -48,13 +58,17 @@ class PanelLink {
     id: j['id'] as String,
     lan: (j['lan'] as List).cast<String>(),
     token: j['token'] as String,
+    // Hasta la 1.5 no se guardaba.
+    old: j['old'] as bool? ?? true,
   );
 
-  /// Lee `mictlan://link?relay=…&id=…&code=…&lan=…`. Null si no lo es.
+  /// Lee `mictlan://link?relay=…&id=…&code=…&lan=…`, o `tezca://` de un
+  /// servidor sin actualizar. Null si no lo es.
   static (PanelLink, String code)? parse(String text) {
     // Al copiar de una terminal pueden colarse saltos de línea.
     final uri = Uri.tryParse(text.replaceAll(RegExp(r'\s'), ''));
-    if (uri == null || uri.scheme != 'mictlan' || uri.host != 'link') {
+    final old = uri?.scheme == 'tezca';
+    if (uri == null || !old && uri.scheme != 'mictlan' || uri.host != 'link') {
       return null;
     }
     final q = uri.queryParametersAll;
@@ -66,6 +80,7 @@ class PanelLink {
       PanelLink(
         relay: relay,
         id: id,
+        old: old,
         lan: [
           for (final a in q['lan'] ?? const <String>[])
             if (_address(a) != null) a,
@@ -94,9 +109,7 @@ class PanelLink {
       ..connectionFactory = connectionFactory;
     try {
       return await () async {
-        final req = await client.postUrl(
-          origin.replace(path: '/_mictlan/pair'),
-        );
+        final req = await client.postUrl(origin.replace(path: path('pair')));
         req.headers.contentType = ContentType.json;
         req.write(jsonEncode({'code': code, 'name': deviceName}));
         final res = await req.close();
@@ -110,6 +123,7 @@ class PanelLink {
           relay: relay,
           id: id,
           lan: lan,
+          old: old,
           token: (jsonDecode(body) as Map)['token'] as String,
         );
       }().timeout(const Duration(seconds: 25));
@@ -175,7 +189,7 @@ class PanelLink {
     final http = HttpClient()..userAgent = 'Mictlan';
     try {
       ws = await WebSocket.connect(
-        Uri.parse(relay).replace(path: '/_mictlan/tunnel').toString(),
+        Uri.parse(relay).replace(path: path('tunnel')).toString(),
         compression: CompressionOptions.compressionOff,
         customClient: http,
       ).timeout(const Duration(seconds: 15));
@@ -188,7 +202,7 @@ class PanelLink {
       );
     } on HttpException catch (e) {
       // Si el fallo es de otra dirección, algo nos redirigió: Access.
-      final redirected = e.uri?.path != '/_mictlan/tunnel';
+      final redirected = e.uri?.path != path('tunnel');
       throw _explainTunnel(redirected ? 302 : 502);
     } on IOException {
       throw const PanelException(

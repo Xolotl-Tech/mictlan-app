@@ -244,10 +244,11 @@ class AlertState {
 class AlertsClient {
   AlertsClient(ServerConfig config)
     : assert(config.link != null),
-      _http = PanelHttp(config);
+      _http = PanelHttp(config),
+      _base = config.link!.path('alerts/');
 
   final PanelHttp _http;
-  static const _base = '/_mictlan/alerts/';
+  final String _base;
 
   void close() => _http.close();
 

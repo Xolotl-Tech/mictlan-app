@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mictlan/panels/aapanel_client.dart';
+import 'package:mictlan/panels/alerts.dart';
 import 'package:mictlan/panels/link.dart';
 import 'package:mictlan/panels/models.dart';
 
@@ -69,4 +71,88 @@ void main() {
     await client.setSiteActive(site, false);
     expect((await client.sites()).first.active, isFalse);
   }, skip: bin == null ? 'Define MICTLAN_BIN' : false);
+
+  final oldBin = Platform.environment['TEZCA_LINK_1X'];
+  test(
+    'un teléfono enlazado con tezca-link 1.x sigue tras actualizar',
+    () async {
+      final panel = await FakeAaPanel.start(tls: true);
+      final dir = await Directory.systemTemp.createTemp('link');
+      addTearDown(() async {
+        await panel.stop();
+        await dir.delete(recursive: true);
+      });
+      const address = '127.0.0.1:17445';
+      Future<Process> agent(String program) async {
+        final p = await Process.start(program, [
+          'agent',
+          '-state=${dir.path}',
+          '-target=https://127.0.0.1:${panel.port}',
+          '-lan=',
+          '-tunnel=$address',
+        ]);
+        p.stdout.drain<void>();
+        p.stderr.drain<void>();
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        return p;
+      }
+
+      Future<void> works(ServerConfig config) async {
+        final client = AaPanelClient(config);
+        final alerts = AlertsClient(config);
+        expect((await client.metrics()).hostname, 'web-01');
+        expect((await alerts.fetch()).settings.disk, 90);
+        client.close();
+        alerts.close();
+      }
+
+      var server = await agent(oldBin!);
+      final out = await Process.run(oldBin, [
+        'pair',
+        '-state=${dir.path}',
+        '-host=panel.ejemplo.com',
+      ]);
+      final (parsed, code) = PanelLink.parse(
+        (out.stdout as String).split('\n').firstWhere((l) => l.contains('://')),
+      )!;
+      expect(parsed.old, isTrue);
+      final link = await PanelLink(
+        relay: 'ws://$address',
+        id: parsed.id,
+        old: parsed.old,
+      ).pair(code, 'iPhone');
+
+      // Tal como lo guardaba la 1.3.0.
+      final saved = ServerConfig.fromJson({
+        'id': '1',
+        'name': 'anthon',
+        'kind': 'aapanel',
+        'origin': 'http://tezca-link',
+        'user': '',
+        'secret': FakeAaPanel.key,
+        'pinnedCert': null,
+        'link': {
+          'relay': link.relay,
+          'id': link.id,
+          'lan': <String>[],
+          'token': link.token,
+        },
+      });
+      await works(saved);
+      server.kill();
+      await server.exitCode;
+      server = await agent(bin!);
+      addTearDown(() async {
+        server.kill();
+        await server.exitCode;
+      });
+      await works(saved);
+      await works(
+        ServerConfig.fromJson(
+          (jsonDecode(jsonEncode(saved.toJson())) as Map).cast(),
+        ),
+      );
+    },
+    skip: bin == null || oldBin == null ? 'Define TEZCA_LINK_1X' : false,
+  );
 }

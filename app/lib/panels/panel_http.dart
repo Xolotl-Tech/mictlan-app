@@ -101,7 +101,7 @@ class PanelHttp {
         req.followRedirects = false;
         headers.forEach(req.headers.set);
         if (config.link case final link?) {
-          req.headers.set(PanelLink.tokenHeader, link.token);
+          req.headers.set(link.tokenHeader, link.token);
         }
         if (_cookies.isNotEmpty) {
           req.headers.set(
@@ -126,9 +126,10 @@ class PanelHttp {
           req.add(body);
         }
         final res = await req.close();
-        final linkError = PanelLink.explain(
-          res.headers.value(PanelLink.errorHeader),
-        );
+        final linkError = switch (config.link) {
+          final link? => PanelLink.explain(res.headers.value(link.errorHeader)),
+          null => null,
+        };
         if (linkError != null) {
           await res.drain<void>();
           throw PanelException(linkError);
