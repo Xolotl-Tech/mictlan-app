@@ -4,9 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-EnvironmentFile=/etc/tezca-link.env
-# Cambia IP_PUBLICA. En aaPanel, -target es https://127.0.0.1:PUERTO
-ExecStart=/usr/local/bin/tezca-link agent -relay IP_PUBLICA:7443 -target http://127.0.0.1:8080
+ExecStart=/usr/local/bin/tezca-link agent -target http://127.0.0.1:8080
 Restart=always
 RestartSec=5
 StateDirectory=tezca-link

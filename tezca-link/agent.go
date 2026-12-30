@@ -25,6 +25,7 @@ type AgentConfig struct {
 	RelayKey []byte
 	Target   string
 	LAN      string
+	Tunnel   string // dirección local a la que apunta cloudflared
 }
 
 const deviceHeader = "X-Tezca-Device"
@@ -54,7 +55,16 @@ func RunAgent(ctx context.Context, cfg AgentConfig) error {
 		log.Printf("red local: %s", ln.Addr())
 		go srv.Serve(tls.NewListener(ln, tlsConf))
 	}
+	if cfg.Tunnel != "" {
+		if err := serveTunnel(ctx, cfg.Tunnel, remote); err != nil {
+			return err
+		}
+	}
 	go srv.Serve(tls.NewListener(remote, tlsConf))
+	if cfg.Relay == "" {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 
 	wait := time.Second
 	for ctx.Err() == nil {

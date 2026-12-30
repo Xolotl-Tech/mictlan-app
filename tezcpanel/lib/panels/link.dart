@@ -8,10 +8,9 @@ import 'panel_http.dart';
 
 /// Acceso a un panel sin IP pública, por medio de `tezca-link`.
 ///
-/// El agente que corre junto al panel mantiene una conexión de salida con un
-/// punto de encuentro. La app llega a él por ahí, o directo si está en la
-/// misma red, y habla TLS con el agente: el punto de encuentro solo ve bytes
-/// cifrados.
+/// La app llega al agente que corre junto al panel por un Cloudflare Tunnel (o
+/// un punto de encuentro propio), o directo si está en la misma red, y habla
+/// TLS con él: quien está en medio solo ve bytes cifrados.
 class PanelLink {
   const PanelLink({
     required this.relay,
@@ -20,7 +19,7 @@ class PanelLink {
     this.token = '',
   });
 
-  /// `host:puerto` del punto de encuentro.
+  /// `wss://host` del túnel, o `host:puerto` de un punto de encuentro propio.
   final String relay;
 
   /// SHA-256 (base64url) del certificado del agente. Es a la vez su
@@ -60,7 +59,7 @@ class PanelLink {
     final relay = q['relay']?.first ?? '';
     final id = q['id']?.first ?? '';
     final code = q['code']?.first ?? '';
-    if (_address(relay) == null || id.length != 43 || code.isEmpty) return null;
+    if (!_validRelay(relay) || id.length != 43 || code.isEmpty) return null;
     return (
       PanelLink(
         relay: relay,
@@ -73,6 +72,12 @@ class PanelLink {
       code,
     );
   }
+
+  static bool _isTunnel(String relay) => relay.startsWith(RegExp('wss?://'));
+
+  static bool _validRelay(String relay) => _isTunnel(relay)
+      ? Uri.tryParse(relay)?.host.isNotEmpty ?? false
+      : _address(relay) != null;
 
   static (String, int)? _address(String s) {
     final u = Uri.tryParse('tcp://$s');
@@ -149,7 +154,7 @@ class PanelLink {
         ]);
         if (result.isCompleted) throw const _Unneeded();
       }
-      return _viaRelay();
+      return _isTunnel(relay) ? _viaTunnel() : _viaRelay();
     }, viaRelay: true);
     return result.future;
   }
@@ -159,6 +164,84 @@ class PanelLink {
     return _secure(
       await Socket.connect(host, port, timeout: const Duration(seconds: 3)),
     );
+  }
+
+  Future<Socket> _viaTunnel() async {
+    final WebSocket ws;
+    final http = HttpClient()..userAgent = 'Tezcpanel';
+    try {
+      ws = await WebSocket.connect(
+        Uri.parse(relay).replace(path: '/_tezca/tunnel').toString(),
+        compression: CompressionOptions.compressionOff,
+        customClient: http,
+      ).timeout(const Duration(seconds: 15));
+    } on WebSocketException catch (e) {
+      throw PanelException(_explainTunnel(e.httpStatusCode));
+    } on HandshakeException {
+      throw const PanelException(
+        'El certificado de la dirección del túnel no es válido. La app cortó '
+        'la conexión.',
+      );
+    } on HttpException catch (e) {
+      // Si el fallo es de otra dirección, algo nos redirigió: Access.
+      final redirected = e.uri?.path != '/_tezca/tunnel';
+      throw PanelException(_explainTunnel(redirected ? 302 : 502));
+    } on IOException {
+      throw const PanelException(
+        'No se pudo llegar al túnel. Revisa tu internet.',
+      );
+    } on TimeoutException {
+      throw const PanelException('El túnel tardó demasiado en responder.');
+    } finally {
+      http.close();
+    }
+    return _secure(await _asSocket(ws));
+  }
+
+  static String _explainTunnel(int? status) => switch (status) {
+    502 || 503 || 504 || 530 =>
+      'Tu servidor no está en línea. Comprueba que esté encendido, y que '
+          'cloudflared y tezca-link estén funcionando.',
+    // Access redirige a su página de entrada, que contesta 200.
+    200 || 302 || 403 =>
+      'Cloudflare bloqueó la conexión. La dirección del túnel no debe tener '
+          'Access ni verificación de bots.',
+    404 =>
+      'La dirección del túnel no apunta a tezca-link. Revisa la ruta en '
+          'Cloudflare.',
+    _ => 'El túnel respondió algo inesperado (${status ?? 'sin código'}).',
+  };
+
+  /// TLS necesita un socket del sistema, no un WebSocket: se unen con una
+  /// conexión interna del teléfono. Por ella solo pasan bytes ya cifrados.
+  static Future<Socket> _asSocket(WebSocket ws) async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    try {
+      final near = await Socket.connect(server.address, server.port);
+      // Otra app podría adelantarse a conectar: solo vale nuestro extremo.
+      final far = await server
+          .firstWhere((s) {
+            final ours = s.remotePort == near.port;
+            if (!ours) s.destroy();
+            return ours;
+          })
+          .timeout(const Duration(seconds: 5));
+      unawaited(
+        far
+            .addStream(ws.where((d) => d is List<int>).cast<List<int>>())
+            .then((_) => far.close())
+            .catchError((_) => far.destroy()),
+      );
+      unawaited(
+        ws.addStream(far).catchError((_) {}).whenComplete(() => ws.close()),
+      );
+      return near;
+    } catch (_) {
+      unawaited(ws.close());
+      rethrow;
+    } finally {
+      await server.close();
+    }
   }
 
   Future<Socket> _viaRelay() async {

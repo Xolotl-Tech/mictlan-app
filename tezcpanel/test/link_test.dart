@@ -22,12 +22,17 @@ void main() {
     )!;
     expect((link.relay, link.id, code), ('ejemplo.com:7443', id, 'abc'));
     expect(link.lan, ['10.0.0.2:7444']);
+    final (tunnel, _) = PanelLink.parse(
+      'tezca://link?code=abc&id=$id&relay=wss%3A%2F%2Fpanel.ejemplo.com',
+    )!;
+    expect(tunnel.relay, 'wss://panel.ejemplo.com');
     for (final bad in [
       '',
       'https://ejemplo.com',
       'tezca://link?id=$id&code=a',
       'tezca://link?id=corto&code=a&relay=x:1',
       'tezca://link?id=$id&relay=x:1',
+      'tezca://link?id=$id&code=a&relay=wss%3A%2F%2F',
     ]) {
       expect(PanelLink.parse(bad), isNull, reason: bad);
     }
@@ -40,6 +45,7 @@ void main() {
       late Process relay, agent;
       final vars = {'TEZCA_RELAY_KEY': 'k' * 40};
       const relayAddress = '127.0.0.1:17443', lanAddress = '127.0.0.1:17444';
+      const tunnelAddress = '127.0.0.1:17445';
 
       Future<Process> run(List<String> args) async {
         final p = await Process.start(bin!, args, environment: vars);
@@ -54,6 +60,7 @@ void main() {
         '-relay=$relayAddress',
         '-target=$panel',
         '-lan=$lanAddress',
+        '-tunnel=$tunnelAddress',
       ]);
 
       Future<(PanelLink, String)> newCode() async {
@@ -132,6 +139,63 @@ void main() {
         await relay.exitCode;
         expect((await metrics(local)).hostname, m.hostname);
         await expectLater(metrics(paired), fails('punto de encuentro'));
+      });
+
+      test('por el túnel, sin punto de encuentro', () async {
+        relay.kill();
+        final (l, code) = await newCode();
+        PanelLink via(String host, [String token = '']) =>
+            PanelLink(relay: 'ws://$host', id: l.id, token: token);
+        await expectLater(
+          metrics(via(tunnelAddress)),
+          fails('ya no tiene acceso'),
+        );
+        final paired = await via(tunnelAddress).pair(code, 'iPhone');
+        final client = PanelClient.create(config(paired));
+        addTearDown(client.close);
+        final (m, s, _) = await (
+          client.metrics(),
+          client.services(),
+          client.sites(),
+        ).wait;
+        expect(m.memTotalBytes, greaterThan(0));
+        expect(s, isNotEmpty);
+        for (var i = 0; i < 20; i++) {
+          expect((await client.metrics()).hostname, m.hostname);
+        }
+
+        // Quien controle el túnel no puede hacerse pasar por el servidor.
+        final other = PanelLink(
+          relay: paired.relay,
+          id: 'A' * 43,
+          token: paired.token,
+        );
+        await expectLater(metrics(other), fails('no es tu servidor'));
+
+        // Lo que Cloudflare contesta cuando algo falta.
+        var status = 530;
+        final edge = await HttpServer.bind('127.0.0.1', 0);
+        addTearDown(edge.close);
+        edge.listen((r) {
+          r.response.statusCode = status;
+          if (status == 302 && r.uri.path == '/login') {
+            r.response.statusCode = 200;
+          }
+          if (status == 302) r.response.headers.set('location', '/login');
+          r.response.close();
+        });
+        final blocked = via('127.0.0.1:${edge.port}', paired.token);
+        await expectLater(metrics(blocked), fails('no está en línea'));
+        status = 403;
+        await expectLater(metrics(blocked), fails('Cloudflare bloqueó'));
+        status = 302;
+        await expectLater(metrics(blocked), fails('Cloudflare bloqueó'));
+        status = 404;
+        await expectLater(metrics(blocked), fails('no apunta a tezca-link'));
+
+        agent.kill();
+        await agent.exitCode;
+        await expectLater(metrics(paired), fails('No se pudo llegar'));
       });
 
       test('servidor apagado e impostor', () async {

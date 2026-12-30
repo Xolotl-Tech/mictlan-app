@@ -1,9 +1,9 @@
 // tezca-link: acceso remoto propio a un panel que vive detrás de un router.
 //
-//	relay   punto de encuentro, en una máquina con IP pública
-//	agent   junto al panel; solo hace conexiones de salida
+//	agent   junto al panel; recibe a la app por un Cloudflare Tunnel o la red local
 //	pair    crea un código de un solo uso para enlazar un teléfono
 //	devices lista los teléfonos enlazados, o quita uno con -revoke
+//	relay   punto de encuentro propio, si algún día no quieres usar Cloudflare
 package main
 
 import (
@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -43,17 +44,28 @@ func main() {
 		dir, relay := state(), relayFlag()
 		target := fs.String("target", "http://127.0.0.1:8080", "panel local")
 		lan := fs.String("lan", ":7444", "puerto para la red local; vacío lo apaga")
+		tunnel := fs.String("tunnel", "127.0.0.1:7445", "dirección para cloudflared; vacío lo apaga")
 		parse(fs)
-		need(*relay, "-relay")
+		var key []byte
+		if *relay != "" {
+			key = relayKey()
+		}
 		var st *Store
 		if st, err = OpenStore(*dir); err == nil {
-			err = RunAgent(ctx, AgentConfig{Store: st, Relay: *relay, RelayKey: relayKey(), Target: *target, LAN: *lan})
+			err = RunAgent(ctx, AgentConfig{Store: st, Relay: *relay, RelayKey: key, Target: *target, LAN: *lan, Tunnel: *tunnel})
 		}
 	case "pair":
 		dir, relay := state(), relayFlag()
+		host := fs.String("host", "", "nombre público del túnel, por ejemplo panel.ejemplo.com")
 		lanPort := fs.String("lan-port", "7444", "puerto del agente en la red local")
 		parse(fs)
-		need(*relay, "-relay")
+		if *host != "" {
+			if strings.ContainsAny(*host, ":/ ") {
+				log.Fatal("-host lleva solo el nombre, sin https:// ni puerto")
+			}
+			*relay = "wss://" + *host
+		}
+		need(*relay, "-host")
 		var st *Store
 		if st, err = OpenStore(*dir); err == nil {
 			var code string

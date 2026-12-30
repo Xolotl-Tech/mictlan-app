@@ -1,48 +1,62 @@
 # tezca-link
 
 Acceso remoto propio para Tezcpanel: administra desde el teléfono un panel que
-está detrás de un router, sin darle IP pública, dominio ni puertos abiertos.
+está en tu red local, sin IP pública, sin abrir puertos y sin VPS.
 
-    iPhone  ──►  punto de encuentro (relay)  ◄──  agente  ──►  panel local
-       └──────────── TLS de extremo a extremo ──────┘
-       └───────── directo si están en la misma red ─┘
-
-- **agente**: corre junto al panel. Solo hace conexiones de salida.
-- **relay**: corre en una máquina con IP pública (un VPS pequeño basta). Une las
-  dos conexiones y transporta bytes que no puede leer ni alterar.
-
-El relay es imprescindible: dos equipos detrás de routers distintos necesitan un
-sitio público donde encontrarse. Hoy, fuera de casa todo el tráfico pasa por él;
-la conexión directa entre redes (UDP hole punching) no está hecha.
-
-## Seguridad
-
-- El código de enlace lleva la huella SHA-256 del certificado del agente. La app
-  exige ese certificado exacto, así que ni un relay malicioso puede suplantarlo.
-- El código sirve una vez y vence en 10 minutos. Se canjea por una credencial
-  propia de cada teléfono, que se puede revocar.
-- Aun enlazado, hace falta la contraseña o la clave de API del panel.
-- Solo agentes con `TEZCA_RELAY_KEY` pueden usar tu relay.
-- El relay sí ve metadatos: direcciones IP, horarios y volumen de tráfico.
-- TLS 1.3, ECDSA y HMAC de la biblioteca estándar de Go y de Dart; nada propio.
-- Prototipo: probado en laboratorio, sin auditoría externa.
+    iPhone  ──►  Cloudflare Tunnel  ──►  tezca-link  ──►  panel local
+       └────── TLS de extremo a extremo ─────┘
+       └────── directo si están en la misma red ─┘
 
 ## Puesta en marcha
 
-Crea una clave con `openssl rand -hex 32` y ponla en `/etc/tezca-link.env`
-(permisos 600) en las dos máquinas: `TEZCA_RELAY_KEY=...`
+En el servidor del panel:
 
-En la máquina con IP pública, con el puerto TCP 7443 abierto:
+    sudo sh instalar.sh http://127.0.0.1:8080      # Tezcapanel
+    sudo sh instalar.sh https://127.0.0.1:PUERTO   # aaPanel
 
-    install -m755 dist/tezca-link-linux-amd64 /usr/local/bin/tezca-link
-    cp systemd/tezca-link-relay.service /etc/systemd/system/
-    systemctl enable --now tezca-link-relay
+En el túnel que ya tienes, **agrega** una ruta nueva, sin tocar las demás:
 
-En el servidor del panel, tras poner tu relay y tu panel en el archivo .service:
+- Panel de Cloudflare: Networking > Tunnels > tu túnel > Routes > Add route >
+  Published application. Hostname `panel.tudominio.com`, Service URL
+  `http://127.0.0.1:7445`.
+- O, si tu túnel usa `config.yml`, agrega antes de la regla final `http_status`:
 
-    install -m755 dist/tezca-link-linux-amd64 /usr/local/bin/tezca-link
-    cp systemd/tezca-link-agent.service /etc/systemd/system/
-    systemctl enable --now tezca-link-agent
-    tezca-link pair -relay IP_PUBLICA:7443
+      - hostname: panel.tudominio.com
+        service: http://127.0.0.1:7445
 
-Teléfonos: `tezca-link devices` y `tezca-link devices -revoke ID`.
+  después `cloudflared tunnel route dns TU_TUNEL panel.tudominio.com` y reinicia
+  cloudflared.
+
+El nombre debe ser nuevo, no uno que ya uses. No le pongas Cloudflare Access: la
+app no puede pasar por su página de entrada. Si cloudflared corre en Docker o en
+otra máquina, 127.0.0.1 no es este servidor: usa `-tunnel` para escuchar en una
+dirección que cloudflared alcance.
+
+Para comprobarlo, abre `https://panel.tudominio.com`: debe decir
+`404 page not found`. Es lo correcto: nadie ve tu panel desde un navegador.
+
+Enlaza el teléfono con el código que da este comando:
+
+    sudo tezca-link pair -host panel.tudominio.com
+
+En aaPanel, la IP whitelist de la API debe incluir `127.0.0.1`.
+
+Teléfonos: `sudo tezca-link devices` y `sudo tezca-link devices -revoke ID`.
+Quitar todo: `sudo systemctl disable --now tezca-link-agent` y borra la ruta.
+
+## Seguridad
+
+- El código lleva la huella SHA-256 del certificado de tezca-link. La app exige
+  ese certificado exacto: ni Cloudflare puede suplantarlo ni leer el tráfico. Sí
+  ve direcciones IP, horarios y volumen.
+- El código sirve una vez y vence en 10 minutos. Se canjea por una credencial
+  propia de cada teléfono, que se puede revocar.
+- Aun enlazado, hace falta la contraseña o la clave de API del panel.
+- TLS 1.3 y ECDSA de las bibliotecas estándar de Go y de Dart; nada propio.
+- Prototipo, sin auditoría externa.
+
+## Sin Cloudflare
+
+`tezca-link relay` es un punto de encuentro propio para una máquina con IP
+pública. Necesita `TEZCA_RELAY_KEY` (`openssl rand -hex 32`) en las dos
+máquinas; el agente y `pair` lo usan con `-relay IP_PUBLICA:7443`.

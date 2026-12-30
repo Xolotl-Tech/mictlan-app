@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 var testKey = []byte("0123456789abcdef0123456789abcdef")
@@ -63,9 +65,13 @@ func dialRelay(relay, id string) (net.Conn, error) {
 
 // phone se comporta como la app: entra por el relay y exige la huella.
 func phone(relay, id string) *http.Client {
+	return phoneVia(id, func(context.Context) (net.Conn, error) { return dialRelay(relay, id) })
+}
+
+func phoneVia(id string, dial func(context.Context) (net.Conn, error)) *http.Client {
 	return &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			c, err := dialRelay(relay, id)
+			c, err := dial(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -108,6 +114,77 @@ func do(t *testing.T, c *http.Client, method, path, token, body string) (*http.R
 }
 
 func TestEndToEnd(t *testing.T) {
+	endToEnd(t, func(t *testing.T, panel string) (*Store, func() *http.Client) {
+		r, relay := startRelay(t)
+		st := startAgent(t, relay, testKey, panel)
+		waitOnline(t, r, st.ID)
+		return st, func() *http.Client { return phone(relay, st.ID) }
+	})
+}
+
+func startTunnel(t *testing.T, panel string) (*Store, string) {
+	t.Helper()
+	st, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go RunAgent(ctx, AgentConfig{Store: st, Target: panel, Tunnel: addr})
+	for range 200 {
+		if c, err := net.Dial("tcp", addr); err == nil {
+			c.Close()
+			return st, addr
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("el agente no abrió el túnel")
+	return nil, ""
+}
+
+func TestEndToEndTunnel(t *testing.T) {
+	endToEnd(t, func(t *testing.T, panel string) (*Store, func() *http.Client) {
+		st, addr := startTunnel(t, panel)
+		return st, func() *http.Client {
+			return phoneVia(st.ID, func(ctx context.Context) (net.Conn, error) {
+				ws, _, err := websocket.Dial(ctx, "ws://"+addr+tunnelPath, nil)
+				if err != nil {
+					return nil, err
+				}
+				a, b := net.Pipe()
+				go splice(b, websocket.NetConn(context.Background(), ws, websocket.MessageBinary))
+				return a, nil
+			})
+		}
+	})
+}
+
+// Quien abra la dirección pública en un navegador no debe llegar al panel.
+func TestTunnelHidesPanel(t *testing.T) {
+	panel := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("una petición sin enlazar llegó al panel")
+	}))
+	defer panel.Close()
+	_, addr := startTunnel(t, panel.URL)
+	for _, path := range []string{"/", "/login", "/_tezca/pair", tunnelPath, "/_tezca/../login"} {
+		res, err := http.Get("http://" + addr + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode < 400 {
+			t.Errorf("%s respondió %d", path, res.StatusCode)
+		}
+	}
+}
+
+func endToEnd(t *testing.T, start func(*testing.T, string) (*Store, func() *http.Client)) {
 	big := strings.Repeat("x", 3<<20)
 	panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(deviceHeader) != "" {
@@ -117,10 +194,8 @@ func TestEndToEnd(t *testing.T) {
 		w.Write(b)
 	}))
 	defer panel.Close()
-	r, relay := startRelay(t)
-	st := startAgent(t, relay, testKey, panel.URL)
-	waitOnline(t, r, st.ID)
-	c := phone(relay, st.ID)
+	st, connect := start(t, panel.URL)
+	c := connect()
 
 	if res, _ := do(t, c, "GET", "/", "", ""); res.StatusCode != 403 || res.Header.Get("X-Tezca-Link") != "unpaired" {
 		t.Fatalf("sin enlazar: %d", res.StatusCode)
@@ -142,7 +217,7 @@ func TestEndToEnd(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 12 {
 		wg.Go(func() {
-			if _, got := do(t, phone(relay, st.ID), "POST", "/eco", token, big); got != big {
+			if _, got := do(t, connect(), "POST", "/eco", token, big); got != big {
 				t.Errorf("llegaron %d bytes de %d", len(got), len(big))
 			}
 		})
