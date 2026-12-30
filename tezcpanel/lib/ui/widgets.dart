@@ -1,0 +1,189 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../panels/panel_http.dart';
+import 'theme.dart';
+
+String describeError(Object e) => e is PanelException
+    ? e.message
+    : 'El panel devolvió datos que la app no entiende.';
+
+class UsageBar extends StatelessWidget {
+  const UsageBar({
+    super.key,
+    required this.label,
+    required this.percent,
+    this.detail,
+  });
+  final String label;
+  final double percent;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = StatusColors.of(context).forPercent(percent);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text(
+              '${percent.round()} %',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: (percent / 100).clamp(0, 1).toDouble(),
+            minHeight: 8,
+            color: color,
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            semanticsLabel: label,
+          ),
+        ),
+        if (detail != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            detail!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Punto de color con texto: el estado nunca depende solo del color.
+class StatusLabel extends StatelessWidget {
+  const StatusLabel({super.key, required this.ok, required this.text});
+  final bool ok;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = StatusColors.of(context);
+    final color = ok ? colors.ok : colors.bad;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ok ? Icons.circle : Icons.circle_outlined, size: 10, color: color),
+        const SizedBox(width: 6),
+        Text(
+          text,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+        ),
+      ],
+    );
+  }
+}
+
+class MessageView extends StatelessWidget {
+  const MessageView({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+  final IconData icon;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 40, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(height: 16),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge,
+            ),
+            if (actionLabel != null) ...[
+              const SizedBox(height: 20),
+              FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String action,
+  bool destructive = false,
+}) async {
+  final scheme = Theme.of(context).colorScheme;
+  return await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              style: destructive
+                  ? FilledButton.styleFrom(
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError,
+                    )
+                  : null,
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
+
+/// Pregunta si se confía en un certificado autofirmado concreto.
+Future<bool> confirmCertificate(BuildContext context, UntrustedCertificate e) {
+  final f = e.fingerprint.toUpperCase();
+  final groups = [
+    for (var i = 0; i < f.length; i += 4) f.substring(i, i + 4),
+  ].join(' ');
+  return confirm(
+    context,
+    title: e.changed
+        ? 'El certificado cambió'
+        : 'Certificado sin verificar',
+    body: e.changed
+        ? 'No es el que aceptaste antes. Si no renovaste el certificado del '
+              'panel, no continúes: alguien podría estar interceptando la '
+              'conexión.\n\nHuella SHA-256:\n$groups'
+        : 'Es normal en un panel que usa un certificado propio. Si aceptas, '
+              'la app solo confiará en este certificado y te avisará si '
+              'cambia.\n\nHuella SHA-256:\n$groups',
+    action: 'Confiar',
+    destructive: e.changed,
+  );
+}

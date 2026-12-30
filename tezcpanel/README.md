@@ -1,0 +1,47 @@
+# Tezcpanel móvil
+
+App para iOS y Android (Flutter) que administra servidores con aaPanel y
+Tezcapanel. Se conecta directo del teléfono al panel, sin servidor intermedio.
+Las claves se guardan en el llavero de iOS o cifradas con Android Keystore.
+
+| | aaPanel | Tezcapanel |
+|---|---|---|
+| CPU, memoria, disco | Sí | Sí |
+| Iniciar, detener y reiniciar servicios | Sí | Sí |
+| Ver sitios | Sí | Sí |
+| Pausar y activar sitios | Sí | No (el panel no lo aplica en Nginx) |
+| Ver y respaldar bases de datos | Sí (MySQL) | Sí |
+| Reiniciar el servidor | Sí | No (el agente no lo permite) |
+
+## Conectar aaPanel
+
+1. En aaPanel abre Settings, API interface, y actívala.
+2. Agrega la IP pública del teléfono a IP whitelist. Los datos móviles cambian
+   de IP: lo más seguro es salir por una VPN con IP fija. Poner `*` admite
+   cualquier IP y deja la clave como única protección.
+3. En la app escribe `https://IP:puerto` y pega la clave.
+
+Si el panel usa un certificado autofirmado, la app muestra su huella SHA-256 y,
+si la aceptas, solo confía en ese certificado.
+
+## Conectar Tezcapanel
+
+Usa la misma dirección, correo y contraseña de la web. El instalador publica
+HTTP en el puerto 8080: pon HTTPS delante o conéctate por VPN, porque de lo
+contrario la contraseña viaja sin cifrar.
+
+## Desarrollo
+
+    flutter pub get
+    flutter test
+    flutter run
+
+Las pruebas de `test/tezcapanel_live_test.dart` necesitan un Tezcapanel de
+pruebas (`TEZCA_URL`, `TEZCA_USER`, `TEZCA_PASSWORD`); sin él se omiten.
+
+- Android: `flutter build apk --release`. Está firmado con la clave de
+  depuración; para Google Play configura la tuya en `android/app/build.gradle.kts`.
+- iOS: necesita una Mac con Xcode. Abre `ios/Runner.xcworkspace`, elige tu
+  equipo en Signing & Capabilities y ejecuta en el iPhone.
+
+Para admitir otro panel, implementa `PanelClient` (`lib/panels/`).

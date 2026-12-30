@@ -1,0 +1,16 @@
+# Binarios: se generan al compilar.
+/tezca-link/dist/
+*.apk
+*.ipa
+*.zip
+
+# Secretos: nunca en el repositorio.
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+key.properties
+.env
+.env.*
+identity.pem
+state.json
