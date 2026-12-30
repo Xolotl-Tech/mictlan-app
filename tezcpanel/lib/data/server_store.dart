@@ -37,8 +37,10 @@ class ServerStore extends ChangeNotifier {
     );
   }
 
-  Future<void> remove(String id) =>
-      _write([for (final e in _servers) if (e.id != id) e]);
+  Future<void> remove(String id) => _write([
+    for (final e in _servers)
+      if (e.id != id) e,
+  ]);
 
   // Primero a disco: si falla, la lista en pantalla no miente.
   Future<void> _write(List<ServerConfig> next) async {

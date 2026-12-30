@@ -53,7 +53,9 @@ class AaPanelClient implements PanelClient {
       timeout: timeout,
     );
     if (res.status >= 500) {
-      throw PanelException('aaPanel devolvió un error interno (${res.status}).');
+      throw PanelException(
+        'aaPanel devolvió un error interno (${res.status}).',
+      );
     }
     final body = res.json;
     if (body == null) {

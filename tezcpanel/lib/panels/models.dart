@@ -1,6 +1,8 @@
 /// Tipos comunes a cualquier panel. La interfaz solo conoce estos.
 library;
 
+import 'link.dart';
+
 enum PanelKind {
   aapanel('aaPanel'),
   tezcapanel('Tezcapanel');
@@ -18,6 +20,7 @@ class ServerConfig {
     this.user = '',
     required this.secret,
     this.pinnedCert,
+    this.link,
   });
 
   final String id;
@@ -36,7 +39,10 @@ class ServerConfig {
   /// SHA-256 del certificado autofirmado que el usuario aceptó.
   final String? pinnedCert;
 
-  bool get isEncrypted => origin.scheme == 'https';
+  /// Si no es nulo, se llega al panel por tezca-link y no por [origin].
+  final PanelLink? link;
+
+  String get place => link == null ? origin.host : 'Enlace remoto';
 
   ServerConfig withCert(String fingerprint) => ServerConfig(
     id: id,
@@ -46,6 +52,7 @@ class ServerConfig {
     user: user,
     secret: secret,
     pinnedCert: fingerprint,
+    link: link,
   );
 
   Map<String, dynamic> toJson() => {
@@ -56,6 +63,7 @@ class ServerConfig {
     'user': user,
     'secret': secret,
     'pinnedCert': pinnedCert,
+    if (link != null) 'link': link!.toJson(),
   };
 
   factory ServerConfig.fromJson(Map<String, dynamic> j) => ServerConfig(
@@ -66,6 +74,9 @@ class ServerConfig {
     user: j['user'] as String? ?? '',
     secret: j['secret'] as String,
     pinnedCert: j['pinnedCert'] as String?,
+    link: j['link'] is Map
+        ? PanelLink.fromJson((j['link'] as Map).cast<String, dynamic>())
+        : null,
   );
 
   /// Acepta lo que la gente pega: con o sin `https://`, con la ruta de

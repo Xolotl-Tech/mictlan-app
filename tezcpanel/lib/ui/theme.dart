@@ -23,13 +23,14 @@ class StatusColors extends ThemeExtension<StatusColors> {
 
 ThemeData buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF0E7C66),
-    brightness: brightness,
-  ).copyWith(
-    surface: dark ? const Color(0xFF0F1513) : const Color(0xFFF5F7F6),
-    surfaceContainerLow: dark ? const Color(0xFF18201D) : Colors.white,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF0E7C66),
+        brightness: brightness,
+      ).copyWith(
+        surface: dark ? const Color(0xFF0F1513) : const Color(0xFFF5F7F6),
+        surfaceContainerLow: dark ? const Color(0xFF18201D) : Colors.white,
+      );
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
@@ -52,9 +53,7 @@ ThemeData buildTheme(Brightness brightness) {
       helperMaxLines: 4,
       errorMaxLines: 3,
     ),
-    snackBarTheme: const SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     extensions: [
       dark
           ? const StatusColors(

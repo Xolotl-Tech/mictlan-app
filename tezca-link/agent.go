@@ -1,0 +1,228 @@
+package main
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+type AgentConfig struct {
+	Store    *Store
+	Relay    string
+	RelayKey []byte
+	Target   string
+	LAN      string
+}
+
+const deviceHeader = "X-Tezca-Device"
+
+func RunAgent(ctx context.Context, cfg AgentConfig) error {
+	handler, err := newHandler(cfg.Store, cfg.Target)
+	if err != nil {
+		return err
+	}
+	remote := &connListener{conns: make(chan net.Conn), done: make(chan struct{})}
+	srv := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: handshakeTimeout,
+		IdleTimeout:       idleTimeout / 2,
+		// HTTP/1.1 basta y es lo que habla la app.
+		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){},
+	}
+	tlsConf := &tls.Config{Certificates: []tls.Certificate{cfg.Store.Cert}, MinVersion: tls.VersionTLS13}
+	stop := context.AfterFunc(ctx, func() { srv.Close() })
+	defer stop()
+
+	if cfg.LAN != "" {
+		ln, err := net.Listen("tcp", cfg.LAN)
+		if err != nil {
+			return err
+		}
+		log.Printf("red local: %s", ln.Addr())
+		go srv.Serve(tls.NewListener(ln, tlsConf))
+	}
+	go srv.Serve(tls.NewListener(remote, tlsConf))
+
+	wait := time.Second
+	for ctx.Err() == nil {
+		start := time.Now()
+		err := keepRegistered(ctx, cfg, remote)
+		if ctx.Err() != nil {
+			break
+		}
+		if time.Since(start) > time.Minute {
+			wait = time.Second
+		}
+		log.Printf("punto de encuentro: %v; reintento en %s", err, wait)
+		select {
+		case <-ctx.Done():
+		case <-time.After(wait):
+		}
+		wait = min(wait*2, time.Minute)
+	}
+	return ctx.Err()
+}
+
+func keepRegistered(ctx context.Context, cfg AgentConfig, out *connListener) error {
+	d := net.Dialer{Timeout: handshakeTimeout}
+	c, err := d.DialContext(ctx, "tcp", cfg.Relay)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	stop := context.AfterFunc(ctx, func() { c.Close() })
+	defer stop()
+
+	if err := writeLine(c, "REG", b64.EncodeToString(cfg.Store.Cert.Certificate[0])); err != nil {
+		return err
+	}
+	line, err := readLine(c, handshakeTimeout)
+	if err != nil {
+		return err
+	}
+	nonce, ok := strings.CutPrefix(line, "NONCE ")
+	if !ok {
+		return fmt.Errorf("respuesta inesperada %q", line)
+	}
+	digest := sha256.Sum256(registerMessage(nonce))
+	sig, err := ecdsa.SignASN1(rand.Reader, cfg.Store.Cert.PrivateKey.(*ecdsa.PrivateKey), digest[:])
+	if err != nil {
+		return err
+	}
+	mac := registerMAC(cfg.RelayKey, cfg.Store.ID, nonce)
+	if err := writeLine(c, "AUTH", b64.EncodeToString(sig), b64.EncodeToString(mac)); err != nil {
+		return err
+	}
+	if line, err = readLine(c, handshakeTimeout); err != nil {
+		return err
+	}
+	if line != "OK" {
+		return fmt.Errorf("registro rechazado (%s): revisa TEZCA_RELAY_KEY", line)
+	}
+	log.Printf("registrado en %s como %.8s", cfg.Relay, cfg.Store.ID)
+
+	for {
+		line, err := readLine(c, controlTimeout)
+		if err != nil {
+			return err
+		}
+		if token, ok := strings.CutPrefix(line, "OPEN "); ok {
+			go acceptRemote(ctx, cfg.Relay, token, out)
+		} else if line == "PING" {
+			if err := writeLine(c, "PONG"); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func acceptRemote(ctx context.Context, relay, token string, out *connListener) {
+	d := net.Dialer{Timeout: handshakeTimeout}
+	c, err := d.DialContext(ctx, "tcp", relay)
+	if err != nil {
+		return
+	}
+	if writeLine(c, "ACCEPT", token) == nil {
+		if line, err := readLine(c, handshakeTimeout); err == nil && line == "OK" {
+			select {
+			case out.conns <- c:
+				return
+			case <-out.done:
+			}
+		}
+	}
+	c.Close()
+}
+
+// connListener entrega a http.Server las conexiones que llegan por el punto
+// de encuentro, como si alguien se hubiera conectado a un puerto local.
+type connListener struct {
+	conns chan net.Conn
+	done  chan struct{}
+	once  sync.Once
+}
+
+func (l *connListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+}
+func (l *connListener) Close() error   { l.once.Do(func() { close(l.done) }); return nil }
+func (l *connListener) Addr() net.Addr { return &net.TCPAddr{} }
+
+func newHandler(st *Store, target string) (http.Handler, error) {
+	u, err := url.Parse(target)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, fmt.Errorf("-target no es una dirección válida: %q", target)
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	if ip := net.ParseIP(u.Hostname()); u.Hostname() == "localhost" || ip != nil && ip.IsLoopback() {
+		// aaPanel usa un certificado propio; dentro de la máquina no hay red
+		// que interceptar.
+		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	}
+	proxy := &httputil.ReverseProxy{
+		Transport: transport,
+		Rewrite: func(p *httputil.ProxyRequest) {
+			p.SetURL(u)
+			p.Out.Header.Del(deviceHeader)
+		},
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			log.Printf("panel local: %v", err)
+			linkError(w, http.StatusBadGateway, "panel-offline")
+		},
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /_tezca/pair", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Code, Name string }
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
+			linkError(w, http.StatusBadRequest, "bad-request")
+			return
+		}
+		name := []rune(strings.Join(strings.Fields(in.Name), " "))
+		token, err := st.Pair(in.Code, string(name[:min(len(name), 40)]))
+		if errors.Is(err, errBadCode) {
+			linkError(w, http.StatusForbidden, "bad-code")
+			return
+		}
+		if err != nil {
+			log.Printf("enlazar: %v", err)
+			linkError(w, http.StatusInternalServerError, "error")
+			return
+		}
+		log.Printf("teléfono enlazado")
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"token": token})
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if !st.Authorized(r.Header.Get(deviceHeader)) {
+			linkError(w, http.StatusForbidden, "unpaired")
+			return
+		}
+		proxy.ServeHTTP(w, r)
+	})
+	return mux, nil
+}
+
+// La cabecera distingue un error del enlace de uno del panel.
+func linkError(w http.ResponseWriter, status int, reason string) {
+	w.Header().Set("X-Tezca-Link", reason)
+	http.Error(w, reason, status)
+}

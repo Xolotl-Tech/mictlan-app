@@ -122,7 +122,10 @@ class MessageView extends StatelessWidget {
             ),
             if (actionLabel != null) ...[
               const SizedBox(height: 20),
-              FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
+              FilledButton.tonal(
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
             ],
           ],
         ),
@@ -168,14 +171,11 @@ Future<bool> confirm(
 /// Pregunta si se confía en un certificado autofirmado concreto.
 Future<bool> confirmCertificate(BuildContext context, UntrustedCertificate e) {
   final f = e.fingerprint.toUpperCase();
-  final groups = [
-    for (var i = 0; i < f.length; i += 4) f.substring(i, i + 4),
-  ].join(' ');
+  final groups = [for (var i = 0; i < f.length; i += 4) f.substring(i, i + 4)]
+      .join(' ');
   return confirm(
     context,
-    title: e.changed
-        ? 'El certificado cambió'
-        : 'Certificado sin verificar',
+    title: e.changed ? 'El certificado cambió' : 'Certificado sin verificar',
     body: e.changed
         ? 'No es el que aceptaste antes. Si no renovaste el certificado del '
               'panel, no continúes: alguien podría estar interceptando la '

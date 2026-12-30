@@ -145,10 +145,7 @@ class _ServerPageState extends State<ServerPage> {
             label: 'Servicios',
           ),
           NavigationDestination(icon: Icon(Icons.language), label: 'Sitios'),
-          NavigationDestination(
-            icon: Icon(Icons.storage),
-            label: 'Bases',
-          ),
+          NavigationDestination(icon: Icon(Icons.storage), label: 'Bases'),
         ],
       ),
       body: switch (_tab) {

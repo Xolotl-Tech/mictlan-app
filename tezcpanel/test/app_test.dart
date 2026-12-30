@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tezcpanel/data/server_store.dart';
 import 'package:tezcpanel/main.dart';
+import 'package:tezcpanel/panels/link.dart';
 import 'package:tezcpanel/panels/models.dart';
 import 'package:tezcpanel/panels/panel_http.dart';
+import 'package:tezcpanel/ui/server_form_page.dart';
+import 'package:tezcpanel/ui/theme.dart';
 
 import 'support/fake_client.dart';
 
@@ -178,6 +181,50 @@ void main() {
     expect(find.text('Agregar servidor'), findsOneWidget);
   });
 
+  testWidgets('enlace remoto: el código se canjea una sola vez', (t) async {
+    t.view
+      ..physicalSize = const Size(1170, 2532)
+      ..devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    var pairs = 0;
+    var wrongPassword = true;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ServerFormPage(
+          store: store,
+          pair: (link, code) async {
+            pairs++;
+            expect(code, 'abc');
+            return PanelLink(relay: link.relay, id: link.id, token: 'tk');
+          },
+          createClient: (c) => FakeClient(
+            c,
+            onMetrics: (_) {
+              if (wrongPassword) throw const PanelException('Mal.');
+            },
+          ),
+        ),
+      ),
+    );
+    await tap(t, find.text('Acceso remoto'));
+    final fields = find.byType(TextFormField);
+    await t.enterText(fields.at(1), 'tezca://link?relay=x');
+    await t.enterText(fields.at(2), 'clave');
+    await tap(t, find.text('Conectar y guardar'));
+    expect(find.textContaining('no está completo'), findsOneWidget);
+    await t.enterText(
+      fields.at(1),
+      'tezca://link?relay=ejemplo.com%3A7443&id=${'A' * 43}&code=abc',
+    );
+    await tap(t, find.text('Conectar y guardar'));
+    expect(find.text('Mal.'), findsOneWidget);
+    wrongPassword = false;
+    await tap(t, find.text('Conectar y guardar'));
+    expect(pairs, 1);
+    expect(store.servers.single.link!.token, 'tk');
+  });
+
   // Capturas: SHOTS=carpeta flutter test --update-goldens test/app_test.dart
   final shots = Platform.environment['SHOTS'];
   testWidgets('capturas', (t) async {
@@ -209,6 +256,8 @@ void main() {
     await shot('1-servidores');
     await tap(t, find.text('Agregar'));
     await shot('2-agregar');
+    await tap(t, find.text('Acceso remoto'));
+    await shot('6-remoto');
     await tap(t, find.byType(BackButton));
     await tap(t, find.text('Producción'));
     await shot('3-resumen');

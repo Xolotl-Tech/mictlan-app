@@ -170,7 +170,8 @@ class _ServerCardState extends State<_ServerCard> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (snap.hasData) const StatusLabel(ok: true, text: 'En línea'),
+                    if (snap.hasData)
+                      const StatusLabel(ok: true, text: 'En línea'),
                     if (snap.hasError)
                       StatusLabel(
                         ok: false,
@@ -182,7 +183,7 @@ class _ServerCardState extends State<_ServerCard> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${widget.server.kind.label} · ${widget.server.origin.host}',
+                  '${widget.server.kind.label} · ${widget.server.place}',
                   style: muted,
                 ),
                 const SizedBox(height: 16),

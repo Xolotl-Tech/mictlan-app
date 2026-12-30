@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/server_store.dart';
 import '../main.dart';
+import '../panels/link.dart';
 import '../panels/models.dart';
 import '../panels/panel_http.dart';
 import 'widgets.dart';
@@ -11,10 +13,19 @@ class ServerFormPage extends StatefulWidget {
     super.key,
     required this.store,
     required this.createClient,
+    this.pair = _pair,
     this.server,
   });
   final ServerStore store;
   final ClientFactory createClient;
+
+  /// Canjea un código de enlace. Las pruebas lo sustituyen.
+  final Future<PanelLink> Function(PanelLink link, String code) pair;
+
+  static Future<PanelLink> _pair(PanelLink link, String code) => link.pair(
+    code,
+    defaultTargetPlatform == TargetPlatform.iOS ? 'iPhone' : 'Android',
+  );
 
   /// Null al agregar uno nuevo.
   final ServerConfig? server;
@@ -28,8 +39,14 @@ class _ServerFormPageState extends State<ServerFormPage> {
   late PanelKind _kind = widget.server?.kind ?? PanelKind.aapanel;
   late final _name = TextEditingController(text: widget.server?.name);
   late final _url = TextEditingController(
-    text: widget.server?.origin.toString(),
+    text: widget.server?.link == null ? widget.server?.origin.toString() : null,
   );
+  final _code = TextEditingController();
+  late bool _remote = widget.server?.link != null;
+
+  /// Enlace ya canjeado: el código sirve una vez, y reintentar tras escribir
+  /// mal la contraseña no debe pedir otro.
+  late PanelLink? _link = widget.server?.link;
   late final _user = TextEditingController(text: widget.server?.user);
   late final _secret = TextEditingController(text: widget.server?.secret);
   bool _showSecret = false;
@@ -46,7 +63,7 @@ class _ServerFormPageState extends State<ServerFormPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _url, _user, _secret]) {
+    for (final c in [_name, _url, _code, _user, _secret]) {
       c.dispose();
     }
     super.dispose();
@@ -55,24 +72,37 @@ class _ServerFormPageState extends State<ServerFormPage> {
   Future<void> _submit() async {
     if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    final origin = _origin!;
+    final origin = _remote ? PanelLink.origin : _origin!;
     final old = widget.server;
-    var config = ServerConfig(
+    final name = _name.text.trim();
+    ServerConfig build(PanelLink? link) => ServerConfig(
       id: old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-      name: _name.text.trim().isEmpty ? origin.host : _name.text.trim(),
+      name: name.isNotEmpty
+          ? name
+          : link == null
+          ? origin.host
+          : _kind.label,
       kind: _kind,
       origin: origin,
       user: _isAa ? '' : _user.text.trim(),
       secret: _isAa ? _secret.text.trim() : _secret.text,
       // La confianza es para una dirección concreta, no para el servidor.
       pinnedCert: old?.origin == origin ? old?.pinnedCert : null,
+      link: link,
     );
+    late ServerConfig config;
     setState(() {
       _busy = true;
       _error = null;
     });
     String? error;
     try {
+      if (_remote && _code.text.trim().isNotEmpty) {
+        final (link, code) = PanelLink.parse(_code.text)!;
+        _link = await widget.pair(link, code);
+        _code.clear();
+      }
+      config = build(_remote ? _link : null);
       try {
         await _test(config);
       } on UntrustedCertificate catch (e) {
@@ -97,7 +127,8 @@ class _ServerFormPageState extends State<ServerFormPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error = 'No se pudo guardar en el almacén seguro del teléfono.',
+          () =>
+              _error = 'No se pudo guardar en el almacén seguro del teléfono.',
         );
       }
     }
@@ -150,29 +181,63 @@ class _ServerFormPageState extends State<ServerFormPage> {
               ),
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _url,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'Dirección del panel',
-                hintText: _isAa
-                    ? 'https://203.0.113.10:8888'
-                    : 'https://panel.midominio.com',
-                helperText: _origin?.scheme == 'http'
-                    ? _isAa
-                          ? 'Sin HTTPS, los datos viajan sin cifrar.'
-                          : 'Sin HTTPS, tu contraseña viaja sin cifrar. Úsalo '
-                                'solo en tu red o por VPN.'
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Acceso remoto'),
+              subtitle: const Text(
+                'Para un servidor sin IP pública, con tezca-link.',
+              ),
+              value: _remote,
+              onChanged: _busy ? null : (v) => setState(() => _remote = v),
+            ),
+            const SizedBox(height: 8),
+            if (_remote)
+              TextFormField(
+                controller: _code,
+                autocorrect: false,
+                enableSuggestions: false,
+                minLines: 1,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: 'Código de enlace',
+                  hintText: 'tezca://link?…',
+                  helperText: _link != null
+                      ? 'Ya está enlazado. Pega otro código solo para '
+                            'enlazarlo de nuevo.'
+                      : 'Créalo en el servidor con: tezca-link pair',
+                ),
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? _link == null
+                          ? 'Pega el código de enlace.'
+                          : null
+                    : PanelLink.parse(v!) == null
+                    ? 'El código no está completo. Cópialo entero.'
+                    : null,
+              )
+            else
+              TextFormField(
+                controller: _url,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Dirección del panel',
+                  hintText: _isAa
+                      ? 'https://203.0.113.10:8888'
+                      : 'https://panel.midominio.com',
+                  helperText: _origin?.scheme == 'http'
+                      ? _isAa
+                            ? 'Sin HTTPS, los datos viajan sin cifrar.'
+                            : 'Sin HTTPS, tu contraseña viaja sin cifrar. Úsalo '
+                                  'solo en tu red o por VPN.'
+                      : null,
+                ),
+                validator: (_) => _origin == null
+                    ? 'Escribe la dirección y el puerto del panel.'
                     : null,
               ),
-              validator: (_) => _origin == null
-                  ? 'Escribe la dirección y el puerto del panel.'
-                  : null,
-            ),
             const SizedBox(height: 16),
             if (!_isAa) ...[
               TextFormField(
@@ -197,8 +262,8 @@ class _ServerFormPageState extends State<ServerFormPage> {
                 labelText: _isAa ? 'Clave de API' : 'Contraseña',
                 helperText: _isAa
                     ? 'En aaPanel: Settings, API interface. Actívala, agrega '
-                          'la IP de este teléfono a IP whitelist y copia la '
-                          'clave.'
+                          '${_remote ? '127.0.0.1' : 'la IP de este teléfono'} '
+                          'a IP whitelist y copia la clave.'
                     : null,
                 suffixIcon: IconButton(
                   tooltip: _showSecret ? 'Ocultar' : 'Mostrar',

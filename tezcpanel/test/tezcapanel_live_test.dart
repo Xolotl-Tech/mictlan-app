@@ -82,7 +82,9 @@ void main() {
         json: {'name': 'db$n', 'user': 'u$n', 'password': 'x'},
       );
 
-      final site = (await client.sites()).firstWhere((s) => s.name == 'p$n.com');
+      final site = (await client.sites()).firstWhere(
+        (s) => s.name == 'p$n.com',
+      );
       expect(site.active, isTrue);
       expect(site.path, '/var/www/p$n');
       final db = (await client.databases()).firstWhere((d) => d.name == 'db$n');
@@ -92,7 +94,11 @@ void main() {
     test('dirección que no es un Tezcapanel', () async {
       final other = await HttpServer.bind('127.0.0.1', 0);
       addTearDown(() => other.close(force: true));
-      other.listen((r) => r.response..write('<html>')..close());
+      other.listen(
+        (r) => r.response
+          ..write('<html>')
+          ..close(),
+      );
       final c = TezcapanelClient(
         config(origin: 'http://127.0.0.1:${other.port}'),
       );

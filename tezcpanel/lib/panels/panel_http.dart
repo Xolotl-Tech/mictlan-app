@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'link.dart';
 import 'models.dart';
 
 /// Error con un mensaje que se puede enseñar tal cual.
@@ -48,6 +49,13 @@ class PanelHttp {
     _client
       ..connectionTimeout = const Duration(seconds: 10)
       ..badCertificateCallback = _checkCertificate;
+    final link = config.link;
+    if (link != null) {
+      _client
+        ..connectionTimeout = const Duration(seconds: 20)
+        ..findProxy = ((_) => 'DIRECT')
+        ..connectionFactory = link.connectionFactory;
+    }
   }
 
   final ServerConfig config;
@@ -87,6 +95,9 @@ class PanelHttp {
         // Nunca seguir redirecciones: reenviarían credenciales a otro destino.
         req.followRedirects = false;
         headers.forEach(req.headers.set);
+        if (config.link case final link?) {
+          req.headers.set(PanelLink.tokenHeader, link.token);
+        }
         if (_cookies.isNotEmpty) {
           req.headers.set(
             HttpHeaders.cookieHeader,
@@ -110,6 +121,13 @@ class PanelHttp {
           req.add(body);
         }
         final res = await req.close();
+        final linkError = PanelLink.explain(
+          res.headers.value(PanelLink.errorHeader),
+        );
+        if (linkError != null) {
+          await res.drain<void>();
+          throw PanelException(linkError);
+        }
         _storeCookies(res);
         final text = await res
             .transform(const Utf8Decoder(allowMalformed: true))
@@ -130,9 +148,7 @@ class PanelHttp {
       );
     } on TimeoutException {
       request?.abort();
-      throw const PanelException(
-        'El servidor tardó demasiado en responder.',
-      );
+      throw const PanelException('El servidor tardó demasiado en responder.');
     } on SocketException {
       throw const PanelException(
         'No se pudo conectar. Revisa la dirección, el puerto y que el '

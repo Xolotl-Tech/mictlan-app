@@ -30,6 +30,12 @@ Usa la misma dirección, correo y contraseña de la web. El instalador publica
 HTTP en el puerto 8080: pon HTTPS delante o conéctate por VPN, porque de lo
 contrario la contraseña viaja sin cifrar.
 
+## Acceso remoto sin IP pública
+
+Con [tezca-link](../tezca-link/README.md), activa "Acceso remoto" al agregar el
+servidor y pega el código que da `tezca-link pair`. En aaPanel, la IP que va en
+IP whitelist es entonces `127.0.0.1`.
+
 ## Desarrollo
 
     flutter pub get

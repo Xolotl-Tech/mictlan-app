@@ -44,10 +44,7 @@ class TezcapanelClient implements PanelClient {
         'password': _config.secret,
         'callbackUrl': '${_config.origin}/',
       },
-      headers: {
-        'X-Auth-Return-Redirect': '1',
-        'Origin': '${_config.origin}',
-      },
+      headers: {'X-Auth-Return-Redirect': '1', 'Origin': '${_config.origin}'},
     );
     if (!_http.hasCookie('authjs.session-token') &&
         !_http.hasCookie('authjs.session-token.0')) {
