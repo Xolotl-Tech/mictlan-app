@@ -65,7 +65,7 @@ class Api(unittest.TestCase):
         self.assertEqual(plugin.api_state(), 'on')
 
     def test_keeps_key_ips_and_the_rest(self):
-        self.saved({'open': False, 'token': 't', 'token_crypt': 'k', 'limit_addr': ['*', '203.0.113.7', ''], 'apps': [1], 'key': 'x'})
+        self.saved({'open': True, 'token': 't', 'token_crypt': 'k', 'limit_addr': ['*', '203.0.113.7', ''], 'apps': [1], 'key': 'x'})
         plugin.open_api()
         self.assertEqual(plugin.read_json(plugin.API), {
             'open': True, 'token': 't', 'token_crypt': 'k',
@@ -73,6 +73,14 @@ class Api(unittest.TestCase):
         before = plugin.read(plugin.API)
         plugin.open_api()
         self.assertEqual(plugin.read(plugin.API), before)
+
+    def test_was_off_gets_a_new_key(self):
+        self.saved({'open': False, 'token': 't', 'token_crypt': 'k', 'limit_addr': ['203.0.113.7']})
+        plugin.open_api()
+        c = plugin.read_json(plugin.API)
+        self.assertNotEqual(c['token_crypt'], 'k')
+        self.assertEqual(c['token'], hashlib.md5(c['token_crypt'].encode()).hexdigest())
+        self.assertEqual((c['open'], c['limit_addr']), (True, ['203.0.113.7', '127.0.0.1']))
 
     def test_unreadable_is_not_replaced(self):
         self.saved('{"open": tr')

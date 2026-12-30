@@ -161,7 +161,10 @@ def allowed_ips(config):
 
 
 def open_api():
-    """Enciende la API y permite 127.0.0.1. Conserva la clave y las demás IP.
+    """Enciende la API y permite 127.0.0.1, sin quitar las demás IP.
+
+    Si estaba apagada crea una clave: la anterior pudo filtrarse, y quizá por
+    eso la apagaron. Si estaba encendida, la conserva.
 
     Equivale a hacerlo en Settings > API interface, con el mismo formato en
     todas las versiones de aaPanel.
@@ -169,14 +172,14 @@ def open_api():
     config = read_json(API)
     if read(API) and not config:
         raise Problem('No se pudo leer la configuración de la API de aaPanel. Enciéndela en Settings > API interface.')
-    config['open'] = True
     ips = allowed_ips(config)
     config['limit_addr'] = ips if '127.0.0.1' in ips else ips + ['127.0.0.1']
-    if not config.get('token'):
+    if not config.get('open') or not config.get('token'):
         key = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32))
         config['token'] = hashlib.md5(key.encode()).hexdigest()
         # aaPanel la guarda así, y de aquí la toma su página de ajustes.
         config['token_crypt'] = key
+    config['open'] = True
     # De una sola vez: si el panel lo lee a medias, borra el archivo.
     temporary = API + '.mictlan'
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

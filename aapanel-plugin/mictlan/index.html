@@ -169,7 +169,8 @@
     mark('api', s.api === 'on');
     text('api', s.api === 'on' ? 'Encendida. La app no te pedirá la clave: Mictlan la usa aquí y no sale de este servidor.'
       : (s.api === 'off' ? 'Está apagada, y la app la necesita. ' : 'Está encendida, pero no deja entrar a Mictlan. ')
-        + 'Solo se permitirá desde este mismo servidor (127.0.0.1); tu clave y las demás IP se quedan igual.');
+        + 'Se agregará 127.0.0.1 a las IP permitidas, sin quitar las demás. '
+        + (s.api === 'off' ? 'Se creará una clave nueva: la que hubiera antes deja de servir.' : 'Tu clave se queda igual.'));
     text('open-api', s.api === 'off' ? 'Encender la API' : 'Permitir a Mictlan');
     show('open-api', s.api !== 'on');
 

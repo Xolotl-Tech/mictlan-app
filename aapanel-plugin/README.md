@@ -19,8 +19,9 @@ Necesita systemd y un procesador x86_64 o arm64, y un túnel de Cloudflare.
 
 ## Qué cambia en el servidor, y solo si lo pides
 
-- **Encender la API**: agrega 127.0.0.1 a las IP permitidas. Conserva la clave y
-  las demás IP; si no hay clave, crea una.
+- **Encender la API**: agrega 127.0.0.1 a las IP permitidas y conserva las demás.
+  Si la API estaba apagada crea una clave nueva; si estaba encendida, conserva la
+  que hay.
 - **Agregar la ruta**: aparece si el túnel usa un archivo de este servidor y
   todavía no lleva a Mictlan. Pone la ruta `/_mictlan/tunnel` en una dirección que
   ya tengas, valida el archivo con cloudflared, guarda una copia y reinicia

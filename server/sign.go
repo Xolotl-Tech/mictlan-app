@@ -19,8 +19,8 @@ import (
 )
 
 // signHeader pide que el agente firme la petición con la clave de API de
-// aaPanel. Así el teléfono no necesita la clave, y al quitarle el acceso no se
-// queda con nada que sirva.
+// aaPanel. Así el teléfono no necesita la clave. Quitarle el acceso corta sus
+// peticiones, pero con la API pudo leer la clave o cambiar el panel antes.
 const signHeader = "X-Mictlan-Sign"
 
 // aaPanel es la carpeta del panel instalado en esta máquina.
