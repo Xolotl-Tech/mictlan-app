@@ -68,7 +68,7 @@
         <div class="m-qr" id="m-pairing" hidden>
           <span id="m-qr"></span>
           <div>
-            <p>En la app Tezcpanel: <b>Agregar servidor</b>, activa <b>Acceso remoto</b> y toca <b>Escanear QR</b>.</p>
+            <p>En la app Mictlan: <b>Agregar servidor</b>, activa <b>Acceso remoto</b> y toca <b>Escanear QR</b>.</p>
             <p id="m-left"></p>
             <details>
               <summary>No puedo escanearlo</summary>
@@ -158,7 +158,7 @@
     renderDevices();
     text('foot', s.owned
       ? 'Al desinstalar el plugin se borran el servicio y todos los accesos. Para actualizarlo, importa la versión nueva encima, sin desinstalar.'
-      : 'tezca-link ya estaba instalado antes que el plugin. Si desinstalas el plugin, el servicio y los teléfonos se quedan.');
+      : 'Mictlan ya estaba instalado antes que el plugin. Si desinstalas el plugin, el servicio y los teléfonos se quedan.');
   }
 
   function tunnelText() {
@@ -172,7 +172,7 @@
       'offline': 'La dirección existe, pero no llega a este servidor. Revisa que cloudflared esté funcionando y que Service URL sea http://' + s.tunnel + '.',
       'wrong-route': 'La dirección lleva a otro sitio. Service URL debe ser http://' + s.tunnel + '.',
       'blocked': 'Cloudflare está bloqueando la conexión. Quita Access y la verificación de bots de esa dirección.',
-      'other-server': 'Esa dirección lleva a tezca-link en otro servidor.'
+      'other-server': 'Esa dirección lleva a Mictlan en otro servidor.'
     }[tunnel.reason] || 'No se pudo comprobar.';
   }
 

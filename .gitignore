@@ -1,5 +1,5 @@
 # Binarios: se generan al compilar.
-/tezca-link/dist/
+/server/dist/
 *.apk
 *.ipa
 *.zip

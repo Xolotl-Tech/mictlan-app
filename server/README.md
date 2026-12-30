@@ -1,0 +1,135 @@
+# Mictlan en el servidor
+
+Programa que corre junto al panel. Administra desde el teléfono un panel que
+está en tu red local, sin IP pública, sin abrir puertos y sin VPS.
+
+    iPhone  ──►  Cloudflare Tunnel  ──►  mictlan  ──►  panel local
+       └────── TLS de extremo a extremo ─────┘
+       └────── directo si están en la misma red ─┘
+
+## Puesta en marcha
+
+En aaPanel, lo más fácil es el [plugin Mictlan](../aapanel-plugin/README.md): no
+hace falta terminal. Lo que sigue es la instalación a mano.
+
+En el servidor del panel:
+
+    sudo sh instalar.sh http://127.0.0.1:8080      # Tezcapanel
+    sudo sh instalar.sh https://127.0.0.1:PUERTO   # aaPanel
+
+En el túnel que ya tienes, **agrega** una ruta nueva, sin tocar las demás:
+
+- Panel de Cloudflare: Networking > Tunnels > tu túnel > Routes > Add route >
+  Published application. Hostname `panel.tudominio.com`, Service URL
+  `http://127.0.0.1:7445`.
+- O, si tu túnel usa `config.yml`, agrega antes de la regla final `http_status`:
+
+      - hostname: panel.tudominio.com
+        service: http://127.0.0.1:7445
+
+  después `cloudflared tunnel route dns TU_TUNEL panel.tudominio.com` y reinicia
+  cloudflared.
+
+El nombre debe ser nuevo, no uno que ya uses. No le pongas Cloudflare Access: la
+app no puede pasar por su página de entrada. Si cloudflared corre en Docker o en
+otra máquina, 127.0.0.1 no es este servidor: usa `-tunnel` para escuchar en una
+dirección que cloudflared alcance.
+
+Para comprobarlo, abre `https://panel.tudominio.com`: debe decir
+`404 page not found`. Es lo correcto: nadie ve tu panel desde un navegador.
+
+Enlaza el teléfono con el código que da este comando:
+
+    sudo mictlan pair -host panel.tudominio.com
+
+En aaPanel, la IP whitelist de la API debe incluir `127.0.0.1`.
+
+Para comprobar que el túnel llega a este servidor:
+`sudo mictlan check -host panel.tudominio.com`.
+
+Teléfonos: `sudo mictlan devices` y `sudo mictlan devices -revoke ID`.
+Quitar todo: `sudo systemctl disable --now mictlan` y borra la ruta.
+
+## Alertas
+
+Mictlan vigila el servidor y se lo cuenta a la app: servicios que se detienen,
+disco, CPU y memoria, cortes de internet, contraseñas fallidas y accesos nuevos
+por SSH, contraseñas fallidas en aaPanel, bloqueos de fail2ban y tráfico raro en
+los sitios. No depende de que el panel funcione.
+
+### Escaneos
+
+Muchos bots prueban direcciones como `/.env` en busca de claves. La alerta llega
+cuando el escaneo se calma, a los tres minutos y medio como mucho, y dice cómo
+terminó: no encontraron nada, revisa una dirección o falta comprobar.
+
+Si el sitio le contestó «200» al bot, Mictlan pide ese archivo al servidor web
+de esta misma máquina y lo compara con lo que contesta a una dirección que no
+existe. Nunca repite un ataque ni pide nada que ejecute código, y no guarda ni
+muestra el contenido. Hace hasta 60 comprobaciones por sitio y hora, que salen
+en el registro como `mictlan-…`.
+
+Un archivo expuesto es una alerta urgente aparte. Basta con que lo pidan una vez,
+y no se puede apagar. Solo se comprueba lo que un bot pide: no es una revisión
+completa del sitio.
+
+### Reglas de Cloudflare con Claude
+
+Es opcional. Con una clave de API de Claude y un token de Cloudflare, después de
+un escaneo la app muestra una propuesta: qué buscaban, qué conviene bloquear y a
+cuántas peticiones habría afectado. La regla se crea solo al tocar Aplicar, y se
+quita con Deshacer. Sin claves, las alertas funcionan igual.
+
+Las claves se escriben en la app (Alertas, Ajustes, Reglas propuestas por Claude).
+El token de Cloudflare lleva permisos de Zona: Zone Read, Zone WAF Edit y
+Analytics Read (sin este último no se calcula a cuántas peticiones afecta).
+
+- Claude solo elige de la lista fija de `cloudflare.go`. No escribe expresiones ni
+  tiene acceso a Cloudflare.
+- Se usa una sola regla por dominio, «Mictlan: bloquear escaneos (no editar)»,
+  que se va ampliando: el plan gratuito permite cinco. Vale para el dominio y
+  todos sus subdominios. Las demás reglas no se tocan, y si alguien edita esta a
+  mano, Mictlan deja de cambiarla.
+- Solo se consulta a Claude si el escaneo buscó algo que ninguna regla bloquea ya,
+  y 10 veces al día como mucho.
+- A Claude se le envían el nombre del sitio y hasta 12 direcciones pedidas, sin
+  parámetros ni IP. El modelo, `claude-opus-5-6`, exige que Anthropic conserve los
+  datos 30 días. Si se niega a contestar, la API lo intenta con otro modelo.
+- Las claves quedan en `rules.json`, que solo lee root.
+
+Se probó con servicios simulados, no con cuentas reales.
+
+Lo que no puede ver:
+
+- El servidor apagado: lo nota la app cuando deja de responder. Para un correo
+  al momento, activa en Cloudflare la notificación Tunnel Health Alert.
+- Los intentos de entrar a Tezcapanel: el panel no los registra.
+- Los accesos correctos a aaPanel.
+
+Además de la app puede avisar por WhatsApp, Telegram y Slack. Los datos se
+escriben en la app (Alertas, Ajustes) y se guardan en el servidor, en un archivo
+que solo lee root. Estos tres envíos no se han probado con cuentas reales.
+
+WhatsApp usa la API de Meta y necesita una plantilla aprobada, categoría
+Utilidad, llamada `alerta_servidor`, en `es_MX`:
+
+    Alerta de tu servidor {{1}}: {{2}}. Hora: {{3}}. Abre Mictlan para revisar.
+
+`{{1}}` es el servidor, `{{2}}` lo que pasó y `{{3}}` la hora.
+
+## Seguridad
+
+- El código lleva la huella SHA-256 del certificado del servidor. La app exige
+  ese certificado exacto: ni Cloudflare puede suplantarlo ni leer el tráfico. Sí
+  ve direcciones IP, horarios y volumen.
+- El código sirve una vez y vence en 10 minutos. Se canjea por una credencial
+  propia de cada teléfono, que se puede revocar.
+- Aun enlazado, hace falta la contraseña o la clave de API del panel.
+- TLS 1.3 y ECDSA de las bibliotecas estándar de Go y de Dart; nada propio.
+- Prototipo, sin auditoría externa.
+
+## Sin Cloudflare
+
+`mictlan relay` es un punto de encuentro propio para una máquina con IP
+pública. Necesita `MICTLAN_RELAY_KEY` (`openssl rand -hex 32`) en las dos
+máquinas; el agente y `pair` lo usan con `-relay IP_PUBLICA:7443`.

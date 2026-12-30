@@ -1,0 +1,154 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mictlan/panels/aapanel_client.dart';
+import 'package:mictlan/panels/models.dart';
+import 'package:mictlan/panels/panel_http.dart';
+
+import 'support/fake_aapanel.dart';
+
+ServerConfig config(
+  FakeAaPanel p, {
+  String key = FakeAaPanel.key,
+  String scheme = 'http',
+  String? cert,
+}) => ServerConfig(
+  id: '1',
+  name: 't',
+  kind: PanelKind.aapanel,
+  origin: Uri.parse('$scheme://127.0.0.1:${p.port}'),
+  secret: key,
+  pinnedCert: cert,
+);
+
+Matcher fails(String text) => throwsA(
+  isA<PanelException>().having((e) => e.message, 'message', contains(text)),
+);
+
+void main() {
+  late FakeAaPanel panel;
+  late AaPanelClient client;
+
+  Future<void> start({bool legacy = false}) async {
+    panel = await FakeAaPanel.start(legacy: legacy);
+    client = AaPanelClient(config(panel));
+    addTearDown(panel.stop);
+    addTearDown(client.close);
+  }
+
+  for (final legacy in [false, true]) {
+    test('métricas (${legacy ? 'API antigua' : 'v2'})', () async {
+      await start(legacy: legacy);
+      final m = await client.metrics();
+      expect(m.hostname, 'web-01');
+      expect(m.uptime, '12 días');
+      expect(m.cpuPercent, 23.5);
+      expect(m.cpuCores, 4);
+      expect(m.memPercent, 50);
+      expect(m.rootDisk!.percent, 66);
+      expect(m.rootDisk!.used, '61.4 GB');
+      expect(m.load, [0.5, 0.25, 0.1]);
+    });
+  }
+
+  test('servicios: solo los instalados y conocidos', () async {
+    await start();
+    final s = await client.services();
+    expect(s.map((e) => (e.id, e.running)), [
+      ('nginx', true),
+      ('mysql', true),
+      ('php-fpm-82', false),
+    ]);
+    await client.controlService(s.last, ServiceAction.start);
+    expect(panel.actions.single['name'], 'php-fpm-82');
+    expect(panel.actions.single['type'], 'start');
+  });
+
+  test('bloquear una IP', () async {
+    await start();
+    await client.blockIp('203.0.113.9');
+    expect(panel.actions.single['port'], '203.0.113.9');
+  });
+
+  test('pausar y activar un sitio cambia su estado', () async {
+    await start();
+    var sites = await client.sites();
+    expect(sites.first.detail, 'PHP 8.2 · SSL');
+    expect(sites.last.detail, 'Sin SSL');
+    await client.setSiteActive(sites.first, false);
+    expect(panel.actions.single['name'], 'sitio1.com');
+    sites = await client.sites();
+    expect(sites.first.active, isFalse);
+    await client.setSiteActive(sites.first, true);
+    expect((await client.sites()).first.active, isTrue);
+  });
+
+  for (final n in [0, 100, 250]) {
+    test('lista completa con $n sitios', () async {
+      await start();
+      panel.siteCount = n;
+      expect((await client.sites()).map((s) => s.id).toSet(), hasLength(n));
+      expect(await client.sites(), hasLength(n));
+    });
+  }
+
+  test('respaldo de base de datos', () async {
+    await start();
+    final dbs = await client.databases();
+    expect(dbs.map((d) => d.detail), ['Sin copias', '1 copia']);
+    await client.backupDatabase(dbs.first);
+    expect(panel.actions.single['action'], 'ToBackup');
+  });
+
+  test('errores claros', () async {
+    await start();
+    panel.ipAllowed = false;
+    await expectLater(client.metrics(), fails('198.51.100.7'));
+    panel.ipAllowed = true;
+    final wrong = AaPanelClient(config(panel, key: 'otra'));
+    addTearDown(wrong.close);
+    await expectLater(wrong.metrics(), fails('clave de API no es correcta'));
+    panel.apiEnabled = false;
+    await expectLater(client.metrics(), fails('Actívala'));
+    panel.apiEnabled = true;
+    panel.nextError = "Nginx error: <br><a style='x'>línea 3</a>";
+    await expectLater(client.metrics(), fails('Nginx error: \nlínea 3'));
+  });
+
+  test('certificado autofirmado: se rechaza hasta aceptar su huella', () async {
+    final tls = await FakeAaPanel.start(tls: true);
+    addTearDown(tls.stop);
+    Future<Metrics> connect(String? cert) {
+      final c = AaPanelClient(config(tls, scheme: 'https', cert: cert));
+      return c.metrics().whenComplete(c.close);
+    }
+
+    late UntrustedCertificate error;
+    try {
+      await connect(null);
+      fail('debió rechazar el certificado');
+    } on UntrustedCertificate catch (e) {
+      error = e;
+    }
+    expect(error.changed, isFalse);
+    expect((await connect(error.fingerprint)).hostname, 'web-01');
+    await expectLater(
+      connect('00' * 32),
+      throwsA(isA<UntrustedCertificate>().having((e) => e.changed, 'c', true)),
+    );
+  });
+
+  test('servidor apagado', () async {
+    await start();
+    await panel.stop();
+    await expectLater(client.metrics(), fails('No se pudo conectar'));
+  });
+
+  test('direcciones que la gente pega', () {
+    String? p(String s) => ServerConfig.parseOrigin(s)?.toString();
+    expect(p(' 1.2.3.4:8888 '), 'https://1.2.3.4:8888');
+    expect(p('http://1.2.3.4:7800/entrada?x=1'), 'http://1.2.3.4:7800');
+    expect(p('https://user:pw@panel.com/login'), 'https://panel.com');
+    expect(p(''), isNull);
+    expect(p('ftp://x.com'), isNull);
+    expect(p('hola mundo'), isNull);
+  });
+}

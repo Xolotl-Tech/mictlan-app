@@ -11,11 +11,11 @@ p=$tmp/mictlan
 rm -rf "$p/__pycache__"
 mkdir "$p/dist"
 for arch in amd64 arm64; do
-  (cd ../tezca-link && CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "$p/dist/tezca-link-linux-$arch" .)
+  (cd ../server && CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "$p/dist/mictlan-linux-$arch" .)
 done
-sed -n 's/^const version = "\(.*\)"$/\1/p' ../tezca-link/main.go > "$p/dist/version"
+sed -n 's/^const version = "\(.*\)"$/\1/p' ../server/main.go > "$p/dist/version"
 [ -s "$p/dist/version" ]
-cp ../tezca-link/systemd/tezca-link-agent.service "$p/dist/"
+cp ../server/systemd/mictlan.service ../server/migrar.sh "$p/dist/"
 # aaPanel inserta index.html como un fragmento: la biblioteca del QR va dentro.
 sed -i.bak -e '/\/\*QRCODE\*\//{r terceros/qrcode-generator-2.0.4.js
 d

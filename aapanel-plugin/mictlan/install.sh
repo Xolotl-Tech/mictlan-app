@@ -1,22 +1,24 @@
 #!/bin/bash
 # Lo ejecuta aaPanel al importar, actualizar o desinstalar el plugin.
-#   install    instala o repara tezca-link; se puede repetir sin perder nada
-#   retarget   apunta tezca-link a este aaPanel
+#   install    instala o repara mictlan; se puede repetir sin perder nada
+#   retarget   apunta mictlan a este aaPanel
 #   uninstall  deja el servidor como estaba antes del plugin
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 here=$(cd "$(dirname "$0")" && pwd)
 panel=/www/server/panel
-bin=/usr/local/bin/tezca-link
-service=tezca-link-agent
+bin=/usr/local/bin/mictlan
+service=mictlan
 unit=/etc/systemd/system/$service.service
-state=/var/lib/tezca-link
-# Existe solo si tezca-link lo puso el plugin. Si ya estaba, desinstalar el
+state=/var/lib/mictlan
+# Existe solo si mictlan lo puso el plugin. Si ya estaba, desinstalar el
 # plugin no debe llevarse una instalación que no es suya.
 owned=$here/instalado-por-mictlan
 errors=$here/error.log
 
-fail() { echo "$1" | tee "$errors" >&2; exit 1; }
+. "$here/dist/migrar.sh"
+
+fail() { migrate_undo; echo "$1" | tee "$errors" >&2; exit 1; }
 
 panel_url() {
   local port scheme=http
@@ -27,7 +29,7 @@ panel_url() {
 
 need_systemd() {
   [ "$(id -u)" = 0 ] || fail "El plugin necesita permisos de root."
-  [ -d /run/systemd/system ] || fail "Este servidor no usa systemd, y tezca-link lo necesita para seguir funcionando cuando el panel se cae."
+  [ -d /run/systemd/system ] || fail "Este servidor no usa systemd, y Mictlan lo necesita para seguir funcionando cuando el panel se cae."
 }
 
 restart_service() {
@@ -37,7 +39,7 @@ restart_service() {
   # Con Restart=always, un fallo al arrancar tarda un momento en notarse.
   sleep 2
   systemctl is-active --quiet "$service" && return
-  fail "tezca-link no arrancó: $(journalctl -u "$service" -n 4 --no-pager -o cat 2>/dev/null)"
+  fail "Mictlan no arrancó: $(journalctl -u "$service" -n 4 --no-pager -o cat 2>/dev/null)"
 }
 
 set_target() {
@@ -58,13 +60,14 @@ install_plugin() {
     *) fail "Procesador no compatible: $(uname -m)" ;;
   esac
   new=$(cat "$here/dist/version") || fail "El paquete está incompleto: impórtalo de nuevo."
+  migrate_start || fail "No se pudo copiar la instalación anterior de tezca-link; sigue funcionando."
   # Antes de tocar nada: una instalación a medias también es nuestra.
   [ -e "$unit" ] || [ -e "$bin" ] || touch "$owned"
 
   # Las versiones anteriores a 1.4.0 no conocen "version".
   have=$("$bin" version 2>/dev/null) || have=0
   if [ "$have" != "$new" ] && [ "$(printf '%s\n' "$have" "$new" | sort -V | tail -1)" = "$new" ]; then
-    install -m755 "$here/dist/tezca-link-linux-$arch" "$bin" || fail "No se pudo copiar tezca-link a $bin."
+    install -m755 "$here/dist/mictlan-linux-$arch" "$bin" || fail "No se pudo copiar Mictlan a $bin."
   fi
   if [ ! -e "$unit" ]; then
     install -m644 "$here/dist/$service.service" "$unit" || fail "No se pudo crear el servicio."
@@ -73,12 +76,13 @@ install_plugin() {
     set_target "$(panel_url)" # el puerto del panel pudo cambiar
   fi
   restart_service
+  migrate_done
   echo "Listo."
 }
 
 uninstall_plugin() {
   rm -f "$panel/BTPanel/static/img/soft_ico/ico-mictlan.png"
-  [ -e "$owned" ] || { echo "tezca-link ya estaba instalado antes del plugin: se queda."; return; }
+  [ -e "$owned" ] || { echo "Mictlan ya estaba instalado antes del plugin: se queda."; return; }
   systemctl disable --now "$service" >/dev/null 2>&1
   rm -f "$unit" "$bin"
   systemctl daemon-reload >/dev/null 2>&1
@@ -92,7 +96,7 @@ case ${1:-} in
   retarget)
     rm -f "$errors"
     need_systemd
-    [ -e "$unit" ] || fail "tezca-link no está instalado."
+    [ -e "$unit" ] || fail "Mictlan no está instalado."
     set_target "$(panel_url)"
     restart_service ;;
   uninstall) uninstall_plugin ;;

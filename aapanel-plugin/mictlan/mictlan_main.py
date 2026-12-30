@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Plugin Mictlan para aaPanel: instala y administra tezca-link.
+"""Plugin Mictlan para aaPanel: instala y administra mictlan.
 
 aaPanel deja llamar por HTTP a cualquier método de la clase, así que la clase
 solo tiene los métodos públicos, todos con @admin_only. Lo demás son funciones
@@ -16,8 +16,8 @@ import public
 
 PANEL = '/www/server/panel'
 HERE = os.path.dirname(os.path.abspath(__file__))
-BIN = '/usr/local/bin/tezca-link'
-SERVICE = 'tezca-link-agent'
+BIN = '/usr/local/bin/mictlan'
+SERVICE = 'mictlan'
 UNIT = '/etc/systemd/system/%s.service' % SERVICE
 CONFIG = HERE + '/config.json'
 HOST = re.compile(r'^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$')
@@ -77,12 +77,12 @@ def run(command, timeout=60):
     return p.returncode, p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace').strip()
 
 
-def tezca(*arguments):
+def program(*arguments):
     if not os.path.exists(BIN):
-        raise Problem('tezca-link no está instalado. Usa Reparar.')
+        raise Problem('Mictlan no está instalado. Usa Reparar.')
     code, out, err = run([BIN] + list(arguments) + ['-json', '-state', unit_options()['state']])
     if code:
-        raise Problem(err.split(' ', 2)[-1] or 'tezca-link no respondió.')
+        raise Problem(err.split(' ', 2)[-1] or 'Mictlan no respondió.')
     return json.loads(out)
 
 
@@ -111,7 +111,7 @@ def read_json(path):
 def unit_options():
     """Opciones con que corre el agente; pudo instalarse a mano con otras."""
     options = {'target': 'http://127.0.0.1:8080', 'lan': ':7444',
-               'tunnel': '127.0.0.1:7445', 'state': '/var/lib/tezca-link'}
+               'tunnel': '127.0.0.1:7445', 'state': '/var/lib/mictlan'}
     line = re.search(r'^ExecStart=(.*)$', read(UNIT), re.M)
     words = shlex.split(line.group(1)) if line else []
     for i, word in enumerate(words):
@@ -168,12 +168,12 @@ class mictlan_main:
             'api': api_state(),
             'cloudflared': cloudflared_running(),
             'host': saved_host(),
-            'devices': tezca('devices') if installed else [],
+            'devices': program('devices') if installed else [],
         }
 
     @admin_only
     def devices(self, args):
-        return tezca('devices')
+        return program('devices')
 
     @admin_only
     def repair(self, args):
@@ -199,14 +199,14 @@ class mictlan_main:
     def check(self, args):
         if not saved_host():
             raise Problem('Primero guarda la dirección del túnel.')
-        return tezca('check', '-host', saved_host())
+        return program('check', '-host', saved_host())
 
     @admin_only
     def pair(self, args):
         if not saved_host():
             raise Problem('Primero guarda la dirección del túnel.')
         lan = unit_options()['lan'].rpartition(':')[2]
-        code = tezca('pair', '-host', saved_host(), '-lan-port', lan)
+        code = program('pair', '-host', saved_host(), '-lan-port', lan)
         public.WriteLog('Mictlan', 'Se creó un código para enlazar un teléfono')
         return code
 
@@ -216,6 +216,6 @@ class mictlan_main:
         if not re.match(r'^[A-Za-z0-9_-]{1,32}$', device):
             raise Problem('Ese teléfono no existe.')
         # Con "=": un id puede empezar con guion.
-        left = tezca('devices', '-revoke=' + device)
+        left = program('devices', '-revoke=' + device)
         public.WriteLog('Mictlan', 'Se quitó el acceso a un teléfono')
         return left
