@@ -227,7 +227,7 @@ void main() {
         status = 302;
         await expectLater(metrics(blocked), fails('Cloudflare bloqueó'));
         status = 404;
-        await expectLater(metrics(blocked), fails('no apunta a mictlan'));
+        await expectLater(metrics(blocked), fails('no apunta a Mictlan'));
 
         agent.kill();
         await agent.exitCode;
