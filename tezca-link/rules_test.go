@@ -183,11 +183,12 @@ func TestExpressions(t *testing.T) {
 		}
 	}
 	for rule, want := range map[*cfRule]int{
-		{Action: "block", Enabled: true, Expression: byHand}:                                                                          2,
-		{Action: "block", Enabled: true, Expression: `http.request.uri.path contains "/.env" or http.request.uri.path contains "/x"`}: 1,
-		{Action: "block", Enabled: true, Expression: `(http.request.uri.path contains "/.env" and ip.src.country eq "MX")`}:           0,
-		{Action: "block", Enabled: true, Expression: `not (http.request.uri.path contains "/.env")`}:                                  0,
-		{Action: "log", Enabled: true, Expression: byHand}:                                                                            0, {Action: "block", Expression: byHand}: 0,
+		{Action: "block", Enabled: true, Expression: byHand}:                                                                                                                                                       2,
+		{Action: "block", Enabled: true, Expression: `http.request.uri.path contains "/.env" or http.request.uri.path contains "/x"`}:                                                                              1,
+		{Action: "block", Enabled: true, Expression: `(http.request.uri.path contains "/.env" and ip.src.country eq "MX")`}:                                                                                        0,
+		{Action: "block", Enabled: true, Expression: `not (http.request.uri.path contains "/.env")`}:                                                                                                               0,
+		{Action: "block", Enabled: true, Expression: `(http.host eq "otro.com") and (http.request.uri.path contains "/.env" or http.request.uri.path contains "/.git" or http.request.uri.path contains "/.aws")`}: 0,
+		{Action: "log", Enabled: true, Expression: byHand}:                                                                                                                                                         0, {Action: "block", Expression: byHand}: 0,
 	} {
 		if got := (&cfRuleset{Rules: []cfRule{*rule}}).covered(); len(got) != want {
 			t.Errorf("%s: %v", rule.Expression, got)

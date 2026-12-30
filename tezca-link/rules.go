@@ -538,7 +538,7 @@ func (r *Rules) routes(mux *http.ServeMux, read func(http.ResponseWriter, *http.
 
 // note guarda qué busca un escaneo, sin parámetros y sin caracteres raros.
 func (s *scan) note(target string) {
-	p := strings.ToLower(cleanPath(target))
+	p := cleanPath(target) // con sus mayúsculas: Cloudflare también las distingue
 	for _, sh := range shapes {
 		if sh.match(p) {
 			if s.shapes == nil {

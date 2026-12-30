@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -218,22 +219,30 @@ func (rs *cfRuleset) own() (*cfRule, []string, error) {
 	return nil, nil, nil
 }
 
+// Una condición simple, la única que covered entiende además de las de shapes.
+var reSimple = regexp.MustCompile(`^[a-z_.]+ (eq|ne|contains|==|!=) "[^"]*"$`)
+
 // covered dice qué formas ya bloquea alguna regla, también las hechas a mano.
-// Solo cuenta expresiones unidas con «or»: con cualquier otra cosa no es seguro
-// que bloqueen siempre.
+// Solo cuenta condiciones simples unidas con «or»: con cualquier otra cosa no es
+// seguro que bloqueen siempre.
 func (rs *cfRuleset) covered() (out []string) {
 	flat := strings.NewReplacer("(", "", ")", "")
 	for _, r := range rs.Rules {
 		if !r.Enabled || r.Action != "block" {
 			continue
 		}
+		var found []string
 		for _, part := range strings.Split(flat.Replace(r.Expression), " or ") {
-			for _, s := range shapes {
-				if strings.TrimSpace(part) == flat.Replace(s.expr) {
-					out = append(out, s.id)
-				}
+			part = strings.TrimSpace(part)
+			i := slices.IndexFunc(shapes, func(s shape) bool { return flat.Replace(s.expr) == part })
+			if i >= 0 {
+				found = append(found, shapes[i].id)
+			} else if !reSimple.MatchString(part) {
+				found = nil
+				break
 			}
 		}
+		out = append(out, found...)
 	}
 	return
 }

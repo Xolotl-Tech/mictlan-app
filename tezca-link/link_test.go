@@ -277,7 +277,7 @@ func TestRelayRejectsStrangers(t *testing.T) {
 	fake.Certificate = victim.Cert.Certificate
 	err := keepRegistered(context.Background(), AgentConfig{
 		Store: &Store{ID: victim.ID, Cert: fake}, Relay: relay, RelayKey: testKey,
-	}, nil)
+	}, nil, newGate())
 	if err == nil || !strings.Contains(err.Error(), "denied") {
 		t.Fatalf("suplantación aceptada: %v", err)
 	}

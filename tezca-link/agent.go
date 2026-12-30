@@ -39,8 +39,11 @@ func RunAgent(ctx context.Context, cfg AgentConfig) error {
 		return err
 	}
 	remote := &connListener{conns: make(chan net.Conn), done: make(chan struct{})}
+	g := newGate()
+	go g.watch(ctx, cfg.Store, revokeEvery)
 	srv := &http.Server{
 		Handler:           handler,
+		ConnContext:       connContext,
 		ReadHeaderTimeout: handshakeTimeout,
 		IdleTimeout:       idleTimeout / 2,
 		// HTTP/1.1 basta y es lo que habla la app.
@@ -56,10 +59,10 @@ func RunAgent(ctx context.Context, cfg AgentConfig) error {
 			return err
 		}
 		log.Printf("red local: %s", ln.Addr())
-		go srv.Serve(tls.NewListener(ln, tlsConf))
+		go srv.Serve(tls.NewListener(lanListener{ln, g}, tlsConf))
 	}
 	if cfg.Tunnel != "" {
-		if err := serveTunnel(ctx, cfg.Tunnel, remote); err != nil {
+		if err := serveTunnel(ctx, cfg.Tunnel, remote, g); err != nil {
 			return err
 		}
 	}
@@ -72,7 +75,7 @@ func RunAgent(ctx context.Context, cfg AgentConfig) error {
 	wait := time.Second
 	for ctx.Err() == nil {
 		start := time.Now()
-		err := keepRegistered(ctx, cfg, remote)
+		err := keepRegistered(ctx, cfg, remote, g)
 		if ctx.Err() != nil {
 			break
 		}
@@ -89,7 +92,7 @@ func RunAgent(ctx context.Context, cfg AgentConfig) error {
 	return ctx.Err()
 }
 
-func keepRegistered(ctx context.Context, cfg AgentConfig, out *connListener) error {
+func keepRegistered(ctx context.Context, cfg AgentConfig, out *connListener, g *gate) error {
 	d := net.Dialer{Timeout: handshakeTimeout}
 	c, err := d.DialContext(ctx, "tcp", cfg.Relay)
 	if err != nil {
@@ -133,7 +136,7 @@ func keepRegistered(ctx context.Context, cfg AgentConfig, out *connListener) err
 			return err
 		}
 		if token, ok := strings.CutPrefix(line, "OPEN "); ok {
-			go acceptRemote(ctx, cfg.Relay, token, out)
+			go acceptRemote(ctx, cfg.Relay, token, out, g)
 		} else if line == "PING" {
 			if err := writeLine(c, "PONG"); err != nil {
 				return err
@@ -142,22 +145,28 @@ func keepRegistered(ctx context.Context, cfg AgentConfig, out *connListener) err
 	}
 }
 
-func acceptRemote(ctx context.Context, relay, token string, out *connListener) {
+func acceptRemote(ctx context.Context, relay, token string, out *connListener, g *gate) {
+	leave, ok := g.enter("")
+	if !ok {
+		return
+	}
 	d := net.Dialer{Timeout: handshakeTimeout}
 	c, err := d.DialContext(ctx, "tcp", relay)
 	if err != nil {
+		leave()
 		return
 	}
+	gc := g.wrap(c, leave)
 	if writeLine(c, "ACCEPT", token) == nil {
 		if line, err := readLine(c, handshakeTimeout); err == nil && line == "OK" {
 			select {
-			case out.conns <- c:
+			case out.conns <- gc:
 				return
 			case <-out.done:
 			}
 		}
 	}
-	c.Close()
+	gc.Close()
 }
 
 // connListener entrega a http.Server las conexiones que llegan por el punto
@@ -227,10 +236,13 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 	})
 	paired := func(h http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !st.Authorized(r.Header.Get(deviceHeader)) {
+			token := r.Header.Get(deviceHeader)
+			if !st.Authorized(token) {
+				w.Header().Set("Connection", "close")
 				linkError(w, http.StatusForbidden, "unpaired")
 				return
 			}
+			admit(r, token)
 			h.ServeHTTP(w, r)
 		})
 	}

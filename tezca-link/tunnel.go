@@ -9,10 +9,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-const (
-	tunnelPath = "/_tezca/tunnel"
-	maxTunnel  = 64
-)
+const tunnelPath = "/_tezca/tunnel"
 
 // tunnelHandler recibe teléfonos que llegan por un Cloudflare Tunnel, que solo
 // transporta HTTP y WebSocket. El WebSocket lleva dentro el mismo TLS que usa
@@ -20,17 +17,15 @@ const (
 //
 // Es lo único visible desde internet: no hay ninguna ruta hacia el panel que
 // no pase por ese TLS y por la credencial de un teléfono enlazado.
-func tunnelHandler(ctx context.Context, out *connListener) http.Handler {
-	slots := make(chan struct{}, maxTunnel)
+func tunnelHandler(ctx context.Context, out *connListener, g *gate) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+tunnelPath, func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
-		default:
+		leave, ok := g.enter(tunnelGuest(r))
+		if !ok {
 			http.Error(w, "busy", http.StatusServiceUnavailable)
 			return
 		}
+		defer leave()
 		ws, err := websocket.Accept(w, r, nil)
 		if err != nil {
 			return // Accept ya respondió
@@ -40,7 +35,7 @@ func tunnelHandler(ctx context.Context, out *connListener) http.Handler {
 		// el WebSocket. El pipe los admite.
 		inner, outer := net.Pipe()
 		select {
-		case out.conns <- inner:
+		case out.conns <- g.wrap(inner, leave):
 			splice(outer, websocket.NetConn(ctx, ws, websocket.MessageBinary))
 		case <-out.done:
 			inner.Close()
@@ -50,13 +45,13 @@ func tunnelHandler(ctx context.Context, out *connListener) http.Handler {
 	return mux
 }
 
-func serveTunnel(ctx context.Context, addr string, out *connListener) error {
+func serveTunnel(ctx context.Context, addr string, out *connListener, g *gate) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
 	}
 	log.Printf("túnel: %s", ln.Addr())
-	srv := &http.Server{Handler: tunnelHandler(ctx, out), ReadHeaderTimeout: handshakeTimeout, IdleTimeout: idleTimeout}
+	srv := &http.Server{Handler: tunnelHandler(ctx, out, g), ReadHeaderTimeout: handshakeTimeout, IdleTimeout: idleTimeout}
 	context.AfterFunc(ctx, func() { srv.Close() })
 	go srv.Serve(ln)
 	return nil
