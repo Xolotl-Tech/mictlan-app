@@ -82,3 +82,8 @@ belong to a made-up certificate for the tests and protect nothing.
 ## Security
 
 Please report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache 2.0](LICENSE). Third-party code: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+Built by Xolotl Tech with Claude Code.

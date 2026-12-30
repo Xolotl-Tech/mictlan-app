@@ -81,3 +81,8 @@ las pruebas; no protegen nada.
 ## Seguridad
 
 Reporta las vulnerabilidades en privado: consulta [SECURITY.md](SECURITY.md).
+
+## Licencia
+
+[Apache 2.0](LICENSE). Código de terceros: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+Hecho por Xolotl Tech con Claude Code.
