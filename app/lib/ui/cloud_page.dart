@@ -12,6 +12,8 @@ import 'alerts_page.dart' show formatWhen;
 import 'server_page.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
 
 /// Copias de los respaldos en Pixqui Cloud: conectar la cuenta, guardar la
 /// llave, elegir qué se sube y traer una copia de vuelta.
@@ -56,8 +58,8 @@ class _CloudPageState extends State<CloudPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Copias en la nube'))),
+  Widget build(BuildContext context) => BigPage(
+    title: tr('Copias en la nube'),
     body: Loader<(CloudBackups, String?)>(
       load: _load,
       every: const Duration(seconds: 5),
@@ -162,7 +164,7 @@ class _AccountState extends State<_Account> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+      padding: listPadding(context) + const EdgeInsets.symmetric(horizontal: 4),
       children: [
         Text(
           tr(
@@ -252,7 +254,7 @@ class _SaveKeyState extends State<_SaveKey> {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+    padding: listPadding(context) + const EdgeInsets.symmetric(horizontal: 4),
     children: [
       Text(
         tr('Guarda esta llave'),
@@ -299,7 +301,7 @@ class _KeyText extends StatelessWidget {
       ),
       TextButton.icon(
         onPressed: () => Clipboard.setData(ClipboardData(text: text)),
-        icon: const Icon(Icons.copy, size: 18),
+        icon: const Icon(Ic.copy, size: 18),
         label: Text(tr('Copiar')),
       ),
     ],
@@ -434,17 +436,13 @@ class _Copies extends StatelessWidget {
     final now = DateTime.now();
     final restore = state.restore;
     final host = Uri.parse(state.url).host;
-    Widget title(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-      child: Text(text, style: theme.textTheme.titleSmall),
-    );
     Widget card(Widget child) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Card(clipBehavior: Clip.antiAlias, child: child),
+      child: Group(children: [child]),
     );
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: listPadding,
+      padding: listPadding(context),
       children: [
         card(
           Padding(
@@ -459,6 +457,7 @@ class _Copies extends StatelessWidget {
                     ),
                     PopupMenuButton<Future<void> Function()>(
                       tooltip: tr('Más opciones'),
+                      icon: const Icon(Ic.ellipsis, size: 20),
                       onSelected: (f) => f(),
                       itemBuilder: (_) => [
                         PopupMenuItem(
@@ -547,7 +546,7 @@ class _Copies extends StatelessWidget {
                     ),
             ),
           ),
-        title(tr('Qué se sube')),
+        Section(tr('Qué se sube')),
         if (state.items.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
@@ -558,55 +557,62 @@ class _Copies extends StatelessWidget {
             ),
           )
         else
-          card(
-            Column(
-              children: [
-                for (final i in state.items)
-                  SwitchListTile(
-                    value: !i.skip,
-                    onChanged: (_) => _save(context, toggle: i),
-                    title: Text(i.name),
-                    subtitle: Text(
-                      '${i.kindLabel}, ${formatBytes(i.size.toDouble())}, '
-                      '${formatWhen(i.time, now)}',
-                    ),
-                  ),
-                ListTile(
-                  title: Text(tr('Copias de cada cosa')),
-                  subtitle: Text(tr('Al subir una nueva se borra la vieja')),
-                  trailing: DropdownButton<int>(
-                    value: state.keep,
-                    underline: const SizedBox.shrink(),
-                    onChanged: (v) => _save(context, keep: v),
-                    items: [
-                      for (final n in {1, 2, 3, 5, 7, 14, 30, state.keep})
-                        DropdownMenuItem(value: n, child: Text('$n')),
-                    ],
+          Group(
+            children: [
+              for (final i in state.items)
+                SwitchListTile(
+                  value: !i.skip,
+                  onChanged: (_) => _save(context, toggle: i),
+                  title: Text(i.name),
+                  subtitle: Text(
+                    '${i.kindLabel}, ${formatBytes(i.size.toDouble())}, '
+                    '${formatWhen(i.time, now)}',
                   ),
                 ),
-              ],
-            ),
+              ListTile(
+                title: Text(tr('Copias de cada cosa')),
+                subtitle: Text(tr('Al subir una nueva se borra la vieja')),
+                trailing: DropdownButton<int>(
+                  style: theme.textTheme.bodyMedium,
+                  icon: const Padding(
+                    padding: EdgeInsets.only(left: 6),
+                    child: Icon(Ic.chevronDown, size: 16),
+                  ),
+                  value: state.keep,
+                  underline: const SizedBox.shrink(),
+                  onChanged: (v) => _save(context, keep: v),
+                  items: [
+                    for (final n in {1, 2, 3, 5, 7, 14, 30, state.keep})
+                      DropdownMenuItem(value: n, child: Text('$n')),
+                  ],
+                ),
+              ),
+            ],
           ),
-        title(tr('En la nube')),
+        Section(tr('En la nube')),
         if (state.copies.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
             child: Text(tr('Todavía no hay copias.')),
           ),
-        for (final c in state.copies)
-          card(
-            ListTile(
-              title: Text(c.name),
-              subtitle: Text(
-                '${formatWhen(c.time, now)}, ${formatBytes(c.size.toDouble())}',
-              ),
-              trailing: TextButton(
-                onPressed: restore?.busy ?? false
-                    ? null
-                    : () => _restore(context, c),
-                child: Text(tr('Traer')),
-              ),
-            ),
+        if (state.copies.isNotEmpty)
+          Group(
+            children: [
+              for (final c in state.copies)
+                ListTile(
+                  contentPadding: const EdgeInsets.only(left: 16, right: 8),
+                  title: Text(c.name),
+                  subtitle: Text(
+                    '${formatWhen(c.time, now)}, ${formatBytes(c.size.toDouble())}',
+                  ),
+                  trailing: TextButton(
+                    onPressed: restore?.busy ?? false
+                        ? null
+                        : () => _restore(context, c),
+                    child: Text(tr('Traer')),
+                  ),
+                ),
+            ],
           ),
       ],
     );

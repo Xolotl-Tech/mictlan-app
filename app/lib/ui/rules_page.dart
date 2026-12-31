@@ -4,6 +4,7 @@ import '../panels/alerts.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'parts.dart';
 
 /// Regla propuesta dentro de su alerta: qué bloquea, a cuántas peticiones afecta y
 /// los botones para aplicarla, descartarla o deshacerla.
@@ -51,16 +52,19 @@ class RuleDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = StatusColors.of(context);
+    final soft = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(rule.text),
+        Text(rule.text, style: soft),
         const SizedBox(height: 8),
         Text(
           tr('Bloquea {0}', [rule.blocks.join(', ')]),
           style: theme.textTheme.titleSmall,
         ),
-        Text(_impact),
+        Text(_impact, style: soft),
         for (final w in rule.warnings)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -80,7 +84,7 @@ class RuleDetails extends StatelessWidget {
           spacing: 8,
           children: [
             if (rule.status == RuleStatus.applied)
-              FilledButton.tonal(
+              OutlinedButton(
                 onPressed: () =>
                     _run(context, 'undo', tr('La regla ya no está activa.')),
                 child: Text(tr('Deshacer')),
@@ -157,10 +161,11 @@ class _RulesPageState extends State<RulesPage> {
   Widget build(BuildContext context) {
     final rules = widget.rules;
     final small = Theme.of(context).textTheme.bodySmall;
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Reglas con Claude'))),
+    return BigPage(
+      title: tr('Reglas con Claude'),
       body: ListView(
-        padding: listPadding,
+        padding:
+            listPadding(context) + const EdgeInsets.symmetric(horizontal: 4),
         children: [
           Text(
             tr(

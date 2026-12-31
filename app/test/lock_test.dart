@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -13,6 +14,8 @@ import 'package:mictlan/panels/alerts.dart';
 import 'package:mictlan/panels/docker.dart';
 import 'package:mictlan/panels/models.dart';
 
+import 'package:mictlan/ui/parts.dart';
+
 import 'support/fake_alerts.dart';
 import 'support/fake_client.dart';
 import 'support/fonts.dart';
@@ -24,8 +27,15 @@ class FakeAuth extends Fake implements LocalAuthentication {
   /// true entra, false no reconoce, un código falla.
   Object answer = true;
 
+  /// Lo que tarda el teléfono en contestar al arrancar.
+  Future<void>? slow;
+
   @override
-  Future<bool> isDeviceSupported() async => supported;
+  Future<bool> isDeviceSupported() async {
+    await slow;
+    return supported;
+  }
+
   @override
   Future<List<BiometricType>> getAvailableBiometrics() async => [
     BiometricType.face,
@@ -109,6 +119,30 @@ void main() {
 
   final name = find.text('Producción');
   final button = find.text('Desbloquear');
+
+  testWidgets('la pirámide sale mientras no se sabe si hay bloqueo', (t) async {
+    await loadFonts(t);
+    t.view
+      ..physicalSize = const Size(1170, 2532)
+      ..devicePixelRatio = 3;
+    final ready = Completer<void>();
+    auth.slow = ready.future;
+    final lock = AppLock(store, auth: auth, now: () => clock)..attach();
+    addTearDown(lock.dispose);
+    await t.pumpWidget(
+      MictlanApp(store: store, createClient: FakeClient.new, lock: lock),
+    );
+    expect(find.byType(Splash), findsOneWidget);
+    if (Platform.environment['SHOTS'] case final dir?) {
+      await expectLater(
+        find.byType(MictlanApp),
+        matchesGoldenFile('$dir/0-arranque.png'),
+      );
+    }
+    ready.complete();
+    await settle(t);
+    expect(find.byType(Splash), findsNothing);
+  });
 
   testWidgets('arranca bloqueada y se abre con Face ID', (t) async {
     await loadFonts(t);

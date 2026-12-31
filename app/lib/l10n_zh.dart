@@ -321,7 +321,6 @@ const chinese = <String, String>{
   'Toca una gráfica para ver ese momento en todas.': '点按任一图表，可在所有图表中查看该时刻。',
   'Servidores': '服务器',
   'Ajustes': '设置',
-  'Agregar': '添加',
   'Agrega tu servidor con aaPanel o Tezcapanel para verlo y administrarlo desde aquí.':
       '添加使用 aaPanel 或 Tezcapanel 的服务器，即可在此查看和管理。',
   'Agregar servidor': '添加服务器',
@@ -463,12 +462,6 @@ const chinese = <String, String>{
   'Solo lectura: Tezcapanel aún no aplica en Nginx la pausa de sitios.':
       '只读：Tezcapanel 尚未在 Nginx 中应用网站暂停。',
   'Ver errores': '查看错误',
-  'CPU, memoria, disco y red': 'CPU、内存、磁盘和网络',
-  'Contenedores y sus registros': '容器及其日志',
-  'Cuándo corren y su registro': '运行时间及其日志',
-  'Tus respaldos, cifrados, en Pixqui Cloud': '加密后保存在 Pixqui Cloud 的备份',
-  'Verlos y descargarlos': '查看和下载',
-  'Verlas y respaldarlas': '查看和备份',
   'No hay bases de datos en este panel.': '此面板上没有数据库。',
   'Usuario {0}': '用户 {0}',
   'Copia de {0} creada en el servidor.': '已在服务器上创建 {0} 的备份。',
@@ -493,7 +486,6 @@ const chinese = <String, String>{
   'Abre la terminal de {0}': '打开 {0} 的终端',
   '¿Cerrar la terminal?': '关闭终端？',
   'Lo que esté corriendo en esta sesión se detiene.': '此会话中正在运行的内容将停止。',
-  'Terminal de {0}': '{0} 的终端',
   'Falta permitirla en tu servidor. Ábrelo en un navegador, entra al plugin Mictlan de tu panel y, en Teléfonos, toca Permitir si ves este mismo código:':
       '还需要在服务器上允许。请在浏览器中打开面板，进入 Mictlan 插件的手机页面，如果看到相同的代码，请点按允许：',
   'Desde la terminal se puede hacer cualquier cosa en tu servidor, así que está apagada hasta que tú la permitas en él.':
@@ -845,7 +837,6 @@ const chinese = <String, String>{
   'Quien tenga este teléfono y sepa su código podrá hacer cualquier cosa en tu servidor. Face ID o la huella protegen más.':
       '任何拿到此手机并知道其密码的人都可以在你的服务器上执行任何操作。Face ID 或指纹更安全。',
   'Este teléfono no puede abrir la terminal con su código.': '此手机无法用密码打开终端。',
-  'Con Face ID, huella o código': '使用 Face ID、指纹或密码',
   'Cambiaron el rostro, las huellas o el código de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.':
       '此手机的面容、指纹或密码已更改，终端密钥已失效。请重新申请权限。',
   'Tu servidor la cambia por una que solo sirve para Mictlan, y no guarda la tuya.':
@@ -861,4 +852,18 @@ const chinese = <String, String>{
       '请在设置、安全中自行创建，并在此输入以代替你的账户密码。',
   'Revisa los datos: la dirección debe empezar con https://, y hacen falta el usuario y la contraseña.':
       '请检查信息：地址必须以 https:// 开头，并且需要用户名和密码。',
+  'Hoy': '今天',
+  'Ayer': '昨天',
+  'Uso': '使用情况',
+  'Servidor': '服务器',
+  'Actividad': '活动',
+  'Datos': '数据',
+  'Acceso': '访问',
+  'Seguridad': '安全',
+  'Apariencia': '外观',
+  'Acerca de': '关于',
+  'Grave': '严重',
+  'Aviso': '警告',
+  'Información': '信息',
+  'En línea, casi lleno': '在线，即将占满',
 };

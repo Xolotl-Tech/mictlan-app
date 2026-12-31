@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/app_lock.dart';
@@ -13,6 +15,11 @@ import 'l10n.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'Lucide',
+    ], await rootBundle.loadString('assets/fonts/Lucide-LICENSE.txt'));
+  });
   final store = ServerStore();
   final lock = AppLock(store)..attach();
   final look = Look()

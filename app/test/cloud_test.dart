@@ -114,9 +114,12 @@ void main() {
     await loadFonts(t);
     await t.pumpWidget(
       MaterialApp(
-        theme: buildTheme(Brightness.light),
+        theme: buildTheme(shotLook),
         debugShowCheckedModeBanner: false,
-        home: CloudPage(client: server, onUntrusted: (_) async {}),
+        onGenerateRoute: (_) => null,
+        onGenerateInitialRoutes: above(
+          CloudPage(client: server, onUntrusted: (_) async {}),
+        ),
       ),
     );
     await t.pumpAndSettle();
@@ -194,6 +197,8 @@ void main() {
     await t.pumpAndSettle();
     expect(server.calls.last, (3, 'database/tienda,site/blog.ejemplo.com'));
     await t.scrollUntilVisible(find.text('Traer').first, 200);
+    await t.ensureVisible(find.text('Traer').first);
+    await t.pumpAndSettle();
     await t.tap(find.text('Traer').first);
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Traer'));

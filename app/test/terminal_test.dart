@@ -111,9 +111,12 @@ void main() {
     await loadFonts(t);
     await t.pumpWidget(
       MaterialApp(
-        theme: buildTheme(Brightness.light),
+        theme: buildTheme(shotLook),
         debugShowCheckedModeBanner: false,
-        home: TerminalPage(client: server, name: 'Producción', phoneKey: key),
+        onGenerateRoute: (_) => null,
+        onGenerateInitialRoutes: above(
+          TerminalPage(client: server, name: 'Producción', phoneKey: key),
+        ),
       ),
     );
     await t.pump();

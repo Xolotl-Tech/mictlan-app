@@ -319,7 +319,6 @@ const english = <String, String>{
       'Tap a chart to see that moment on all of them.',
   'Servidores': 'Servers',
   'Ajustes': 'Settings',
-  'Agregar': 'Add',
   'Agrega tu servidor con aaPanel o Tezcapanel para verlo y administrarlo desde aquí.': 'Add your server with aaPanel or Tezcapanel to see and manage it from here.',
   'Agregar servidor': 'Add server',
   'En línea': 'Online',
@@ -463,13 +462,6 @@ const english = <String, String>{
   'Solo lectura: Tezcapanel aún no aplica en Nginx la pausa de sitios.':
       'Read only: Tezcapanel does not apply site pauses in Nginx yet.',
   'Ver errores': 'See errors',
-  'CPU, memoria, disco y red': 'CPU, memory, disk and network',
-  'Contenedores y sus registros': 'Containers and their logs',
-  'Cuándo corren y su registro': 'When they run and their log',
-  'Tus respaldos, cifrados, en Pixqui Cloud':
-      'Your backups, encrypted, in Pixqui Cloud',
-  'Verlos y descargarlos': 'View and download them',
-  'Verlas y respaldarlas': 'See them and back them up',
   'No hay bases de datos en este panel.':
       'There are no databases on this panel.',
   'Usuario {0}': 'User {0}',
@@ -499,7 +491,6 @@ const english = <String, String>{
   '¿Cerrar la terminal?': 'Close the terminal?',
   'Lo que esté corriendo en esta sesión se detiene.':
       'Whatever is running in this session stops.',
-  'Terminal de {0}': 'Terminal of {0}',
   'Falta permitirla en tu servidor. Ábrelo en un navegador, entra al plugin Mictlan de tu panel y, en Teléfonos, toca Permitir si ves este mismo código:': 'It still has to be allowed on your server. Open it in a browser, go to the Mictlan plugin in your panel and, under Phones, tap Allow if you see this same code:',
   'Desde la terminal se puede hacer cualquier cosa en tu servidor, así que está apagada hasta que tú la permitas en él.': 'From the terminal anything can be done on your server, so it is off until you allow it there.',
   'Sin aaPanel, en la terminal del servidor: mictlan devices, y luego mictlan terminal -allow=ID -code={0}': 'Without aaPanel, in the server\'s terminal: mictlan devices, and then mictlan terminal -allow=ID -code={0}',
@@ -876,7 +867,6 @@ const english = <String, String>{
   'Quien tenga este teléfono y sepa su código podrá hacer cualquier cosa en tu servidor. Face ID o la huella protegen más.': 'Anyone who has this phone and knows its passcode will be able to do anything on your server. Face ID or a fingerprint protects you better.',
   'Este teléfono no puede abrir la terminal con su código.':
       'This phone cannot open the terminal with its passcode.',
-  'Con Face ID, huella o código': 'With Face ID, fingerprint or passcode',
   'Cambiaron el rostro, las huellas o el código de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.': 'The face, fingerprints or passcode of this phone changed, so the terminal\'s key no longer works. Ask for permission again.',
   'Tu servidor la cambia por una que solo sirve para Mictlan, y no guarda la tuya.': 'Your server swaps it for one that only works for Mictlan, and does not keep yours.',
   'La de tu propio Nextcloud, con https://':
@@ -890,4 +880,18 @@ const english = <String, String>{
       'That cloud did not allow creating an app password.',
   'Créala tú en Configuración, Seguridad, y escríbela aquí en lugar de la de tu cuenta.': 'Create it yourself in Settings, Security, and type it here instead of your account\'s.',
   'Revisa los datos: la dirección debe empezar con https://, y hacen falta el usuario y la contraseña.': 'Check the details: the address must start with https://, and the username and password are needed.',
+  'Hoy': 'Today',
+  'Ayer': 'Yesterday',
+  'Uso': 'Usage',
+  'Servidor': 'Server',
+  'Actividad': 'Activity',
+  'Datos': 'Data',
+  'Acceso': 'Access',
+  'Seguridad': 'Security',
+  'Apariencia': 'Appearance',
+  'Acerca de': 'About',
+  'Grave': 'Critical',
+  'Aviso': 'Warning',
+  'Información': 'Information',
+  'En línea, casi lleno': 'Online, almost full',
 };

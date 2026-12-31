@@ -24,8 +24,11 @@ import 'log_view.dart';
 import 'server_form_page.dart';
 import 'tasks_page.dart';
 import 'terminal_page.dart';
+import 'theme.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
 
 class ServerPage extends StatefulWidget {
   const ServerPage({
@@ -152,10 +155,11 @@ class _ServerPageState extends State<ServerPage> {
     Widget Function(AlertsClient) page,
   ) => _push(
     _alerts == null
-        ? Scaffold(
-            appBar: AppBar(title: Text(title)),
+        ? BigPage(
+            title: title,
+            over: _server.name,
             body: MessageView(
-              icon: Icons.dns_outlined,
+              icon: Ic.server,
               text: tr(
                 '{0} Mictlan en el servidor. Instálalo y activa Acceso remoto en esta conexión.',
                 [need],
@@ -234,8 +238,9 @@ class _ServerPageState extends State<ServerPage> {
   }
 
   void _openDatabases() => _push(
-    Scaffold(
-      appBar: AppBar(title: Text(tr('Bases de datos'))),
+    BigPage(
+      title: tr('Bases de datos'),
+      over: _server.name,
       body: Loader<List<PanelDatabase>>(
         load: () => _client.databases(),
         onUntrusted: _trustAndLeave,
@@ -262,32 +267,32 @@ class _ServerPageState extends State<ServerPage> {
   @override
   Widget build(BuildContext context) {
     final key = ValueKey((_server, _tab));
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(_server.name, overflow: TextOverflow.ellipsis),
-            Text(
-              _server.kind.label,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          if (_tab == 3 && _alerts != null)
-            IconButton(
-              tooltip: tr('Ajustes de alertas'),
-              icon: const Icon(Icons.tune),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      AlertSettingsPage(client: _alerts!, phone: widget.phone),
-                ),
+    final tabs = [
+      BarItem(Ic.activity, tr('Resumen')),
+      BarItem(Ic.layers, tr('Servicios')),
+      BarItem(Ic.globe, tr('Sitios')),
+      BarItem(Ic.bell, tr('Alertas')),
+      BarItem(Ic.ellipsis, tr('Más')),
+    ];
+    return BigPage(
+      title: _tab == 0 ? _server.name : tabs[_tab].label,
+      over: _tab == 0 ? null : _server.name,
+      actions: [
+        if (_tab == 3 && _alerts != null)
+          RoundButton(
+            icon: Ic.settings2,
+            tooltip: tr('Ajustes de alertas'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    AlertSettingsPage(client: _alerts!, phone: widget.phone),
               ),
             ),
+          ),
+        RoundButton.of(
           PopupMenuButton<VoidCallback>(
             tooltip: tr('Más opciones'),
+            icon: const Icon(Ic.ellipsis, size: 20),
             onSelected: (f) => f(),
             itemBuilder: (_) => [
               PopupMenuItem(value: _edit, child: Text(tr('Editar conexión'))),
@@ -302,27 +307,12 @@ class _ServerPageState extends State<ServerPage> {
               ),
             ],
           ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(icon: Icon(Icons.speed), label: tr('Resumen')),
-          NavigationDestination(
-            icon: Icon(Icons.settings_applications_outlined),
-            label: tr('Servicios'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.language),
-            label: tr('Sitios'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.notifications_outlined),
-            label: tr('Alertas'),
-          ),
-          NavigationDestination(icon: Icon(Icons.more_horiz), label: tr('Más')),
-        ],
+        ),
+      ],
+      bottomBar: FloatingBar(
+        items: tabs,
+        selected: _tab,
+        onSelect: (i) => setState(() => _tab = i),
       ),
       body: switch (_tab) {
         0 => Loader<Metrics>(
@@ -330,8 +320,11 @@ class _ServerPageState extends State<ServerPage> {
           load: () => _client.metrics(),
           every: const Duration(seconds: 5),
           onUntrusted: _trust,
-          builder: (_, m, _) =>
-              _Overview(m, history: _alerts == null ? null : _openHistory),
+          builder: (_, m, _) => _Overview(
+            m,
+            _server,
+            history: _alerts == null ? null : _openHistory,
+          ),
         ),
         1 => Loader<List<PanelService>>(
           key: key,
@@ -347,7 +340,7 @@ class _ServerPageState extends State<ServerPage> {
               _Sites(_client, data.$1, data.$2, _alerts, reload, _openErrors),
         ),
         3 when _alerts == null => MessageView(
-          icon: Icons.notifications_off_outlined,
+          icon: Ic.bellOff,
           text: tr(
             'Las alertas necesitan Mictlan en el servidor. Instálalo y activa Acceso remoto en esta conexión.',
           ),
@@ -472,13 +465,13 @@ class _LoaderState<T> extends State<Loader<T>> with WidgetsBindingObserver {
       return switch (error) {
         null => const Center(child: CircularProgressIndicator()),
         final UntrustedCertificate e => MessageView(
-          icon: Icons.gpp_maybe_outlined,
+          icon: Ic.shieldAlert,
           text: e.message,
           actionLabel: tr('Revisar certificado'),
           onAction: () => widget.onUntrusted(e),
         ),
         _ => MessageView(
-          icon: Icons.cloud_off,
+          icon: Ic.cloudOff,
           text: describeError(error),
           actionLabel: tr('Reintentar'),
           onAction: _retry,
@@ -497,7 +490,12 @@ class _LoaderState<T> extends State<Loader<T>> with WidgetsBindingObserver {
         Expanded(
           child: RefreshIndicator(
             onRefresh: _load,
-            child: widget.builder(context, data, _load),
+            child: _Stale(
+              error != null,
+              child: Builder(
+                builder: (context) => widget.builder(context, data, _load),
+              ),
+            ),
           ),
         ),
       ],
@@ -505,12 +503,25 @@ class _LoaderState<T> extends State<Loader<T>> with WidgetsBindingObserver {
   }
 }
 
+/// Si lo que se ve es de antes, porque la última petición falló.
+class _Stale extends InheritedWidget {
+  const _Stale(this.value, {required super.child});
+  final bool value;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Stale>()?.value ?? false;
+
+  @override
+  bool updateShouldNotify(_Stale old) => old.value != value;
+}
+
 class _Overview extends StatelessWidget {
-  const _Overview(this.m, {this.history});
+  const _Overview(this.m, this.server, {this.history});
+  final Metrics m;
+  final ServerConfig server;
 
   /// Abre las gráficas; nulo si este servidor no guarda historial.
   final VoidCallback? history;
-  final Metrics m;
 
   static String _speed(double kbps) => kbps >= 1024
       ? '${(kbps / 1024).toStringAsFixed(1)} MB/s'
@@ -532,82 +543,92 @@ class _Overview extends StatelessWidget {
       if (m.downKBps != null) (tr('Bajada'), _speed(m.downKBps!)),
     ];
     final theme = Theme.of(context);
+    Widget use(String label, double percent, String? detail) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 15),
+      child: UsageBar(label: label, percent: percent, detail: detail),
+    );
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: listPadding,
+      padding: listPadding(context),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                UsageBar(
-                  label: 'CPU',
-                  percent: m.cpuPercent,
-                  detail: m.cpuCores > 0
-                      ? '${m.cpuCores} ${m.cpuCores == 1 ? tr('núcleo') : tr('núcleos')}'
-                      : null,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (!_Stale.of(context))
+                Pill(
+                  tr('En línea'),
+                  color: StatusColors.of(context).ok,
+                  icon: Ic.circleCheck,
                 ),
-                const SizedBox(height: 20),
-                UsageBar(
-                  label: tr('Memoria'),
-                  percent: m.memPercent,
-                  detail: tr('{0} de {1}', [
-                    (m.memUsedBytes / gb).toStringAsFixed(1),
-                    '${(m.memTotalBytes / gb).toStringAsFixed(1)} GB',
-                  ]),
-                ),
-                for (final d in m.disks) ...[
-                  const SizedBox(height: 20),
-                  UsageBar(
-                    label: d.path == '/'
-                        ? tr('Disco')
-                        : tr('Disco {0}', [d.path]),
-                    percent: d.percent,
-                    detail: tr('{0} de {1}', [d.used, d.total]),
-                  ),
-                ],
-                if (history != null)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: history,
-                      child: Text(tr('Ver gráficas')),
-                    ),
-                  ),
-              ],
-            ),
+              Pill(server.kind.label),
+              Pill(server.place),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              children: [
-                for (final (label, value) in facts)
-                  if (value.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            label,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(value, textAlign: TextAlign.end),
-                          ),
-                        ],
-                      ),
-                    ),
-              ],
+        Section(tr('Uso')),
+        Group(
+          children: [
+            use(
+              'CPU',
+              m.cpuPercent,
+              m.cpuCores > 0
+                  ? '${m.cpuCores} ${m.cpuCores == 1 ? tr('núcleo') : tr('núcleos')}'
+                  : null,
             ),
-          ),
+            use(
+              tr('Memoria'),
+              m.memPercent,
+              tr('{0} de {1}', [
+                (m.memUsedBytes / gb).toStringAsFixed(1),
+                '${(m.memTotalBytes / gb).toStringAsFixed(1)} GB',
+              ]),
+            ),
+            for (final d in m.disks)
+              use(
+                d.path == '/' ? tr('Disco') : tr('Disco {0}', [d.path]),
+                d.percent,
+                tr('{0} de {1}', [d.used, d.total]),
+              ),
+            if (history != null)
+              LinkRow(title: tr('Ver gráficas'), onTap: history),
+          ],
+        ),
+        Section(tr('Servidor')),
+        Group(
+          children: [
+            for (final (label, value) in facts)
+              if (value.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 13,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * .45,
+                        ),
+                        child: Text(label, style: theme.textTheme.bodyLarge),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          value,
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+          ],
         ),
       ],
     );
@@ -616,7 +637,13 @@ class _Overview extends StatelessWidget {
 
 /// Lista con el mismo aspecto en servicios, sitios y bases de datos.
 class _Rows extends StatelessWidget {
-  const _Rows({required this.empty, required this.children, this.note});
+  const _Rows({
+    required this.empty,
+    required this.children,
+    this.note,
+    this.inset = stateInset,
+  });
+  final double inset;
   final String empty;
   final String? note;
   final List<Widget> children;
@@ -624,12 +651,12 @@ class _Rows extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
-    padding: listPadding,
+    padding: listPadding(context),
     children: [
       if (children.isEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 80),
-          child: MessageView(icon: Icons.inbox_outlined, text: empty),
+          child: MessageView(icon: Ic.inbox, text: empty),
         )
       else ...[
         if (note != null)
@@ -637,11 +664,7 @@ class _Rows extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
             child: Text(note!, style: Theme.of(context).textTheme.bodySmall),
           ),
-        for (final c in children)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(clipBehavior: Clip.antiAlias, child: c),
-          ),
+        Group(inset: inset, children: children),
       ],
     ],
   );
@@ -691,17 +714,13 @@ class _Services extends StatelessWidget {
     empty: tr('El panel no informa de ningún servicio.'),
     children: [
       for (final s in list)
-        ListTile(
-          title: Text(s.version.isEmpty ? s.label : '${s.label} ${s.version}'),
-          subtitle: Align(
-            alignment: Alignment.centerLeft,
-            child: StatusLabel(
-              ok: s.running,
-              text: s.running ? tr('Activo') : tr('Detenido'),
-            ),
-          ),
+        StateRow(
+          icon: StateIcon.of(context, s.running, ''),
+          over: s.running ? tr('Activo') : tr('Detenido'),
+          title: s.version.isEmpty ? s.label : '${s.label} ${s.version}',
           trailing: PopupMenuButton<ServiceAction>(
             tooltip: tr('Acciones de {0}', [s.label]),
+            icon: const Icon(Ic.ellipsis, size: 20),
             onSelected: (a) => _run(context, s, a),
             itemBuilder: (_) => [
               for (final a in ServiceAction.values)
@@ -771,36 +790,43 @@ class _Sites extends StatelessWidget {
           ),
     children: [
       for (final s in list)
-        ListTile(
-          title: Text(s.name),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(s.detail),
-              Text(s.path, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 4),
-              StatusLabel(
-                ok: s.active,
-                text: s.active ? tr('Activo') : tr('En pausa'),
-              ),
-              if (_certificate(s) case final c?)
-                CertificateStatus(c, client: alerts!, reload: reload)
-              else if (s.sslExpires case final date?)
-                ExpiryLabel(date),
-              if (alerts != null)
-                TextButton(
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                  onPressed: () => openErrors(s),
-                  child: Text(tr('Ver errores')),
-                ),
-            ],
-          ),
+        StateRow(
+          icon: s.active
+              ? StateIcon.of(context, true, '')
+              : StateIcon(Ic.circleMinus, StatusColors.of(context).warn, ''),
+          over: [
+            s.active ? tr('Activo') : tr('En pausa'),
+            if (s.detail.isNotEmpty) s.detail,
+          ].join(' · '),
+          title: s.name,
           trailing: client.canToggleSites
               ? Switch(
                   value: s.active,
                   onChanged: (v) => _toggle(context, s, v),
                 )
               : null,
+          children: [
+            const SizedBox(height: 2),
+            Text(
+              s.path,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (_certificate(s) case final c?)
+              CertificateStatus(c, client: alerts!, reload: reload)
+            else if (s.sslExpires case final date?)
+              ExpiryLabel(date),
+            if (alerts != null)
+              TextButton(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 40),
+                  alignment: Alignment.centerLeft,
+                ),
+                onPressed: () => openErrors(s),
+                child: Text(tr('Ver errores')),
+              ),
+          ],
         ),
     ],
   );
@@ -827,65 +853,40 @@ class _More extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: listPadding,
+    padding: listPadding(context),
     children: [
-      for (final (icon, title, detail, open) in [
+      for (final (i, (section, rows)) in [
         (
-          Icons.show_chart,
-          tr('Gráficas'),
-          tr('CPU, memoria, disco y red'),
-          history,
-        ),
-        (
-          Icons.widgets_outlined,
-          'Docker',
-          tr('Contenedores y sus registros'),
-          docker,
+          tr('Actividad'),
+          [
+            (Ic.chartLine, Tint.blue, tr('Gráficas'), history),
+            (Ic.container, Tint.teal, 'Docker', docker),
+            (Ic.clock, Tint.orange, tr('Tareas programadas'), tasks),
+          ],
         ),
         (
-          Icons.schedule,
-          tr('Tareas programadas'),
-          tr('Cuándo corren y su registro'),
-          tasks,
+          tr('Datos'),
+          [
+            (Ic.database, Tint.green, tr('Bases de datos'), databases),
+            (Ic.folder, Tint.violet, tr('Archivos'), files),
+            (Ic.cloudUpload, Tint.red, tr('Copias en la nube'), cloud),
+          ],
         ),
-        (
-          Icons.cloud_outlined,
-          tr('Copias en la nube'),
-          tr('Tus respaldos, cifrados, en Pixqui Cloud'),
-          cloud,
+        (tr('Acceso'), [(Ic.terminal, Tint.slate, tr('Terminal'), terminal)]),
+      ].indexed) ...[
+        Section(section, first: i == 0),
+        Group(
+          inset: tileInset,
+          children: [
+            for (final (icon, color, title, open) in rows)
+              LinkRow(
+                leading: IconTile(icon, color),
+                title: title,
+                onTap: open,
+              ),
+          ],
         ),
-        (
-          Icons.folder_outlined,
-          tr('Archivos'),
-          tr('Verlos y descargarlos'),
-          files,
-        ),
-        (
-          Icons.terminal,
-          tr('Terminal'),
-          tr('Con Face ID, huella o código'),
-          terminal,
-        ),
-        (
-          Icons.storage,
-          tr('Bases de datos'),
-          tr('Verlas y respaldarlas'),
-          databases,
-        ),
-      ])
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Card(
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              leading: Icon(icon),
-              title: Text(title),
-              subtitle: Text(detail),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: open,
-            ),
-          ),
-        ),
+      ],
     ],
   );
 }
@@ -899,9 +900,11 @@ class _Databases extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Rows(
     empty: tr('No hay bases de datos en este panel.'),
+    inset: 16,
     children: [
       for (final d in list)
         ListTile(
+          contentPadding: const EdgeInsets.only(left: 16, right: 8),
           title: Text(d.name),
           subtitle: Text(
             [
