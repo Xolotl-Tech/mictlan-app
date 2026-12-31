@@ -43,7 +43,8 @@ encontró algo.
 
 ## Qué necesitas
 
-- Un servidor Linux con systemd (x86_64 o arm64) y aaPanel.
+- Un servidor Linux con systemd y aaPanel. x86_64, o arm64 como experimento:
+  no lo hemos probado.
 - Un dominio en Cloudflare y un túnel (`cloudflared`) corriendo en el servidor.
 - Android 7 o posterior. En iPhone, por ahora, compilas la app con Xcode.
 
@@ -74,7 +75,9 @@ Para quitarlo, desinstala el plugin en aaPanel y borra la ruta en Cloudflare.
 Desinstalar no borra las reglas de firewall que aplicaste desde la app. Tus
 claves de Claude y Cloudflare también siguen activas: revócalas donde las creaste.
 
-## Reglas de firewall sugeridas por Claude (opcional)
+## Reglas de firewall sugeridas por Claude (opcional y experimental)
+
+Todavía no se prueba con cuentas reales. Lee cada regla antes de aplicarla.
 
 Después de un escaneo, Claude puede sugerir qué bloquear en Cloudflare. Usas tu
 propia clave de API de Claude y tu token de Cloudflare.
@@ -92,10 +95,11 @@ aaPanel ni Cloudflare, ni cuenta con su respaldo.
 - **Alertas en iPhone:** son al momento solo con la app abierta. En segundo
   plano, iOS decide cuándo revisar y puede tardar horas.
 - **Alertas en segundo plano en Android:** no se han probado en muchos teléfonos.
-- Las alertas por Telegram, Slack y WhatsApp son experimentales.
+- Experimental: las reglas sugeridas por Claude, los servidores ARM y las alertas
+  por Telegram, Slack y WhatsApp.
 - Las alertas por Telegram, Slack y WhatsApp y las sugerencias de Claude están
   solo en español.
-- El plugin se probó en aaPanel 6.8, 7.65 y 8.3. Falta probarlo en servidores ARM.
+- El plugin se probó en aaPanel 6.8, 7.65 y 8.3.
 - Todos los teléfonos enlazados tienen los mismos permisos.
 - Un servidor apagado no puede mandar su propia alerta.
 

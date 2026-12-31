@@ -43,7 +43,8 @@ found anything.
 
 ## What you need
 
-- A Linux server with systemd (x86_64 or arm64) and aaPanel.
+- A Linux server with systemd and aaPanel. x86_64, or arm64 as an
+  experiment: we have not tested it.
 - A domain on Cloudflare and a tunnel (`cloudflared`) running on the server.
 - Android 7 or later. On iPhone you build the app yourself with Xcode for now.
 
@@ -73,7 +74,9 @@ it, uninstall the plugin in aaPanel, then delete the route in Cloudflare.
 Uninstalling does not delete firewall rules that you applied from the app. Your
 Claude and Cloudflare keys also stay valid: revoke them where you created them.
 
-## Firewall rules suggested by Claude (optional)
+## Firewall rules suggested by Claude (optional, experimental)
+
+Not yet tested with real accounts. Read each rule before you apply it.
 
 After a scan, Claude can suggest what to block in Cloudflare. You use your own
 Claude API key and Cloudflare token.
@@ -92,10 +95,11 @@ endorsed by Anthropic, aaPanel or Cloudflare.
 - **iPhone alerts** are instant only while the app is open. In the background,
   iOS decides when to check, which can take hours.
 - **Android background alerts** have not been tested on many phones.
-- Telegram, Slack and WhatsApp alerts are experimental.
+- Experimental: rules suggested by Claude, ARM servers, and Telegram, Slack and
+  WhatsApp alerts.
 - Alerts sent to Telegram, Slack or WhatsApp and Claude's suggestions are in
   Spanish only.
-- The plugin was tested on aaPanel 6.8, 7.65 and 8.3. ARM servers are untested.
+- The plugin was tested on aaPanel 6.8, 7.65 and 8.3.
 - Every paired phone has the same permissions.
 - A server that is switched off cannot send its own alert.
 
