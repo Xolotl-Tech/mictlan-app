@@ -51,6 +51,9 @@ found anything.
 4. In the app, add a server, turn on remote access and scan the QR code. You do
    not need to copy the aaPanel API key: Mictlan does not send it to the phone.
 
+On some Samsung phones, **Auto Blocker** stops the APK from being installed. Turn
+it off in Settings, Security and privacy, install the app, and turn it back on.
+
 To install without aaPanel's plugin, see the [server program](server/README.md). To remove
 it, uninstall the plugin in aaPanel, then delete the route in Cloudflare.
 Uninstalling does not delete firewall rules that you applied from the app. Your

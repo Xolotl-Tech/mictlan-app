@@ -52,6 +52,9 @@ encontró algo.
    que copiar la clave de API de aaPanel: Mictlan no la
    manda al teléfono.
 
+En algunos Samsung, **Bloqueador automático** impide instalar el APK. Apágalo en
+Ajustes, Seguridad y privacidad, instala la app y vuelve a encenderlo.
+
 Para instalarlo sin el plugin, consulta el [programa del servidor](server/README.md).
 Para quitarlo, desinstala el plugin en aaPanel y borra la ruta en Cloudflare.
 Desinstalar no borra las reglas de firewall que aplicaste desde la app. Tus
