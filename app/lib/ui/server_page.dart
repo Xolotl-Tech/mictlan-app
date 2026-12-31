@@ -9,6 +9,7 @@ import '../data/server_store.dart';
 import '../main.dart';
 import '../panels/alerts.dart';
 import '../panels/backups.dart';
+import '../panels/files.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
@@ -17,6 +18,7 @@ import 'alerts_page.dart';
 import 'certificates.dart';
 import 'cloud_page.dart';
 import 'docker_page.dart';
+import 'files_page.dart';
 import 'history_page.dart';
 import 'log_view.dart';
 import 'server_form_page.dart';
@@ -182,6 +184,16 @@ class _ServerPageState extends State<ServerPage> {
     'Tareas programadas',
     'Para ver las tareas hace falta',
     (client) => TasksPage(client: client, onUntrusted: _trustAndLeave),
+  );
+
+  void _openFiles() => _openExtra(
+    'Archivos',
+    'Para ver los archivos hace falta',
+    (_) => FilesPage(
+      client: FilesClient(_server),
+      ownClient: true,
+      onUntrusted: _trustAndLeave,
+    ),
   );
 
   void _openCloud() => _openExtra(
@@ -356,6 +368,7 @@ class _ServerPageState extends State<ServerPage> {
           tasks: _openTasks,
           terminal: _openTerminal,
           cloud: _openCloud,
+          files: _openFiles,
           databases: _openDatabases,
         ),
       },
@@ -781,6 +794,7 @@ class _More extends StatelessWidget {
     required this.tasks,
     required this.terminal,
     required this.cloud,
+    required this.files,
     required this.databases,
   });
   final VoidCallback history;
@@ -788,6 +802,7 @@ class _More extends StatelessWidget {
   final VoidCallback tasks;
   final VoidCallback terminal;
   final VoidCallback cloud;
+  final VoidCallback files;
   final VoidCallback databases;
 
   @override
@@ -814,6 +829,7 @@ class _More extends StatelessWidget {
           'Tus respaldos, cifrados, en Pixqui Cloud',
           cloud,
         ),
+        (Icons.folder_outlined, 'Archivos', 'Verlos y descargarlos', files),
         (Icons.terminal, 'Terminal', 'Con Face ID o huella', terminal),
         (Icons.storage, 'Bases de datos', 'Verlas y respaldarlas', databases),
       ])

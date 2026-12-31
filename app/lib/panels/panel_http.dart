@@ -168,6 +168,68 @@ class PanelHttp {
     }
   }
 
+  /// Baja a [to] sin pasar por la memoria. [progress] recibe los bytes que van.
+  /// Un corte a la mitad lanza y borra lo que haya llegado.
+  Future<void> download(
+    String path,
+    File to, {
+    required Map<String, String> query,
+    required void Function(int bytes) progress,
+    bool Function()? canceled,
+  }) async {
+    const quiet = Duration(seconds: 30);
+    try {
+      final req = await _client
+          .openUrl(
+            'GET',
+            config.origin.replace(path: path, queryParameters: query),
+          )
+          .timeout(quiet);
+      req.followRedirects = false;
+      if (config.link case final link?) {
+        req.headers.set(link.tokenHeader, link.token);
+      }
+      final res = await req.close().timeout(quiet);
+      if (res.statusCode != 200) {
+        final body = PanelResponse(
+          res.statusCode,
+          await utf8.decodeStream(res).timeout(quiet),
+        ).json;
+        throw PanelException(
+          PanelLink.explain(res.headers.value(config.link!.errorHeader)) ??
+              (body is Map && body['error'] is String
+                  ? body['error'] as String
+                  : 'El servidor no pudo mandar el archivo.'),
+        );
+      }
+      final out = to.openWrite();
+      var got = 0;
+      try {
+        await out.addStream(
+          res.timeout(quiet).map((chunk) {
+            if (canceled?.call() ?? false) {
+              throw const PanelException('Descarga cancelada.');
+            }
+            progress(got += chunk.length);
+            return chunk;
+          }),
+        );
+      } finally {
+        await out.close();
+      }
+      if (res.contentLength >= 0 && got != res.contentLength) {
+        throw const HttpException('incompleto');
+      }
+    } catch (e) {
+      if (await to.exists()) await to.delete();
+      if (e is PanelException) rethrow;
+      if (e is FileSystemException) {
+        throw const PanelException('No cabe en el teléfono.');
+      }
+      throw const PanelException('Se cortó la descarga.');
+    }
+  }
+
   void _storeCookies(HttpClientResponse res) {
     // Se parsea a mano: Cookie de dart:io rechaza valores que NextAuth emite.
     for (final line in res.headers[HttpHeaders.setCookieHeader] ?? const []) {

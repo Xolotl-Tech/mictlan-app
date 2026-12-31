@@ -274,6 +274,16 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 	if cfg.Backups != nil {
 		mux.Handle("/_mictlan/backups/", paired(cfg.Backups.handler()))
 	}
+	// Con aaPanel el teléfono ya puede leer todo por su API. Con Tezcapanel no:
+	// ahí enlazarse no debe dar más de lo que da el panel.
+	files := filesHandler(st.dir)
+	mux.Handle("/_mictlan/files/", paired(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !cfg.Panel.serves(u) {
+			jsonError(w, http.StatusForbidden, "Por ahora los archivos solo se ven en servidores con aaPanel.")
+			return
+		}
+		files.ServeHTTP(w, r)
+	})))
 	mux.Handle("/_mictlan/terminal/", paired(newTerminals(st, cfg.Alerts).handler()))
 	mux.Handle("/", paired(signed(cfg.Panel, u, proxy)))
 	return oldNames(mux), nil

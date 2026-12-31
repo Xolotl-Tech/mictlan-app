@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_lock.dart';
+import '../data/look.dart';
 import '../data/phone_alerts.dart';
 import '../data/server_store.dart';
 import '../main.dart';
@@ -19,11 +20,13 @@ class HomePage extends StatefulWidget {
     required this.createClient,
     this.phone,
     this.lock,
+    this.look,
   });
   final ServerStore store;
   final ClientFactory createClient;
   final PhoneAlerts? phone;
   final AppLock? lock;
+  final Look? look;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -118,7 +121,8 @@ class _HomePageState extends State<HomePage> {
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => SettingsPage(lock: widget.lock),
+                  builder: (_) =>
+                      SettingsPage(lock: widget.lock, look: widget.look),
                 ),
               ),
             ),

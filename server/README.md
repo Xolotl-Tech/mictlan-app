@@ -66,6 +66,12 @@ un mes en promedios de media hora, con el pico de CPU, en `history.json` (menos
 de 200 KB). Lo escribe cada 10 minutos: un corte de luz pierde esos últimos
 minutos. El historial empieza al instalar la 2.3.
 
+### Archivos
+
+En la app, en Más, Archivos. Solo se ven y se descargan, y solo con aaPanel, cuya
+API ya permite leerlos a un teléfono enlazado. No enseña `/proc`, `/sys`, `/dev`
+ni la carpeta de Mictlan.
+
 ### Terminal
 
 Está apagada. En la app, abre Más, Terminal y toca Pedir permiso. Luego

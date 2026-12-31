@@ -27,6 +27,7 @@ found anything.
 - Charts of CPU, memory, disk and network for up to 30 days.
 - Docker containers: view, start, stop and restart them, and read their logs.
 - A server terminal, off until you allow it in the plugin, with Face ID or a fingerprint every time.
+- Files of an aaPanel server: view and download them, read-only.
 - Copies of your backups in Pixqui Cloud or any Nextcloud, encrypted before they leave the server.
 - Each site's error log, scheduled tasks, and an alert when an aaPanel backup fails.
 - It warns you before a site's SSL certificate expires. If aaPanel got it from

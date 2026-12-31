@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mictlan/panels/files.dart';
 import 'package:mictlan/panels/link.dart';
 import 'package:mictlan/panels/models.dart';
 import 'package:mictlan/panels/panel_http.dart';
@@ -54,6 +55,34 @@ void main() {
       ),
     );
     addTearDown(client.close);
+
+    // Archivos, por la misma conexión.
+    // Sin aaPanel en la máquina no los da.
+    final files = FilesClient(client.config);
+    addTearDown(files.close);
+    await expectLater(files.list('/etc'), throwsA(isA<PanelException>()));
+    final panel = Directory('/www/server');
+    if (panel.existsSync()) fail('/www/server ya existe: aquí se simula');
+    addTearDown(() => panel.deleteSync(recursive: true));
+    File('/www/server/panel/data/port.pl')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('9');
+    final big = File('${dir.path}/grande.bin')
+      ..writeAsBytesSync(Uint8List(3000000)..[2999999] = 7);
+    File('${dir.path}/nota.txt').writeAsStringSync('ñandú');
+    final folder = await files.list(dir.path);
+    expect(folder.entries.map((e) => e.name), contains('grande.bin'));
+    expect((await files.view('${dir.path}/nota.txt')).text, 'ñandú');
+    final copy = File('${dir.path}/copia.bin');
+    var last = 0;
+    await files.download(big.path, copy, progress: (n) => last = n);
+    expect(last, 3000000);
+    expect(copy.readAsBytesSync().last, 7);
+    await expectLater(
+      files.download('${dir.path}/s/state.json', copy, progress: (_) {}),
+      throwsA(isA<PanelException>()),
+    );
+    expect(copy.existsSync(), isFalse);
 
     final pem = '${dir.path}/k.pem', der = '${dir.path}/k.der';
     await run('openssl', [
