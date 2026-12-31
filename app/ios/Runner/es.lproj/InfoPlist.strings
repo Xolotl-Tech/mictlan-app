@@ -1,0 +1,3 @@
+NSFaceIDUsageDescription = "Para que solo tú puedas abrir tus servidores.";
+NSCameraUsageDescription = "Para escanear el código QR que enlaza tu servidor.";
+NSLocalNetworkUsageDescription = "Para conectarse a servidores que están en tu red local.";
