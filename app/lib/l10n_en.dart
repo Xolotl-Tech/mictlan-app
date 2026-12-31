@@ -26,7 +26,6 @@ const english = <String, String>{
   'Vigilando tus servidores': 'Watching your servers',
   'Alertas': 'Alerts',
   'Novedades': 'News',
-  'Cambiaron las huellas o el rostro de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.': 'The fingerprints or face on this phone changed, so the terminal key stopped working. Ask for permission again.',
   'La terminal necesita Face ID o huella, y este teléfono no los tiene configurados.': 'The terminal needs Face ID or a fingerprint, and this phone has neither set up.',
   'Demasiados intentos. Bloquea el teléfono, desbloquéalo con tu código y vuelve a probar.': 'Too many attempts. Lock the phone, unlock it with your passcode and try again.',
   'No se abrió la terminal: falta confirmar que eres tú.':
@@ -471,7 +470,6 @@ const english = <String, String>{
   'Tus respaldos, cifrados, en Pixqui Cloud':
       'Your backups, encrypted, in Pixqui Cloud',
   'Verlos y descargarlos': 'View and download them',
-  'Con Face ID o huella': 'With Face ID or fingerprint',
   'Verlas y respaldarlas': 'See them and back them up',
   'No hay bases de datos en este panel.':
       'There are no databases on this panel.',
@@ -505,7 +503,6 @@ const english = <String, String>{
   'Terminal de {0}': 'Terminal of {0}',
   'Falta permitirla en tu servidor. Ábrelo en un navegador, entra al plugin Mictlan de tu panel y, en Teléfonos, toca Permitir si ves este mismo código:': 'It still has to be allowed on your server. Open it in a browser, go to the Mictlan plugin in your panel and, under Phones, tap Allow if you see this same code:',
   'Desde la terminal se puede hacer cualquier cosa en tu servidor, así que está apagada hasta que tú la permitas en él.': 'From the terminal anything can be done on your server, so it is off until you allow it there.',
-  'Cada vez que la abras te pedirá Face ID o huella; el código del teléfono no sirve. Se cierra sola a los 5 minutos sin usarla, y te llega un aviso cada vez que se abre.': 'Every time you open it you will be asked for Face ID or a fingerprint; the phone\'s passcode does not work. It closes by itself after 5 minutes without use, and you get an alert every time it opens.',
   'Sin aaPanel, en la terminal del servidor: mictlan devices, y luego mictlan terminal -allow=ID -code={0}': 'Without aaPanel, in the server\'s terminal: mictlan devices, and then mictlan terminal -allow=ID -code={0}',
   'Abrir': 'Open',
   'Abrir de nuevo': 'Open again',
@@ -874,4 +871,15 @@ const english = <String, String>{
   'un teléfono enlazado': 'a linked phone',
   'Rechacé una terminal': 'A terminal was rejected',
   'Con el acceso de {0} quisieron abrir la terminal sin la llave de ese teléfono. Quítalo en el plugin Mictlan de tu panel y vuelve a enlazarlo.': 'Someone used the access of {0} to try to open the terminal without that phone\'s key. Remove it in your panel\'s Mictlan plugin and link it again.',
+  'Cada vez que la abras te pedirá Face ID o huella.':
+      'Every time you open it you will be asked for Face ID or a fingerprint.',
+  'Este teléfono no tiene Face ID ni huella que funcionen, así que cada vez que la abras te pedirá su código.': 'This phone has no working Face ID or fingerprint, so every time you open it you will be asked for its passcode.',
+  'Se cierra sola a los 5 minutos sin usarla, y te llega un aviso cada vez que se abre.': 'It closes by itself after 5 minutes without use, and you get an alert every time it opens.',
+  'Usar el código del teléfono': 'Use the phone\'s passcode',
+  '¿Usar el código del teléfono?': 'Use the phone\'s passcode?',
+  'Quien tenga este teléfono y sepa su código podrá hacer cualquier cosa en tu servidor. Face ID o la huella protegen más.': 'Anyone who has this phone and knows its passcode will be able to do anything on your server. Face ID or a fingerprint protects you better.',
+  'Este teléfono no puede abrir la terminal con su código.':
+      'This phone cannot open the terminal with its passcode.',
+  'Con Face ID, huella o código': 'With Face ID, fingerprint or passcode',
+  'Cambiaron el rostro, las huellas o el código de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.': 'The face, fingerprints or passcode of this phone changed, so the terminal\'s key no longer works. Ask for permission again.',
 };

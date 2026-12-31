@@ -26,7 +26,7 @@ found anything.
   opens and before every change to the server.
 - Charts of CPU, memory, disk and network for up to 30 days.
 - Docker containers: view, start, stop and restart them, and read their logs.
-- A server terminal, off until you allow it in the plugin, with Face ID or a fingerprint every time.
+- A server terminal, off until you allow it in the plugin, with Face ID, a fingerprint or, if you choose it, the phone's passcode every time.
 - In English, Spanish and Chinese, with a light or dark theme.
 - Files of an aaPanel server: view and download them, read-only.
 - Copies of your backups in Pixqui Cloud or any Nextcloud, encrypted before they leave the server.

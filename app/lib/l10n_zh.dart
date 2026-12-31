@@ -22,8 +22,6 @@ const chinese = <String, String>{
   'Vigilando tus servidores': '正在监控你的服务器',
   'Alertas': '警报',
   'Novedades': '动态',
-  'Cambiaron las huellas o el rostro de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.':
-      '此手机的指纹或面容已更改，终端密钥已失效。请重新申请权限。',
   'La terminal necesita Face ID o huella, y este teléfono no los tiene configurados.':
       '终端需要 Face ID 或指纹，而此手机尚未设置。',
   'Demasiados intentos. Bloquea el teléfono, desbloquéalo con tu código y vuelve a probar.':
@@ -471,7 +469,6 @@ const chinese = <String, String>{
   'Cuándo corren y su registro': '运行时间及其日志',
   'Tus respaldos, cifrados, en Pixqui Cloud': '加密后保存在 Pixqui Cloud 的备份',
   'Verlos y descargarlos': '查看和下载',
-  'Con Face ID o huella': '使用 Face ID 或指纹',
   'Verlas y respaldarlas': '查看和备份',
   'No hay bases de datos en este panel.': '此面板上没有数据库。',
   'Usuario {0}': '用户 {0}',
@@ -502,8 +499,6 @@ const chinese = <String, String>{
       '还需要在服务器上允许。请在浏览器中打开面板，进入 Mictlan 插件的手机页面，如果看到相同的代码，请点按允许：',
   'Desde la terminal se puede hacer cualquier cosa en tu servidor, así que está apagada hasta que tú la permitas en él.':
       '通过终端可以在服务器上执行任何操作，因此在你于服务器上允许之前，它是关闭的。',
-  'Cada vez que la abras te pedirá Face ID o huella; el código del teléfono no sirve. Se cierra sola a los 5 minutos sin usarla, y te llega un aviso cada vez que se abre.':
-      '每次打开都需要 Face ID 或指纹；手机密码无效。5 分钟不使用会自动关闭，每次打开你都会收到警报。',
   'Sin aaPanel, en la terminal del servidor: mictlan devices, y luego mictlan terminal -allow=ID -code={0}': '没有 aaPanel 时，在服务器终端中运行：mictlan devices，然后运行 mictlan terminal -allow=ID -code={0}',
   'Abrir': '打开',
   'Abrir de nuevo': '重新打开',
@@ -845,4 +840,17 @@ const chinese = <String, String>{
   'Rechacé una terminal': '已拒绝一次终端连接',
   'Con el acceso de {0} quisieron abrir la terminal sin la llave de ese teléfono. Quítalo en el plugin Mictlan de tu panel y vuelve a enlazarlo.':
       '有人使用 {0} 的访问权限，在没有该手机密钥的情况下试图打开终端。请在面板的 Mictlan 插件中移除它并重新配对。',
+  'Cada vez que la abras te pedirá Face ID o huella.': '每次打开都需要 Face ID 或指纹。',
+  'Este teléfono no tiene Face ID ni huella que funcionen, así que cada vez que la abras te pedirá su código.':
+      '此手机没有可用的 Face ID 或指纹，因此每次打开都会要求输入手机密码。',
+  'Se cierra sola a los 5 minutos sin usarla, y te llega un aviso cada vez que se abre.':
+      '5 分钟不使用会自动关闭，每次打开你都会收到警报。',
+  'Usar el código del teléfono': '使用手机密码',
+  '¿Usar el código del teléfono?': '使用手机密码？',
+  'Quien tenga este teléfono y sepa su código podrá hacer cualquier cosa en tu servidor. Face ID o la huella protegen más.':
+      '任何拿到此手机并知道其密码的人都可以在你的服务器上执行任何操作。Face ID 或指纹更安全。',
+  'Este teléfono no puede abrir la terminal con su código.': '此手机无法用密码打开终端。',
+  'Con Face ID, huella o código': '使用 Face ID、指纹或密码',
+  'Cambiaron el rostro, las huellas o el código de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.':
+      '此手机的面容、指纹或密码已更改，终端密钥已失效。请重新申请权限。',
 };

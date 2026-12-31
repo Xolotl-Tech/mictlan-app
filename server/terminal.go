@@ -31,11 +31,13 @@ import (
 //     teléfono por teléfono (mictlan terminal, o el plugin del panel).
 //   - Al permitirla queda ligada a una llave que vive en el chip del teléfono y
 //     que solo firma tras pasar el rostro o la huella. Cada vez que se abre, el
-//     servidor pide firmar algo nuevo. Con el token robado no alcanza.
+//     servidor pide firmar algo nuevo. Con el token robado no alcanza. Un
+//     teléfono sin rostro ni huella puede pedirla para abrirla con su código, y
+//     eso se avisa al permitirla.
 //   - Se cierra sola si nadie la usa, y avisa cada vez que se abre.
 const (
 	maxTerminals    = 4
-	terminalConfirm = time.Minute // para pasar el rostro o la huella
+	terminalConfirm = time.Minute // para pasar el rostro, la huella o el código
 )
 
 type terminals struct {
@@ -85,13 +87,14 @@ func terminalMessage(id, nonce string) []byte {
 }
 
 // AskTerminal anota que el teléfono con ese token quiere la terminal con esa
-// llave. La que ya estuviera permitida sigue valiendo.
-func (s *Store) AskTerminal(token, key string) error {
+// llave, y si la abrirá con su código. La que ya estuviera permitida sigue
+// valiendo.
+func (s *Store) AskTerminal(token, key string, passcode bool) error {
 	h := hashToken(token)
 	return s.update(func(st *stateFile) error {
 		for i := range st.Devices {
 			if d := &st.Devices[i]; same(d.Hash, h) && d.Terminal != key {
-				d.Ask = key
+				d.Ask, d.AskPasscode = key, passcode
 			}
 		}
 		return nil
@@ -105,6 +108,7 @@ func (s *Store) AllowTerminal(id, code string) error {
 		for i := range st.Devices {
 			if d := &st.Devices[i]; d.ID == id && d.Ask != "" && same(keyCode(d.Ask), code) {
 				d.Terminal, d.Ask = d.Ask, ""
+				d.TerminalPasscode, d.AskPasscode = d.AskPasscode, false
 				return nil
 			}
 		}
@@ -117,6 +121,7 @@ func (s *Store) DenyTerminal(id string) error {
 		for i := range st.Devices {
 			if d := &st.Devices[i]; d.ID == id {
 				d.Terminal, d.Ask = "", ""
+				d.TerminalPasscode, d.AskPasscode = false, false
 				return nil
 			}
 		}
@@ -143,19 +148,22 @@ func (t *terminals) handler() http.Handler {
 	mux := http.NewServeMux()
 	state := func(w http.ResponseWriter, r *http.Request, key string) {
 		d, _ := t.st.device(r.Header.Get(deviceHeader))
-		status := "off"
+		status, passcode := "off", false
 		if key != "" && d.Terminal == key {
-			status = "on"
+			status, passcode = "on", d.TerminalPasscode
 		} else if key != "" && d.Ask == key {
-			status = "asks"
+			status, passcode = "asks", d.AskPasscode
 		}
-		jsonReply(w, http.StatusOK, map[string]any{"terminal": status, "code": keyCode(key), "idle": int(t.idle.Seconds())})
+		jsonReply(w, http.StatusOK, map[string]any{"terminal": status, "code": keyCode(key), "passcode": passcode, "idle": int(t.idle.Seconds())})
 	}
 	mux.HandleFunc("GET /_mictlan/terminal/", func(w http.ResponseWriter, r *http.Request) {
 		state(w, r, r.FormValue("key"))
 	})
 	mux.HandleFunc("POST /_mictlan/terminal/", func(w http.ResponseWriter, r *http.Request) {
-		var in struct{ Key string }
+		var in struct {
+			Key      string
+			Passcode bool
+		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in) != nil {
 			jsonError(w, http.StatusBadRequest, "Datos no válidos.")
 			return
@@ -164,7 +172,7 @@ func (t *terminals) handler() http.Handler {
 			jsonError(w, http.StatusBadRequest, "La llave del teléfono no es válida.")
 			return
 		}
-		if err := t.st.AskTerminal(r.Header.Get(deviceHeader), in.Key); err != nil {
+		if err := t.st.AskTerminal(r.Header.Get(deviceHeader), in.Key, in.Passcode); err != nil {
 			log.Printf("terminal: %v", err)
 			jsonError(w, http.StatusInternalServerError, "El servidor no pudo guardar la petición.")
 			return
@@ -238,7 +246,7 @@ func (s terminalSize) valid() bool {
 	return s.Cols > 0 && s.Rows > 0 && s.Cols <= 1000 && s.Rows <= 1000
 }
 
-// confirm exige la firma que solo sale tras pasar el rostro o la huella.
+// confirm exige la firma que solo sale tras pasar el rostro, la huella o el código.
 func (t *terminals) confirm(ctx context.Context, ws *websocket.Conn, d Device) (terminalSize, string) {
 	ctx, cancel := context.WithTimeout(ctx, terminalConfirm)
 	defer cancel()

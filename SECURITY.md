@@ -39,8 +39,12 @@ bounty. Only the latest version gets fixes.
 - The terminal is a root shell. It is off until a panel administrator, or root,
   allows it for each phone, comparing a code shown on both sides. It is then
   tied to a key inside the phone's security chip (Secure Enclave or Android
-  Keystore) that signs only after a face or fingerprint match, never with the
-  passcode, and stops working if someone enrolls another one. The server checks
+  Keystore) that signs only after a face or fingerprint match and stops working
+  if someone enrolls another one. A phone without either, or with a broken
+  sensor, can ask to use its passcode as well. Then anyone who holds that phone
+  and knows its passcode can open the shell. The plugin says so before you allow
+  it, but it relies on what the app declares: the server cannot check how the
+  phone unlocked the key. The server checks
   a new signature every time, so a stolen pairing token does not open it. It
   closes after 5 minutes without use, and every opening raises an alert that
   cannot be muted. This protects the terminal only: a paired phone's access to
@@ -89,8 +93,11 @@ teléfono, quítalo en el plugin.
 La terminal es una sesión de root. Está apagada hasta que un administrador del
 panel, o root, la permite para cada teléfono comparando un código. Queda ligada
 a una llave dentro del chip del teléfono, que solo firma tras pasar el rostro o
-la huella, nunca con el código, y deja de servir si alguien registra otra
-huella. El servidor comprueba una firma nueva cada vez: la credencial robada no
+la huella, y deja de servir si alguien registra otra. Un teléfono que no los
+tiene, o los tiene averiados, puede pedir usar también su código. Entonces,
+quien tenga ese teléfono y sepa su código puede abrirla. El plugin lo avisa
+antes de que la permitas, pero se fía de lo que declara la app: el servidor no
+puede comprobar cómo se desbloqueó la llave. El servidor comprueba una firma nueva cada vez: la credencial robada no
 basta para abrirla. Se cierra a los 5 minutos sin uso, y cada apertura manda un
 aviso que no se puede apagar. Esto protege solo la terminal: el acceso de un
 teléfono enlazado a la API de aaPanel ya alcanza para cambiar el servidor.

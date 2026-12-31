@@ -246,6 +246,10 @@
       "{0}，自 {1} 起。可以打开终端。"],
     "{0} pide abrir la terminal: podrá hacer cualquier cosa en este servidor, como root. Permítelo solo si lo pediste tú y si en la app aparece este mismo código:": ["{0} asks to open the terminal: it will be able to do anything on this server, as root. Allow it only if you asked for it and the app shows this same code:",
       "{0} 请求打开终端：它将能以 root 身份在此服务器上执行任何操作。仅当是你本人发起请求且应用显示相同代码时才允许："],
+    "{0}, desde el {1}. Puede abrir la terminal, también con el código del teléfono.": ["{0}, since {1}. It can open the terminal, also with the phone's passcode.",
+      "{0}，添加于 {1}。可以打开终端，也可以使用手机密码。"],
+    "Este teléfono la abrirá también con su código, no solo con Face ID o huella: quien lo tenga y sepa el código podrá entrar.": ["This phone will also open it with its passcode, not only with Face ID or a fingerprint: anyone who has it and knows the passcode will get in.",
+      "此手机也可以用密码打开终端，而不仅限于 Face ID 或指纹：任何拿到手机并知道密码的人都能进入。"],
     "Quitar terminal": ["Remove terminal",
       "移除终端"],
     "¿Quitar la terminal?": ["Remove the terminal?",
@@ -530,7 +534,7 @@
     state.devices.forEach(function (d) {
       // El nombre lo escribe el teléfono: siempre como texto, nunca como HTML.
       var name = d.name || t('Teléfono'), row = make('div', 'm-device'), buttons = make('div');
-      row.appendChild(make('span', '', t(d.terminal ? '{0}, desde el {1}. Puede abrir la terminal.' : '{0}, desde el {1}', name, new Date(d.added * 1000).toLocaleString(lang))));
+      row.appendChild(make('span', '', t(d.terminal_passcode ? '{0}, desde el {1}. Puede abrir la terminal, también con el código del teléfono.' : d.terminal ? '{0}, desde el {1}. Puede abrir la terminal.' : '{0}, desde el {1}', name, new Date(d.added * 1000).toLocaleString(lang))));
       if (d.terminal) buttons.appendChild(twice(t('Quitar terminal'), t('¿Quitar la terminal?'), t('Quitando…'), 'terminal', { device: d.id }));
       buttons.appendChild(twice(t('Quitar'), t('¿Quitar el acceso?'), t('Quitando…'), 'revoke', { device: d.id }));
       row.appendChild(buttons);
@@ -539,6 +543,7 @@
       var ask = make('div', 'm-ask');
       ask.appendChild(make('p', '', t('{0} pide abrir la terminal: podrá hacer cualquier cosa en este servidor, como root. Permítelo solo si lo pediste tú y si en la app aparece este mismo código:', name)));
       ask.appendChild(make('p', 'm-code', d.ask));
+      if (d.ask_passcode) ask.appendChild(make('p', '', t('Este teléfono la abrirá también con su código, no solo con Face ID o huella: quien lo tenga y sepa el código podrá entrar.')));
       ask.appendChild(twice(t('Permitir'), t('¿El código es igual?'), t('Permitiendo…'), 'terminal', { device: d.id, allow: 1, code: d.ask }));
       ask.appendChild(document.createTextNode(' '));
       if (!d.terminal) ask.appendChild(twice(t('Rechazar'), t('¿Rechazar?'), t('Rechazando…'), 'terminal', { device: d.id }));

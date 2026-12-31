@@ -13,7 +13,7 @@ Las claves se guardan en el llavero de iOS o cifradas con Android Keystore.
 | Tareas programadas y su registro, solo consulta | Sí | No |
 | Copias de los respaldos en Pixqui Cloud | Sí | No |
 | Archivos: verlos y descargarlos | Sí, con Mictlan | No |
-| Terminal, con Face ID o huella | Sí, con Mictlan | Sí, con Mictlan |
+| Terminal, con Face ID, huella o código | Sí, con Mictlan | Sí, con Mictlan |
 | Iniciar, detener y reiniciar servicios | Sí | Sí |
 | Ver sitios | Sí | Sí |
 | Pausar y activar sitios | Sí | No (el panel no lo aplica en Nginx) |

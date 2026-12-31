@@ -86,6 +86,10 @@ mictlan terminal -deny=ID                        # para quitarla
 Abre una sesión de root aparte del servicio, por medio de systemd. Se cierra a
 los 5 minutos sin teclear nada, y cada vez que se abre llega un aviso.
 
+Cada vez que se abre, el teléfono pide Face ID o huella. Si no los tiene, o no
+le funcionan, la app permite pedirla con el código del teléfono: el plugin y
+`mictlan devices` lo avisan antes de que la permitas.
+
 ### Copias en la nube
 
 En la app, en Más, Copias en la nube. Cada respaldo que haga aaPanel en el disco

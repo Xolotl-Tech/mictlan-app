@@ -33,8 +33,12 @@ import workmanager_apple
 
 /// Llave para la terminal: no sale del Secure Enclave y cada firma exige Face
 /// ID o Touch ID. Si cambia el rostro o las huellas, iOS la da por perdida.
+///
+/// Quien no los tiene, o los tiene averiados, puede elegir otra que también se
+/// conforma con el código del teléfono. Solo existe una de las dos.
 enum PhoneKey {
   private static let tag = Data("tech.xolotl.mictlan.terminal".utf8)
+  private static let passcodeTag = Data("tech.xolotl.mictlan.terminal.passcode".utf8)
   // Lo que va antes del punto en una llave pública P-256 en DER.
   private static let header = Data([
     0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01,
@@ -49,8 +53,15 @@ enum PhoneKey {
       var answer: Any?
       do {
         switch call.method {
-        case "read": answer = try find(LAContext()).map(publicKey)
-        case "create": answer = try publicKey(create())
+        case "options":
+          answer = [
+            "biometrics": problem(LAContext(), passcode: false) != "none",
+            "passcode": problem(LAContext(), passcode: true) == nil,
+          ]
+        case "read": answer = try find(LAContext()).map { try publicKey($0.key) }
+        case "create":
+          let a = call.arguments as? [String: Any]
+          answer = try publicKey(create(passcode: a?["passcode"] as? Bool ?? false))
         case "sign":
           guard let a = call.arguments as? [String: Any],
             let message = a["message"] as? FlutterStandardTypedData,
@@ -67,7 +78,12 @@ enum PhoneKey {
     }
   }
 
-  private static func find(_ context: LAContext) throws -> SecKey? {
+  private static func find(_ context: LAContext) throws -> (key: SecKey, passcode: Bool)? {
+    if let key = try find(tag, context) { return (key, false) }
+    return try find(passcodeTag, context).map { ($0, true) }
+  }
+
+  private static func find(_ tag: Data, _ context: LAContext) throws -> SecKey? {
     let query: [String: Any] = [
       kSecClass as String: kSecClassKey,
       kSecAttrApplicationTag as String: tag,
@@ -90,20 +106,34 @@ enum PhoneKey {
     return (header + point).base64EncodedString()
   }
 
-  private static func checkBiometrics(_ context: LAContext) throws {
+  /// Por qué el teléfono no podría pedirlo ahora, o nulo si puede.
+  private static func problem(_ context: LAContext, passcode: Bool) -> String? {
     var error: NSError?
-    if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) { return }
-    throw Failure(code: error?.code == LAError.biometryLockout.rawValue ? "locked" : "none")
+    let policy: LAPolicy =
+      passcode ? .deviceOwnerAuthentication : .deviceOwnerAuthenticationWithBiometrics
+    if context.canEvaluatePolicy(policy, error: &error) { return nil }
+    if passcode { return "nopasscode" }
+    return error?.code == LAError.biometryLockout.rawValue ? "locked" : "none"
   }
 
-  private static func create() throws -> SecKey {
-    try checkBiometrics(LAContext())
-    SecItemDelete([
-      kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: tag,
-    ] as CFDictionary)
+  private static func check(_ context: LAContext, passcode: Bool) throws {
+    if let code = problem(context, passcode: passcode) { throw Failure(code: code) }
+  }
+
+  private static func create(passcode: Bool) throws -> SecKey {
+    try check(LAContext(), passcode: passcode)
+    for old in [tag, passcodeTag] {
+      SecItemDelete([
+        kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: old,
+      ] as CFDictionary)
+    }
+    // La del código se pierde si alguien quita el código del teléfono.
     guard let access = SecAccessControlCreateWithFlags(
-      nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-      [.privateKeyUsage, .biometryCurrentSet], nil)
+      nil,
+      passcode
+        ? kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+        : kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+      [.privateKeyUsage, passcode ? .userPresence : .biometryCurrentSet], nil)
     else { throw Failure(code: "failed") }
     let attributes: [String: Any] = [
       kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
@@ -111,7 +141,7 @@ enum PhoneKey {
       kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
       kSecPrivateKeyAttrs as String: [
         kSecAttrIsPermanent as String: true,
-        kSecAttrApplicationTag as String: tag,
+        kSecAttrApplicationTag as String: passcode ? passcodeTag : tag,
         kSecAttrAccessControl as String: access,
       ] as [String: Any],
     ]
@@ -124,8 +154,8 @@ enum PhoneKey {
   private static func sign(_ message: Data, _ reason: String) throws -> Data {
     let context = LAContext()
     context.localizedReason = reason
-    try checkBiometrics(context)
-    guard let key = try find(context) else { throw Failure(code: "gone") }
+    guard let (key, passcode) = try find(context) else { throw Failure(code: "gone") }
+    try check(context, passcode: passcode)
     var error: Unmanaged<CFError>?
     if let signature = SecKeyCreateSignature(
       key, .ecdsaSignatureMessageX962SHA256, message as CFData, &error) as Data?

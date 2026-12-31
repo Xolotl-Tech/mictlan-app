@@ -20,8 +20,17 @@ class FakeKey implements PhoneKey {
 
   @override
   Future<String?> read() async => key;
+  ({bool biometrics, bool passcode}) can = (biometrics: true, passcode: true);
+  bool passcode = false;
+
   @override
-  Future<String> create() async => key = 'llave ${++created}';
+  Future<({bool biometrics, bool passcode})> options() async => can;
+  @override
+  Future<String> create({bool passcode = false}) async {
+    this.passcode = passcode;
+    return key = 'llave ${++created}';
+  }
+
   @override
   Future<Uint8List> sign(Uint8List message, String reason) async {
     this.reason = reason;
@@ -53,13 +62,26 @@ class FakeSession implements TerminalSession {
 class FakeTerminal implements TerminalClient {
   TerminalAccess access = TerminalAccess.off;
   FakeSession? session;
+  bool old = false;
+  bool? passcode;
+
+  @override
+  Future<void> requirePasscode() async {
+    if (old) throw const PanelException('Actualiza el plugin.');
+  }
 
   @override
   Future<(TerminalAccess, String)> status(String key) async =>
       (access, 'ABCDE-23456');
   @override
-  Future<(TerminalAccess, String)> ask(String key) async =>
-      (access = TerminalAccess.asks, 'ABCDE-23456');
+  Future<(TerminalAccess, String)> ask(
+    String key, {
+    bool passcode = false,
+  }) async {
+    this.passcode = passcode;
+    return (access = TerminalAccess.asks, 'ABCDE-23456');
+  }
+
   @override
   Future<TerminalSession> open({
     required Future<Uint8List> Function(Uint8List message) sign,
@@ -118,6 +140,7 @@ void main() {
     await t.tap(find.text('Pedir permiso'));
     await t.pump();
     await t.pump();
+    expect(server.passcode, isFalse);
     expect(find.text('ABCDE-23456'), findsOneWidget);
     await shot('22-terminal-codigo');
 
@@ -158,6 +181,42 @@ void main() {
     expect(find.textContaining('Se cerró sola'), findsOneWidget);
     expect(find.text('Abrir de nuevo'), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('sin rostro ni huella se pide con el código', (t) async {
+    key.can = (biometrics: false, passcode: true);
+    await open(t);
+    expect(find.text('Pedir permiso'), findsNothing);
+    await shot('24-terminal-pin');
+    Future<void> ask() async {
+      await t.tap(find.text('Usar el código del teléfono'));
+      await t.pumpAndSettle();
+      await shot('25-terminal-pin-confirmar');
+      await t.tap(find.text('Pedir permiso'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    // Un servidor que no lo avisaría: ni se crea la llave.
+    server.old = true;
+    await ask();
+    expect(find.text('Actualiza el plugin.'), findsOneWidget);
+    expect(key.created, 0);
+
+    server.old = false;
+    await ask();
+    expect(key.passcode && server.passcode!, isTrue);
+    expect(find.text('ABCDE-23456'), findsOneWidget);
+  });
+
+  testWidgets('con rostro, el código es la segunda opción', (t) async {
+    await open(t);
+    expect(find.text('Pedir permiso'), findsOneWidget);
+    expect(find.text('Usar el código del teléfono'), findsOneWidget);
+    key.can = (biometrics: true, passcode: false);
+    await t.pumpWidget(const SizedBox());
+    await open(t);
+    expect(find.text('Usar el código del teléfono'), findsNothing);
   });
 
   testWidgets('sin pasar el rostro no se abre; si cambió, se pide', (t) async {

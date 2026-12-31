@@ -11,8 +11,8 @@ import '../panels/terminal.dart';
 import 'widgets.dart';
 import '../l10n.dart';
 
-/// Terminal del servidor: pide permiso la primera vez, y Face ID o huella cada
-/// vez que se abre.
+/// Terminal del servidor: pide permiso la primera vez, y Face ID, huella o el
+/// código del teléfono cada vez que se abre.
 class TerminalPage extends StatefulWidget {
   const TerminalPage({
     super.key,
@@ -33,6 +33,7 @@ class TerminalPage extends StatefulWidget {
 class _TerminalPageState extends State<TerminalPage> {
   TerminalAccess? _access;
   String _code = '';
+  ({bool biometrics, bool passcode}) _can = (biometrics: true, passcode: false);
   String? _problem;
   bool _busy = true;
   TerminalSession? _session;
@@ -68,6 +69,7 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   Future<void> _check() async {
+    _can = await widget.phoneKey.options();
     final key = await widget.phoneKey.read();
     if (key == null) {
       _access = TerminalAccess.off;
@@ -78,8 +80,23 @@ class _TerminalPageState extends State<TerminalPage> {
   }
 
   /// Siempre con una llave nueva: la anterior pudo quedar inservible.
-  Future<void> _ask() async =>
-      _set(await widget.client.ask(await widget.phoneKey.create()));
+  Future<void> _ask({bool passcode = false}) async {
+    if (passcode) await widget.client.requirePasscode();
+    final key = await widget.phoneKey.create(passcode: passcode);
+    _set(await widget.client.ask(key, passcode: passcode));
+  }
+
+  Future<void> _askWithPasscode() async {
+    final ok = await confirm(
+      context,
+      title: tr('¿Usar el código del teléfono?'),
+      body: tr(
+        'Quien tenga este teléfono y sepa su código podrá hacer cualquier cosa en tu servidor. Face ID o la huella protegen más.',
+      ),
+      action: tr('Pedir permiso'),
+    );
+    if (ok && mounted) await _run(() => _ask(passcode: true));
+  }
 
   void _set((TerminalAccess, String) state) {
     _access = state.$1;
@@ -186,8 +203,13 @@ class _TerminalPageState extends State<TerminalPage> {
         tr(
           'Desde la terminal se puede hacer cualquier cosa en tu servidor, así que está apagada hasta que tú la permitas en él.',
         ),
+        _can.biometrics || !_can.passcode
+            ? tr('Cada vez que la abras te pedirá Face ID o huella.')
+            : tr(
+                'Este teléfono no tiene Face ID ni huella que funcionen, así que cada vez que la abras te pedirá su código.',
+              ),
         tr(
-          'Cada vez que la abras te pedirá Face ID o huella; el código del teléfono no sirve. Se cierra sola a los 5 minutos sin usarla, y te llega un aviso cada vez que se abre.',
+          'Se cierra sola a los 5 minutos sin usarla, y te llega un aviso cada vez que se abre.',
         ),
       ],
     };
@@ -237,9 +259,14 @@ class _TerminalPageState extends State<TerminalPage> {
                 _problem == null ? tr('Abrir') : tr('Abrir de nuevo'),
               ),
             ),
+            TerminalAccess.off when _can.biometrics || !_can.passcode =>
+              FilledButton(
+                onPressed: () => _run(_ask),
+                child: Text(tr('Pedir permiso')),
+              ),
             TerminalAccess.off => FilledButton(
-              onPressed: () => _run(_ask),
-              child: Text(tr('Pedir permiso')),
+              onPressed: _askWithPasscode,
+              child: Text(tr('Usar el código del teléfono')),
             ),
             TerminalAccess.asks => const SizedBox.shrink(),
             null => FilledButton(
@@ -248,10 +275,21 @@ class _TerminalPageState extends State<TerminalPage> {
             ),
           },
         ),
+        if (_access == TerminalAccess.off && _can.biometrics && _can.passcode)
+          Center(
+            child: TextButton(
+              onPressed: _askWithPasscode,
+              child: Text(tr('Usar el código del teléfono')),
+            ),
+          ),
         if (_access == TerminalAccess.on && _problem != null)
           Center(
             child: TextButton(
-              onPressed: () => _run(_ask),
+              // Enseña las formas de pedirla; el permiso que hay sigue valiendo.
+              onPressed: () => setState(() {
+                _access = TerminalAccess.off;
+                _problem = null;
+              }),
               child: Text(tr('Pedir permiso de nuevo')),
             ),
           ),

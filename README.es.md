@@ -26,7 +26,7 @@ encontró algo.
   antes de cada cambio en el servidor.
 - Gráficas de CPU, memoria, disco y red de hasta 30 días.
 - Contenedores de Docker: verlos, iniciarlos, detenerlos y leer sus registros.
-- Terminal del servidor, apagada hasta que la permites en el plugin y con Face ID o huella cada vez.
+- Terminal del servidor, apagada hasta que la permites en el plugin y con Face ID, huella o, si lo eliges, el código del teléfono cada vez.
 - En español, inglés y chino, con tema claro u oscuro.
 - Archivos del servidor con aaPanel: verlos y descargarlos, sin poder cambiarlos.
 - Copias de tus respaldos en Pixqui Cloud u otro Nextcloud, cifradas antes de salir del servidor.

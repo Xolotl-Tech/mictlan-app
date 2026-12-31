@@ -104,7 +104,12 @@ void main() {
     Future<TerminalSession> start([Future<Uint8List> Function(Uint8List)? s]) =>
         client.open(sign: s ?? sign, cols: 80, rows: 24);
     expect((await client.status(public)).$1, TerminalAccess.off);
-    final (access, check) = await client.ask(public);
+    await client.requirePasscode();
+    final (access, check) = await client.ask(public, passcode: true);
+    expect(
+      await run(bin, ['devices', '-state=${dir.path}/s']),
+      contains('con el código del teléfono'),
+    );
     expect(access, TerminalAccess.asks);
     await expectLater(start(), throwsA(isA<PanelException>()));
 

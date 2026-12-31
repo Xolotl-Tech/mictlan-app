@@ -25,7 +25,7 @@ import (
 )
 
 // Se compara con la del plugin para saber si hay que actualizar.
-const version = "2.4.0"
+const version = "2.4.1"
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
@@ -188,7 +188,8 @@ func printDevices(st *Store, asJSON bool) error {
 		out := []map[string]any{} // sin la huella del token
 		for _, d := range list {
 			out = append(out, map[string]any{"id": d.ID, "name": d.Name, "added": d.Added.Unix(),
-				"terminal": d.Terminal != "", "ask": keyCode(d.Ask)})
+				"terminal": d.Terminal != "", "terminal_passcode": d.TerminalPasscode,
+				"ask": keyCode(d.Ask), "ask_passcode": d.AskPasscode})
 		}
 		printJSON(out)
 		return nil
@@ -197,9 +198,15 @@ func printDevices(st *Store, asJSON bool) error {
 		terminal := ""
 		if d.Terminal != "" {
 			terminal = "  con terminal"
+			if d.TerminalPasscode {
+				terminal += " (la abre con el código del teléfono)"
+			}
 		}
 		if d.Ask != "" {
 			terminal += "  pide la terminal, código " + keyCode(d.Ask)
+			if d.AskPasscode {
+				terminal += " (la abrirá con el código del teléfono, no con rostro o huella)"
+			}
 		}
 		fmt.Printf("%s  %s  %s%s\n", d.ID, d.Added.Format("2006-01-02 15:04"), d.Name, terminal)
 	}

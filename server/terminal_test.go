@@ -125,6 +125,57 @@ func (t *terminalTest) allow(key string) {
 	}
 }
 
+// Que un teléfono la abre con su código se ve antes de permitirla, y deja de
+// valer al pedirla otra vez sin él o al quitarla.
+func TestTerminalPasscode(tt *testing.T) {
+	t := newTerminalTest(tt)
+	_, public := phoneKey(tt)
+	post := func(passcode bool) (out struct{ Passcode *bool }) {
+		body, _ := json.Marshal(map[string]any{"key": public, "passcode": passcode})
+		req, _ := http.NewRequest("POST", t.url, bytes.NewReader(body))
+		req.Header.Set(deviceHeader, t.token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		json.NewDecoder(res.Body).Decode(&out)
+		return out
+	}
+	check := func(ask, terminal bool) string {
+		t.Helper()
+		list, _ := t.st.Devices()
+		if d := list[0]; d.AskPasscode != ask || d.TerminalPasscode != terminal {
+			t.Fatalf("%+v", d)
+		}
+		return list[0].ID
+	}
+	if out := post(true); out.Passcode == nil || !*out.Passcode {
+		t.Fatal("no contestó que es con código")
+	}
+	id := check(true, false)
+	if err := t.st.AllowTerminal(id, keyCode(public)); err != nil {
+		t.Fatal(err)
+	}
+	check(false, true)
+	// Ya permitida, no se puede cambiar lo que se dijo al permitirla.
+	if out := post(false); !*out.Passcode {
+		t.Fatal("dejó de avisar")
+	}
+	check(false, true)
+	_, public = phoneKey(tt)
+	post(false)
+	check(false, true)
+	if err := t.st.AllowTerminal(id, keyCode(public)); err != nil {
+		t.Fatal(err)
+	}
+	check(false, false)
+	_, public = phoneKey(tt)
+	post(true)
+	t.st.DenyTerminal(id)
+	check(false, false)
+}
+
 func TestTerminalNeedsPermission(tt *testing.T) {
 	t := newTerminalTest(tt)
 	key, public := phoneKey(tt)

@@ -860,7 +860,12 @@ class _More extends StatelessWidget {
           tr('Verlos y descargarlos'),
           files,
         ),
-        (Icons.terminal, tr('Terminal'), tr('Con Face ID o huella'), terminal),
+        (
+          Icons.terminal,
+          tr('Terminal'),
+          tr('Con Face ID, huella o código'),
+          terminal,
+        ),
         (
           Icons.storage,
           tr('Bases de datos'),

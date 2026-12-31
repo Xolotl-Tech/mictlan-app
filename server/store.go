@@ -38,6 +38,10 @@ type Device struct {
 	// Llaves públicas para la terminal: la permitida y la que pide permiso.
 	Terminal string `json:"terminal,omitempty"`
 	Ask      string `json:"ask,omitempty"`
+	// La llave también firma con el código del teléfono. Lo declara la app; el
+	// servidor no puede comprobarlo.
+	TerminalPasscode bool `json:"terminal_passcode,omitempty"`
+	AskPasscode      bool `json:"ask_passcode,omitempty"`
 }
 
 type stateFile struct {

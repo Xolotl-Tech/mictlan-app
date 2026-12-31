@@ -23,7 +23,8 @@ enum TerminalAccess {
 /// Terminal del servidor. La sirve Mictlan, no el panel.
 ///
 /// Se permite en el servidor, nunca desde aquí, y queda ligada a una llave del
-/// teléfono que solo firma tras pasar el rostro o la huella.
+/// teléfono que solo firma tras pasar el rostro, la huella o, si así se pidió,
+/// el código del teléfono.
 class TerminalClient {
   TerminalClient(this.config)
     : assert(config.link != null),
@@ -39,8 +40,20 @@ class TerminalClient {
       _access(await _http.send('GET', _path, query: {'key': key}));
 
   /// Pide permiso. Devuelve el código que debe verse igual en el servidor.
-  Future<(TerminalAccess, String code)> ask(String key) async =>
-      _access(await _http.send('POST', _path, json: {'key': key}));
+  /// Con [passcode], el servidor avisa que este teléfono la abre con su código.
+  Future<(TerminalAccess, String code)> ask(
+    String key, {
+    bool passcode = false,
+  }) async => _access(
+    await _http.send('POST', _path, json: {'key': key, 'passcode': passcode}),
+  );
+
+  /// Un servidor anterior la permitiría sin avisar que se abre con el código.
+  Future<void> requirePasscode() async {
+    final res = await _http.send('GET', _path);
+    _access(res);
+    if ((res.json as Map)['passcode'] is! bool) throw _old();
+  }
 
   String get _path => _link.path('terminal/');
 
@@ -54,12 +67,14 @@ class TerminalClient {
         throw PanelException(trServer(error));
       }
     }
-    throw PanelException(
-      tr(
-        'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin para usar la terminal.',
-      ),
-    );
+    throw _old();
   }
+
+  static PanelException _old() => PanelException(
+    tr(
+      'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin para usar la terminal.',
+    ),
+  );
 
   /// Abre una sesión. [sign] firma lo que pide el servidor, tras comprobar
   /// quién tiene el teléfono.
