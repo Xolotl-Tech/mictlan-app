@@ -274,6 +274,7 @@ func (t *terminals) run(ctx context.Context, cancel func(), ws *websocket.Conn, 
 	var used atomic.Int64
 	touch := func() { used.Store(time.Now().UnixNano()) }
 	touch()
+	var typed atomic.Bool
 	ended := make(chan string, 3)
 	go func() { // lo que se ve
 		buf := make([]byte, 32<<10)
@@ -283,7 +284,10 @@ func (t *terminals) run(ctx context.Context, cancel func(), ws *websocket.Conn, 
 				ended <- "gone"
 				return
 			}
-			if err != nil {
+			if err != nil && !typed.Load() {
+				ended <- "failed" // terminó sin que nadie escribiera nada
+				return
+			} else if err != nil {
 				ended <- "exit"
 				return
 			}
@@ -298,6 +302,7 @@ func (t *terminals) run(ctx context.Context, cancel func(), ws *websocket.Conn, 
 			}
 			touch()
 			if kind == websocket.MessageBinary {
+				typed.Store(true)
 				_, err = pty.Write(data)
 			} else if s := (terminalSize{}); json.Unmarshal(data, &s) == nil && s.valid() {
 				err = resizePTY(pty, s.Cols, s.Rows)

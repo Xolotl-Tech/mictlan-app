@@ -204,6 +204,20 @@ func TestTerminalClosesAlone(tt *testing.T) {
 	t.Fatal("quedó abierta")
 }
 
+func TestTerminalFailsToStart(tt *testing.T) {
+	t := newTerminalTest(tt)
+	t.terms.command = func() *exec.Cmd { return exec.Command("/bin/sh", "-c", "echo sin bus; exit 1") }
+	key, public := phoneKey(tt)
+	t.allow(public)
+	ws, err := t.open(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen, reason := t.until(ws, ""); !strings.Contains(seen, "sin bus") || !strings.Contains(reason, "failed") {
+		t.Errorf("%q %q", seen, reason)
+	}
+}
+
 func TestTerminalRevoked(tt *testing.T) {
 	t := newTerminalTest(tt)
 	key, public := phoneKey(tt)

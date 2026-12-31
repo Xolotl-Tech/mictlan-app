@@ -1,6 +1,7 @@
 package main
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -168,6 +169,9 @@ func newestBackups(root string) []panelBackup {
 			if err != nil || st.Size() == 0 {
 				return nil
 			}
+			if st.Size() < 1024 && emptyGzip(p) {
+				return nil
+			}
 			f.path, f.size, f.mod = p, st.Size(), st.ModTime()
 			found[f.item] = f
 			return nil
@@ -179,6 +183,22 @@ func newestBackups(root string) []panelBackup {
 	}
 	slices.SortFunc(out, func(a, b panelBackup) int { return strings.Compare(a.item, b.item) })
 	return out
+}
+
+// emptyGzip reconoce lo que deja aaPanel 6.8 cuando falla mysqldump: un archivo
+// comprimido sin nada dentro. Subirlo acabaría borrando las copias buenas.
+func emptyGzip(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		return false
+	}
+	n, err := io.ReadFull(z, make([]byte, 1))
+	return n == 0 && err == io.EOF
 }
 
 func (f panelBackup) label() string {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"math/rand/v2"
@@ -32,6 +33,23 @@ func TestParseBackup(t *testing.T) {
 		if _, ok := parseBackup("site", bad); ok {
 			t.Error(bad)
 		}
+	}
+}
+
+func TestNewestSkipsEmptyDump(t *testing.T) {
+	root := t.TempDir()
+	dump := func(day, text string) {
+		var buf bytes.Buffer
+		z := gzip.NewWriter(&buf)
+		z.Write([]byte(text))
+		z.Close()
+		put(t, root+"/database/db_tienda_202601"+day+"_023000.sql.gz", buf.String())
+	}
+	dump("02", "create table a;")
+	dump("03", "")
+	got := newestBackups(root)
+	if len(got) != 1 || got[0].stamp != "20260102023000" {
+		t.Fatalf("%+v", got)
 	}
 }
 
