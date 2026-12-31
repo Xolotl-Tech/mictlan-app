@@ -383,7 +383,8 @@ func shellCommand() *exec.Cmd {
 }
 
 func systemdRun(version int) []string {
-	args := []string{"--quiet", "--pty", "--description=Terminal de Mictlan"}
+	// -t y no --pty: systemd 219, el de CentOS 7, anuncia --pty y no lo acepta.
+	args := []string{"--quiet", "-t", "--description=Terminal de Mictlan"}
 	if version >= 236 {
 		// Al cerrar solo termina la sesión, no lo que se dejó en segundo plano.
 		args = append(args, "--collect", "--property=KillMode=process", "--property=SendSIGHUP=yes")

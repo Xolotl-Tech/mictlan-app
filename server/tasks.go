@@ -211,7 +211,7 @@ func tasksHandler(panel, logs string) http.Handler {
 // programa lo escribe en el registro de la tarea.
 var (
 	reBackupTask  = regexp.MustCompile(`(?m)\.py (site|database|path) (.+?) \d+(?: \S+)*\s*$`)
-	reBackupError = regexp.MustCompile(`(?m)^\|-(?:Error|错误|خطا)\s*[：:]\s*(.*)$`)
+	reBackupError = regexp.MustCompile(`(?m)^(?:\|-(?:Error|错误|خطا)\s*[：:]\s*(.*)|(Traceback \(most recent call last\):.*))$`)
 )
 
 type backupFailure struct {
@@ -256,6 +256,10 @@ func (b *backupLogs) check() []backupFailure {
 		b.seen[file] = size - int64(len(text)-end) // lo que quede a media línea, a la próxima
 		f := backupFailure{task: task, title: backupTitle(kind[1], kind[2])}
 		for _, m := range reBackupError.FindAllStringSubmatch(text[:end], -1) {
+			if m[2] != "" { // el programa de aaPanel se cayó sin decir por qué
+				f.errors = append(f.errors, "El programa de aaPanel se detuvo a la mitad. Pasa cuando ya no existe lo que había que respaldar.")
+				continue
+			}
 			f.errors = append(f.errors, backupReason(m[1]))
 		}
 		if len(f.errors) > 0 {

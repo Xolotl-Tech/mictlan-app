@@ -125,6 +125,12 @@ func TestBackupFailures(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 
+	// Si el sitio ya no existe, el programa de aaPanel se cae sin decirlo.
+	add("all.log", "Traceback (most recent call last):\n  File \"x.py\", line 1\nIndexError: list index out of range\n")
+	if got := b.check(); len(got) != 1 || len(got[0].errors) != 1 || !strings.Contains(got[0].errors[0], "ya no existe") {
+		t.Fatalf("%+v", got)
+	}
+
 	a, err := OpenAlerts(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
