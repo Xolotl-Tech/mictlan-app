@@ -277,7 +277,7 @@ func netBytes(dev string, physical func(string) bool) (rx, tx uint64) {
 		if physical(name) {
 			found = true
 			rx, tx = rx+r, tx+t
-		} else if strings.HasPrefix(name, "e") {
+		} else if strings.HasPrefix(name, "e") || strings.HasPrefix(name, "venet") {
 			vrx, vtx = vrx+r, vtx+t
 		}
 	}
