@@ -4,6 +4,7 @@ import 'link.dart';
 import 'models.dart';
 import 'panel_http.dart';
 import 'server_logs.dart';
+import '../l10n.dart';
 
 /// Alertas que detecta Mictlan junto al panel.
 enum AlertKind {
@@ -20,9 +21,11 @@ enum AlertKind {
   /// Pruebas, y tipos que un servidor más nuevo conozca y esta app no.
   other('Otras', '');
 
-  const AlertKind(this.label, this.detail);
-  final String label;
-  final String detail;
+  const AlertKind(this._label, this._detail);
+  final String _label;
+  String get label => tr(_label);
+  final String _detail;
+  String get detail => tr(_detail);
 
   static AlertKind parse(Object? v) => values.asNameMap()[v] ?? AlertKind.other;
 }
@@ -71,8 +74,8 @@ class ServerAlert {
     time: DateTime.parse(j['time'] as String).toLocal(),
     kind: AlertKind.parse(j['kind']),
     level: AlertLevel.parse(j['level']),
-    title: j['title'] as String,
-    body: j['body'] as String,
+    title: trServer(j['title'] as String),
+    body: trServer(j['body'] as String),
     ip: j['ip'] as String?,
     service: j['service'] as String?,
     rule: j['rule'] as int?,
@@ -127,8 +130,9 @@ enum CertificateProblem {
   panel('Lo renueva certbot en el servidor, no la app.'),
   early('');
 
-  const CertificateProblem(this.text);
-  final String text;
+  const CertificateProblem(this._text);
+  final String _text;
+  String get text => tr(_text);
 
   static CertificateProblem? parse(Object? v) =>
       v == null ? null : values.asNameMap()[v] ?? issuer;
@@ -162,7 +166,7 @@ class SiteCertificate {
     expires: DateTime.parse(j['notAfter'] as String),
     problem: CertificateProblem.parse(j['problem']),
     busy: j['busy'] == true,
-    error: j['error'] as String? ?? '',
+    error: trServer(j['error'] as String? ?? ''),
   );
 }
 
@@ -211,10 +215,10 @@ class RuleProposal {
     id: j['id'] as int,
     site: j['site'] as String,
     zone: j['zone'] as String,
-    blocks: (j['blocks'] as List).cast(),
+    blocks: [for (final b in j['blocks'] as List) trServer(b as String)],
     text: j['text'] as String,
     status: RuleStatus.parse(j['status']),
-    warnings: (j['warnings'] as List).cast(),
+    warnings: [for (final w in j['warnings'] as List) trServer(w as String)],
     matched: j['matched'] as int?,
     total: j['total'] as int?,
     days: j['days'] as int?,
@@ -251,7 +255,7 @@ class AlertRules {
     zones: (j['zones'] as List).cast(),
     used: j['used'] as int,
     limit: j['limit'] as int,
-    problem: j['problem'] as String,
+    problem: trServer(j['problem'] as String),
     proposals: [
       for (final p in j['proposals'] as List)
         RuleProposal.fromJson((p as Map).cast()),
@@ -363,8 +367,8 @@ class AlertsClient {
     if (body is Map && body['points'] is List) {
       return History.fromJson(body.cast());
     }
-    throw const PanelException(
-      'Este servidor todavía no guarda historial. Actualiza Mictlan en él.',
+    throw PanelException(
+      tr('Este servidor todavía no guarda historial. Actualiza Mictlan en él.'),
     );
   }
 
@@ -422,11 +426,14 @@ class AlertsClient {
     )).json;
     if (body is Map) {
       if (body[field] is List) return body.cast();
-      if (body['error'] case final String error) throw PanelException(error);
+      if (body['error'] case final String error) {
+        throw PanelException(trServer(error));
+      }
     }
-    throw const PanelException(
-      'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin '
-      'para ver esto.',
+    throw PanelException(
+      tr(
+        'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin para ver esto.',
+      ),
     );
   }
 
@@ -449,11 +456,14 @@ class AlertsClient {
           for (final c in list) SiteCertificate.fromJson((c as Map).cast()),
         ];
       }
-      if (body['error'] case final String error) throw PanelException(error);
+      if (body['error'] case final String error) {
+        throw PanelException(trServer(error));
+      }
     }
-    throw const PanelException(
-      'Este servidor todavía no revisa los certificados. Actualiza Mictlan '
-      'en él.',
+    throw PanelException(
+      tr(
+        'Este servidor todavía no revisa los certificados. Actualiza Mictlan en él.',
+      ),
     );
   }
 
@@ -476,12 +486,15 @@ class AlertsClient {
       if (body['alerts'] is List && body['settings'] is Map) {
         return AlertState.fromJson(body.cast());
       }
-      if (body['error'] case final String error) throw PanelException(error);
+      if (body['error'] case final String error) {
+        throw PanelException(trServer(error));
+      }
     }
     // Un servidor anterior a las alertas le pasa la petición al panel.
-    throw const PanelException(
-      'Este servidor todavía no vigila alertas. Actualiza Mictlan con el '
-      'instalador más reciente.',
+    throw PanelException(
+      tr(
+        'Este servidor todavía no vigila alertas. Actualiza Mictlan con el instalador más reciente.',
+      ),
     );
   }
 }

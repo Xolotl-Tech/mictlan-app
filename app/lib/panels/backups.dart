@@ -1,5 +1,6 @@
 import 'models.dart';
 import 'panel_http.dart';
+import '../l10n.dart';
 
 /// Un sitio, base o carpeta que aaPanel respalda, con su respaldo más nuevo.
 class BackupItem {
@@ -21,9 +22,9 @@ class BackupItem {
   final bool skip;
 
   String get kindLabel => switch (kind) {
-    'site' => 'Sitio',
-    'database' => 'Base de datos',
-    _ => 'Carpeta',
+    'site' => tr('Sitio'),
+    'database' => tr('Base de datos'),
+    _ => tr('Carpeta'),
   };
 }
 
@@ -115,7 +116,7 @@ class CloudBackups {
     keep: j['keep'] as int,
     used: j['used'] as int,
     total: j['total'] as int,
-    error: j['error'] as String,
+    error: trServer(j['error'] as String),
     busy: j['busy'] as String,
     done: j['done'] as int,
     items: [
@@ -145,7 +146,7 @@ class CloudBackups {
         copy: r['copy'] as String,
         busy: r['busy'] as bool,
         path: r['path'] as String? ?? '',
-        error: r['error'] as String? ?? '',
+        error: trServer(r['error'] as String? ?? ''),
       ),
       _ => null,
     },
@@ -211,11 +212,14 @@ class BackupsClient {
     )).json;
     if (body is Map) {
       if (body['copies'] is List) return CloudBackups.fromJson(body.cast());
-      if (body['error'] case final String error) throw PanelException(error);
+      if (body['error'] case final String error) {
+        throw PanelException(trServer(error));
+      }
     }
-    throw const PanelException(
-      'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin '
-      'para guardar copias en la nube.',
+    throw PanelException(
+      tr(
+        'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin para guardar copias en la nube.',
+      ),
     );
   }
 }

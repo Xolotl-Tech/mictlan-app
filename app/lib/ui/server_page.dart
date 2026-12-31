@@ -25,6 +25,7 @@ import 'server_form_page.dart';
 import 'tasks_page.dart';
 import 'terminal_page.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 class ServerPage extends StatefulWidget {
   const ServerPage({
@@ -110,11 +111,11 @@ class _ServerPageState extends State<ServerPage> {
   Future<void> _remove() async {
     final ok = await confirm(
       context,
-      title: '¿Quitar ${_server.name}?',
-      body:
-          'Se borran la dirección y la clave guardadas en este teléfono. El '
-          'servidor no cambia.',
-      action: 'Quitar',
+      title: tr('¿Quitar {0}?', [_server.name]),
+      body: tr(
+        'Se borran la dirección y la clave guardadas en este teléfono. El servidor no cambia.',
+      ),
+      action: tr('Quitar'),
       destructive: true,
     );
     if (!ok) return;
@@ -125,18 +126,18 @@ class _ServerPageState extends State<ServerPage> {
   Future<void> _reboot() async {
     final ok = await confirm(
       context,
-      title: '¿Reiniciar ${_server.name}?',
-      body:
-          'Todos los sitios y servicios quedarán fuera de línea hasta que el '
-          'servidor vuelva a arrancar.',
-      action: 'Reiniciar servidor',
+      title: tr('¿Reiniciar {0}?', [_server.name]),
+      body: tr(
+        'Todos los sitios y servicios quedarán fuera de línea hasta que el servidor vuelva a arrancar.',
+      ),
+      action: tr('Reiniciar servidor'),
       destructive: true,
     );
     if (ok && mounted) {
       await runAction(
         context,
         () => _client.reboot(),
-        done: 'El servidor se está reiniciando.',
+        done: tr('El servidor se está reiniciando.'),
       );
     }
   }
@@ -155,10 +156,11 @@ class _ServerPageState extends State<ServerPage> {
             appBar: AppBar(title: Text(title)),
             body: MessageView(
               icon: Icons.dns_outlined,
-              text:
-                  '$need Mictlan en el servidor. Instálalo y activa Acceso '
-                  'remoto en esta conexión.',
-              actionLabel: 'Editar conexión',
+              text: tr(
+                '{0} Mictlan en el servidor. Instálalo y activa Acceso remoto en esta conexión.',
+                [need],
+              ),
+              actionLabel: tr('Editar conexión'),
               onAction: () {
                 Navigator.of(context).pop();
                 _edit();
@@ -169,26 +171,26 @@ class _ServerPageState extends State<ServerPage> {
   );
 
   void _openHistory() => _openExtra(
-    'Gráficas',
-    'Las gráficas necesitan',
+    tr('Gráficas'),
+    tr('Las gráficas necesitan'),
     (client) => HistoryPage(client: client),
   );
 
   void _openDocker() => _openExtra(
     'Docker',
-    'Para ver Docker hace falta',
+    tr('Para ver Docker hace falta'),
     (client) => DockerPage(client: client, onUntrusted: _trustAndLeave),
   );
 
   void _openTasks() => _openExtra(
-    'Tareas programadas',
-    'Para ver las tareas hace falta',
+    tr('Tareas programadas'),
+    tr('Para ver las tareas hace falta'),
     (client) => TasksPage(client: client, onUntrusted: _trustAndLeave),
   );
 
   void _openFiles() => _openExtra(
-    'Archivos',
-    'Para ver los archivos hace falta',
+    tr('Archivos'),
+    tr('Para ver los archivos hace falta'),
     (_) => FilesPage(
       client: FilesClient(_server),
       ownClient: true,
@@ -197,8 +199,8 @@ class _ServerPageState extends State<ServerPage> {
   );
 
   void _openCloud() => _openExtra(
-    'Copias en la nube',
-    'Para guardar copias en la nube hace falta',
+    tr('Copias en la nube'),
+    tr('Para guardar copias en la nube hace falta'),
     (_) => CloudPage(
       client: BackupsClient(_server),
       verify: widget.lock?.verify,
@@ -207,8 +209,8 @@ class _ServerPageState extends State<ServerPage> {
   );
 
   void _openTerminal() => _openExtra(
-    'Terminal',
-    'Para usar la terminal hace falta',
+    tr('Terminal'),
+    tr('Para usar la terminal hace falta'),
     (_) => TerminalPage(
       client: TerminalClient(_server),
       name: _server.name,
@@ -218,11 +220,11 @@ class _ServerPageState extends State<ServerPage> {
 
   void _openErrors(Site s) => _push(
     LogPage(
-      title: 'Errores',
+      title: tr('Errores'),
       name: s.name,
       load: () => _alerts!.siteErrors(s.name),
       onUntrusted: _trustAndLeave,
-      empty: 'Sin errores en el registro de este sitio.',
+      empty: tr('Sin errores en el registro de este sitio.'),
     ),
   );
 
@@ -233,7 +235,7 @@ class _ServerPageState extends State<ServerPage> {
 
   void _openDatabases() => _push(
     Scaffold(
-      appBar: AppBar(title: const Text('Bases de datos')),
+      appBar: AppBar(title: Text(tr('Bases de datos'))),
       body: Loader<List<PanelDatabase>>(
         load: () => _client.databases(),
         onUntrusted: _trustAndLeave,
@@ -275,7 +277,7 @@ class _ServerPageState extends State<ServerPage> {
         actions: [
           if (_tab == 3 && _alerts != null)
             IconButton(
-              tooltip: 'Ajustes de alertas',
+              tooltip: tr('Ajustes de alertas'),
               icon: const Icon(Icons.tune),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -285,18 +287,18 @@ class _ServerPageState extends State<ServerPage> {
               ),
             ),
           PopupMenuButton<VoidCallback>(
-            tooltip: 'Más opciones',
+            tooltip: tr('Más opciones'),
             onSelected: (f) => f(),
             itemBuilder: (_) => [
-              PopupMenuItem(value: _edit, child: const Text('Editar conexión')),
+              PopupMenuItem(value: _edit, child: Text(tr('Editar conexión'))),
               if (_client.canReboot)
                 PopupMenuItem(
                   value: _reboot,
-                  child: const Text('Reiniciar servidor'),
+                  child: Text(tr('Reiniciar servidor')),
                 ),
               PopupMenuItem(
                 value: _remove,
-                child: const Text('Quitar de la app'),
+                child: Text(tr('Quitar de la app')),
               ),
             ],
           ),
@@ -305,18 +307,21 @@ class _ServerPageState extends State<ServerPage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.speed), label: 'Resumen'),
+        destinations: [
+          NavigationDestination(icon: Icon(Icons.speed), label: tr('Resumen')),
           NavigationDestination(
             icon: Icon(Icons.settings_applications_outlined),
-            label: 'Servicios',
+            label: tr('Servicios'),
           ),
-          NavigationDestination(icon: Icon(Icons.language), label: 'Sitios'),
+          NavigationDestination(
+            icon: Icon(Icons.language),
+            label: tr('Sitios'),
+          ),
           NavigationDestination(
             icon: Icon(Icons.notifications_outlined),
-            label: 'Alertas',
+            label: tr('Alertas'),
           ),
-          NavigationDestination(icon: Icon(Icons.more_horiz), label: 'Más'),
+          NavigationDestination(icon: Icon(Icons.more_horiz), label: tr('Más')),
         ],
       ),
       body: switch (_tab) {
@@ -343,10 +348,10 @@ class _ServerPageState extends State<ServerPage> {
         ),
         3 when _alerts == null => MessageView(
           icon: Icons.notifications_off_outlined,
-          text:
-              'Las alertas necesitan Mictlan en el servidor. Instálalo y '
-              'activa Acceso remoto en esta conexión.',
-          actionLabel: 'Editar conexión',
+          text: tr(
+            'Las alertas necesitan Mictlan en el servidor. Instálalo y activa Acceso remoto en esta conexión.',
+          ),
+          actionLabel: tr('Editar conexión'),
           onAction: _edit,
         ),
         3 => Loader<AlertState>(
@@ -469,13 +474,13 @@ class _LoaderState<T> extends State<Loader<T>> with WidgetsBindingObserver {
         final UntrustedCertificate e => MessageView(
           icon: Icons.gpp_maybe_outlined,
           text: e.message,
-          actionLabel: 'Revisar certificado',
+          actionLabel: tr('Revisar certificado'),
           onAction: () => widget.onUntrusted(e),
         ),
         _ => MessageView(
           icon: Icons.cloud_off,
           text: describeError(error),
-          actionLabel: 'Reintentar',
+          actionLabel: tr('Reintentar'),
           onAction: _retry,
         ),
       };
@@ -484,9 +489,9 @@ class _LoaderState<T> extends State<Loader<T>> with WidgetsBindingObserver {
       children: [
         if (error != null)
           MaterialBanner(
-            content: Text('Datos anteriores. ${describeError(error)}'),
+            content: Text(tr('Datos anteriores. {0}', [describeError(error)])),
             actions: [
-              TextButton(onPressed: _retry, child: const Text('Reintentar')),
+              TextButton(onPressed: _retry, child: Text(tr('Reintentar'))),
             ],
           ),
         Expanded(
@@ -515,13 +520,16 @@ class _Overview extends StatelessWidget {
   Widget build(BuildContext context) {
     const gb = 1024 * 1024 * 1024;
     final facts = [
-      ('Equipo', m.hostname),
-      ('Sistema', m.os),
-      ('Encendido', m.uptime),
+      (tr('Equipo'), m.hostname),
+      (tr('Sistema'), m.os),
+      (tr('Encendido'), m.uptime),
       if (m.load case final l?)
-        ('Carga 1, 5, 15 min', l.map((v) => v.toStringAsFixed(2)).join('  ')),
-      if (m.upKBps != null) ('Subida', _speed(m.upKBps!)),
-      if (m.downKBps != null) ('Bajada', _speed(m.downKBps!)),
+        (
+          tr('Carga 1, 5, 15 min'),
+          l.map((v) => v.toStringAsFixed(2)).join('  '),
+        ),
+      if (m.upKBps != null) (tr('Subida'), _speed(m.upKBps!)),
+      if (m.downKBps != null) (tr('Bajada'), _speed(m.downKBps!)),
     ];
     final theme = Theme.of(context);
     return ListView(
@@ -537,23 +545,26 @@ class _Overview extends StatelessWidget {
                   label: 'CPU',
                   percent: m.cpuPercent,
                   detail: m.cpuCores > 0
-                      ? '${m.cpuCores} ${m.cpuCores == 1 ? 'núcleo' : 'núcleos'}'
+                      ? '${m.cpuCores} ${m.cpuCores == 1 ? tr('núcleo') : tr('núcleos')}'
                       : null,
                 ),
                 const SizedBox(height: 20),
                 UsageBar(
-                  label: 'Memoria',
+                  label: tr('Memoria'),
                   percent: m.memPercent,
-                  detail:
-                      '${(m.memUsedBytes / gb).toStringAsFixed(1)} de '
-                      '${(m.memTotalBytes / gb).toStringAsFixed(1)} GB',
+                  detail: tr('{0} de {1}', [
+                    (m.memUsedBytes / gb).toStringAsFixed(1),
+                    '${(m.memTotalBytes / gb).toStringAsFixed(1)} GB',
+                  ]),
                 ),
                 for (final d in m.disks) ...[
                   const SizedBox(height: 20),
                   UsageBar(
-                    label: d.path == '/' ? 'Disco' : 'Disco ${d.path}',
+                    label: d.path == '/'
+                        ? tr('Disco')
+                        : tr('Disco {0}', [d.path]),
                     percent: d.percent,
-                    detail: '${d.used} de ${d.total}',
+                    detail: tr('{0} de {1}', [d.used, d.total]),
                   ),
                 ],
                 if (history != null)
@@ -561,7 +572,7 @@ class _Overview extends StatelessWidget {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: history,
-                      child: const Text('Ver gráficas'),
+                      child: Text(tr('Ver gráficas')),
                     ),
                   ),
               ],
@@ -650,11 +661,13 @@ class _Services extends StatelessWidget {
     if (a != ServiceAction.start) {
       final ok = await confirm(
         context,
-        title: '¿${a.label} ${s.label}?',
+        title: tr('¿{0} {1}?', [a.label, s.label]),
         body: a == ServiceAction.stop
-            ? 'Lo que dependa de ${s.label} dejará de funcionar hasta que lo '
-                  'inicies de nuevo.'
-            : 'Habrá un corte breve mientras arranca.',
+            ? tr(
+                'Lo que dependa de {0} dejará de funcionar hasta que lo inicies de nuevo.',
+                [s.label],
+              )
+            : tr('Habrá un corte breve mientras arranca.'),
         action: a.label,
         destructive: a == ServiceAction.stop,
       );
@@ -664,9 +677,9 @@ class _Services extends StatelessWidget {
       context,
       () => client.controlService(s, a),
       done: switch (a) {
-        ServiceAction.start => '${s.label} iniciado.',
-        ServiceAction.stop => '${s.label} detenido.',
-        ServiceAction.restart => '${s.label} reiniciado.',
+        ServiceAction.start => tr('{0} iniciado.', [s.label]),
+        ServiceAction.stop => tr('{0} detenido.', [s.label]),
+        ServiceAction.restart => tr('{0} reiniciado.', [s.label]),
       },
     );
     // También tras un fallo: el estado pudo cambiar a medias.
@@ -675,7 +688,7 @@ class _Services extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Rows(
-    empty: 'El panel no informa de ningún servicio.',
+    empty: tr('El panel no informa de ningún servicio.'),
     children: [
       for (final s in list)
         ListTile(
@@ -684,11 +697,11 @@ class _Services extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: StatusLabel(
               ok: s.running,
-              text: s.running ? 'Activo' : 'Detenido',
+              text: s.running ? tr('Activo') : tr('Detenido'),
             ),
           ),
           trailing: PopupMenuButton<ServiceAction>(
-            tooltip: 'Acciones de ${s.label}',
+            tooltip: tr('Acciones de {0}', [s.label]),
             onSelected: (a) => _run(context, s, a),
             itemBuilder: (_) => [
               for (final a in ServiceAction.values)
@@ -731,9 +744,9 @@ class _Sites extends StatelessWidget {
     if (!active) {
       final ok = await confirm(
         context,
-        title: '¿Pausar ${s.name}?',
-        body: 'Los visitantes verán una página de sitio detenido.',
-        action: 'Pausar',
+        title: tr('¿Pausar {0}?', [s.name]),
+        body: tr('Los visitantes verán una página de sitio detenido.'),
+        action: tr('Pausar'),
         destructive: true,
       );
       if (!ok || !context.mounted) return;
@@ -741,17 +754,21 @@ class _Sites extends StatelessWidget {
     await runAction(
       context,
       () => client.setSiteActive(s, active),
-      done: active ? '${s.name} activo.' : '${s.name} en pausa.',
+      done: active
+          ? tr('{0} activo.', [s.name])
+          : tr('{0} en pausa.', [s.name]),
     );
     await reload();
   }
 
   @override
   Widget build(BuildContext context) => _Rows(
-    empty: 'No hay sitios en este panel.',
+    empty: tr('No hay sitios en este panel.'),
     note: client.canToggleSites
         ? null
-        : 'Solo lectura: Tezcapanel aún no aplica en Nginx la pausa de sitios.',
+        : tr(
+            'Solo lectura: Tezcapanel aún no aplica en Nginx la pausa de sitios.',
+          ),
     children: [
       for (final s in list)
         ListTile(
@@ -762,7 +779,10 @@ class _Sites extends StatelessWidget {
               Text(s.detail),
               Text(s.path, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
-              StatusLabel(ok: s.active, text: s.active ? 'Activo' : 'En pausa'),
+              StatusLabel(
+                ok: s.active,
+                text: s.active ? tr('Activo') : tr('En pausa'),
+              ),
               if (_certificate(s) case final c?)
                 CertificateStatus(c, client: alerts!, reload: reload)
               else if (s.sslExpires case final date?)
@@ -771,7 +791,7 @@ class _Sites extends StatelessWidget {
                 TextButton(
                   style: TextButton.styleFrom(padding: EdgeInsets.zero),
                   onPressed: () => openErrors(s),
-                  child: const Text('Ver errores'),
+                  child: Text(tr('Ver errores')),
                 ),
             ],
           ),
@@ -810,28 +830,43 @@ class _More extends StatelessWidget {
     padding: listPadding,
     children: [
       for (final (icon, title, detail, open) in [
-        (Icons.show_chart, 'Gráficas', 'CPU, memoria, disco y red', history),
+        (
+          Icons.show_chart,
+          tr('Gráficas'),
+          tr('CPU, memoria, disco y red'),
+          history,
+        ),
         (
           Icons.widgets_outlined,
           'Docker',
-          'Contenedores y sus registros',
+          tr('Contenedores y sus registros'),
           docker,
         ),
         (
           Icons.schedule,
-          'Tareas programadas',
-          'Cuándo corren y su registro',
+          tr('Tareas programadas'),
+          tr('Cuándo corren y su registro'),
           tasks,
         ),
         (
           Icons.cloud_outlined,
-          'Copias en la nube',
-          'Tus respaldos, cifrados, en Pixqui Cloud',
+          tr('Copias en la nube'),
+          tr('Tus respaldos, cifrados, en Pixqui Cloud'),
           cloud,
         ),
-        (Icons.folder_outlined, 'Archivos', 'Verlos y descargarlos', files),
-        (Icons.terminal, 'Terminal', 'Con Face ID o huella', terminal),
-        (Icons.storage, 'Bases de datos', 'Verlas y respaldarlas', databases),
+        (
+          Icons.folder_outlined,
+          tr('Archivos'),
+          tr('Verlos y descargarlos'),
+          files,
+        ),
+        (Icons.terminal, tr('Terminal'), tr('Con Face ID o huella'), terminal),
+        (
+          Icons.storage,
+          tr('Bases de datos'),
+          tr('Verlas y respaldarlas'),
+          databases,
+        ),
       ])
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -858,14 +893,14 @@ class _Databases extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Rows(
-    empty: 'No hay bases de datos en este panel.',
+    empty: tr('No hay bases de datos en este panel.'),
     children: [
       for (final d in list)
         ListTile(
           title: Text(d.name),
           subtitle: Text(
             [
-              if (d.user.isNotEmpty) 'Usuario ${d.user}',
+              if (d.user.isNotEmpty) tr('Usuario {0}', [d.user]),
               if (d.detail.isNotEmpty) d.detail,
             ].join(' · '),
           ),
@@ -874,11 +909,11 @@ class _Databases extends StatelessWidget {
               await runAction(
                 context,
                 () => client.backupDatabase(d),
-                done: 'Copia de ${d.name} creada en el servidor.',
+                done: tr('Copia de {0} creada en el servidor.', [d.name]),
               );
               await reload();
             },
-            child: const Text('Respaldar'),
+            child: Text(tr('Respaldar')),
           ),
         ),
     ],

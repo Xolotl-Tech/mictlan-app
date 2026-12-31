@@ -8,7 +8,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'alert_watch.dart';
+import 'look.dart';
 import 'server_store.dart';
+import '../l10n.dart';
 
 /// Avisos en este teléfono, sin servicios de Google ni de Apple de por medio.
 ///
@@ -97,8 +99,8 @@ class PhoneAlerts extends ChangeNotifier with WidgetsBindingObserver {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'watch',
-        channelName: 'Vigilancia',
-        channelDescription: 'Mantiene la conexión con tus servidores.',
+        channelName: tr('Vigilancia'),
+        channelDescription: tr('Mantiene la conexión con tus servidores.'),
         channelImportance: NotificationChannelImportance.MIN,
         priority: NotificationPriority.MIN,
       ),
@@ -116,7 +118,7 @@ class PhoneAlerts extends ChangeNotifier with WidgetsBindingObserver {
       serviceId: 7444,
       serviceTypes: [ForegroundServiceTypes.specialUse],
       notificationTitle: 'Mictlan',
-      notificationText: 'Vigilando tus servidores',
+      notificationText: tr('Vigilando tus servidores'),
       callback: watchService,
     );
   }
@@ -198,7 +200,7 @@ Future<void> _show({
   notificationDetails: NotificationDetails(
     android: AndroidNotificationDetails(
       urgent ? 'alerts' : 'news',
-      urgent ? 'Alertas' : 'Novedades',
+      urgent ? tr('Alertas') : tr('Novedades'),
       importance: urgent ? Importance.max : Importance.defaultImportance,
       priority: urgent ? Priority.high : Priority.defaultPriority,
       styleInformation: BigTextStyleInformation(body),
@@ -224,6 +226,7 @@ void backgroundCheck() {
   Workmanager().executeTask((_, _) async {
     DartPluginRegistrant.ensureInitialized();
     await _setUp();
+    await Look().load();
     final store = ServerStore();
     await store.load();
     await AlertWatch(_show)
@@ -241,6 +244,7 @@ class _WatchService extends TaskHandler {
 
   Future<void> _run() async {
     final stop = _stop;
+    await Look().load();
     final store = ServerStore();
     await store.load();
     if (!stop.isCompleted) _followAll(store, stop.future);

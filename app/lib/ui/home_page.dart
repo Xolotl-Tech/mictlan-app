@@ -12,6 +12,7 @@ import 'server_form_page.dart';
 import 'server_page.dart';
 import 'settings_page.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -114,10 +115,10 @@ class _HomePageState extends State<HomePage> {
       final servers = widget.store.servers;
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Servidores'),
+          title: Text(tr('Servidores')),
           actions: [
             IconButton(
-              tooltip: 'Ajustes',
+              tooltip: tr('Ajustes'),
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -133,24 +134,24 @@ class _HomePageState extends State<HomePage> {
             : FloatingActionButton.extended(
                 onPressed: _edit,
                 icon: const Icon(Icons.add),
-                label: const Text('Agregar'),
+                label: Text(tr('Agregar')),
               ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _failed
             ? MessageView(
                 icon: Icons.lock_outline,
-                text: 'No se pudo leer el almacén seguro del teléfono.',
-                actionLabel: 'Reintentar',
+                text: tr('No se pudo leer el almacén seguro del teléfono.'),
+                actionLabel: tr('Reintentar'),
                 onAction: _load,
               )
             : servers.isEmpty
             ? MessageView(
                 icon: Icons.dns_outlined,
-                text:
-                    'Agrega tu servidor con aaPanel o Tezcapanel para verlo '
-                    'y administrarlo desde aquí.',
-                actionLabel: 'Agregar servidor',
+                text: tr(
+                  'Agrega tu servidor con aaPanel o Tezcapanel para verlo y administrarlo desde aquí.',
+                ),
+                actionLabel: tr('Agregar servidor'),
                 onAction: _edit,
               )
             : RefreshIndicator(
@@ -225,13 +226,13 @@ class _ServerCardState extends State<_ServerCard> {
                       ),
                     ),
                     if (snap.hasData)
-                      const StatusLabel(ok: true, text: 'En línea'),
+                      StatusLabel(ok: true, text: tr('En línea')),
                     if (snap.hasError)
                       StatusLabel(
                         ok: false,
                         text: snap.error is UntrustedCertificate
-                            ? 'Por verificar'
-                            : 'Sin conexión',
+                            ? tr('Por verificar')
+                            : tr('Sin conexión'),
                       ),
                   ],
                 ),
@@ -256,7 +257,7 @@ class _ServerCardState extends State<_ServerCard> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: UsageBar(
-                          label: 'Disco',
+                          label: tr('Disco'),
                           percent: m.rootDisk?.percent ?? 0,
                         ),
                       ),

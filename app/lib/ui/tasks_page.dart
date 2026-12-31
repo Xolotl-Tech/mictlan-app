@@ -7,6 +7,7 @@ import 'alerts_page.dart';
 import 'log_view.dart';
 import 'server_page.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 /// Tareas programadas del panel, con el registro de cada una. No se cambian.
 class TasksPage extends StatelessWidget {
@@ -16,7 +17,7 @@ class TasksPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Tareas programadas')),
+    appBar: AppBar(title: Text(tr('Tareas programadas'))),
     body: Loader<List<PanelTask>>(
       load: client.tasks,
       onUntrusted: onUntrusted,
@@ -25,11 +26,11 @@ class TasksPage extends StatelessWidget {
         padding: listPadding,
         children: [
           if (tasks.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 80),
               child: MessageView(
                 icon: Icons.inbox_outlined,
-                text: 'No hay tareas programadas en este panel.',
+                text: tr('No hay tareas programadas en este panel.'),
               ),
             ),
           for (final t in tasks)
@@ -45,11 +46,13 @@ class TasksPage extends StatelessWidget {
                       if (t.kindLabel.isNotEmpty) Text(t.kindLabel),
                       if (t.when.isNotEmpty) Text(t.when),
                       if (t.last case final last?)
-                        Text('Corrió: ${formatWhen(last, DateTime.now())}'),
+                        Text(
+                          tr('Corrió: {0}', [formatWhen(last, DateTime.now())]),
+                        ),
                       const SizedBox(height: 4),
                       StatusLabel(
                         ok: t.active ? true : null,
-                        text: t.active ? 'Activa' : 'Apagada',
+                        text: t.active ? tr('Activa') : tr('Apagada'),
                       ),
                     ],
                   ),
@@ -57,11 +60,11 @@ class TasksPage extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => LogPage(
-                        title: 'Registro',
+                        title: tr('Registro'),
                         name: t.name,
                         load: () => client.taskLog(t.id),
                         onUntrusted: onUntrusted,
-                        empty: 'Todavía no hay registro de esta tarea.',
+                        empty: tr('Todavía no hay registro de esta tarea.'),
                       ),
                     ),
                   ),

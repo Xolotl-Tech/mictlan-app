@@ -75,7 +75,7 @@ void main() {
       t,
       onMetrics: (c) {
         if (c.pinnedCert != 'ab12') {
-          throw const UntrustedCertificate('ab12', changed: false);
+          throw UntrustedCertificate('ab12', changed: false);
         }
       },
     );

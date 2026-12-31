@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../panels/alerts.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 /// Regla propuesta dentro de su alerta: qué bloquea, a cuántas peticiones afecta y
 /// los botones para aplicarla, descartarla o deshacerla.
@@ -13,9 +14,12 @@ class RuleDetails extends StatelessWidget {
   final Future<void> Function() reload;
 
   String get _impact => rule.matched == null
-      ? 'No se pudo calcular a cuántas peticiones afecta.'
-      : 'Habría parado unas ${rule.matched} de ${rule.total} '
-            'peticiones ${rule.days == 1 ? 'en 24 horas' : 'en ${rule.days} días'}.';
+      ? tr('No se pudo calcular a cuántas peticiones afecta.')
+      : tr('Habría parado unas {0} de {1} peticiones {2}.', [
+          rule.matched,
+          rule.total,
+          rule.days == 1 ? tr('en 24 horas') : tr('en {0} días', [rule.days]),
+        ]);
 
   Future<void> _run(BuildContext context, String action, String done) async {
     await runAction(context, () => client.rule(rule.id, action), done: done);
@@ -26,18 +30,20 @@ class RuleDetails extends StatelessWidget {
   Future<void> _apply(BuildContext context) async {
     final ok = await confirm(
       context,
-      title: '¿Aplicar en ${rule.zone}?',
+      title: tr('¿Aplicar en {0}?', [rule.zone]),
       body: [
-        'Cloudflare bloqueará ${rule.blocks.join(', ')} en ${rule.zone} y '
-            'todos sus subdominios.',
+        tr('Cloudflare bloqueará {0} en {1} y todos sus subdominios.', [
+          rule.blocks.join(', '),
+          rule.zone,
+        ]),
         _impact,
         ...rule.warnings,
-        'Puedes deshacerlo aquí mismo.',
+        tr('Puedes deshacerlo aquí mismo.'),
       ].join('\n\n'),
-      action: 'Aplicar',
+      action: tr('Aplicar'),
     );
     if (ok && context.mounted) {
-      await _run(context, 'apply', 'Regla activa en ${rule.zone}.');
+      await _run(context, 'apply', tr('Regla activa en {0}.', [rule.zone]));
     }
   }
 
@@ -51,7 +57,7 @@ class RuleDetails extends StatelessWidget {
         Text(rule.text),
         const SizedBox(height: 8),
         Text(
-          'Bloquea ${rule.blocks.join(', ')}',
+          tr('Bloquea {0}', [rule.blocks.join(', ')]),
           style: theme.textTheme.titleSmall,
         ),
         Text(_impact),
@@ -65,9 +71,9 @@ class RuleDetails extends StatelessWidget {
           StatusLabel(
             ok: rule.status == RuleStatus.applied,
             text: switch (rule.status) {
-              RuleStatus.applied => 'Aplicada',
-              RuleStatus.undone => 'Deshecha',
-              _ => 'Descartada',
+              RuleStatus.applied => tr('Aplicada'),
+              RuleStatus.undone => tr('Deshecha'),
+              _ => tr('Descartada'),
             },
           ),
         Wrap(
@@ -76,19 +82,19 @@ class RuleDetails extends StatelessWidget {
             if (rule.status == RuleStatus.applied)
               FilledButton.tonal(
                 onPressed: () =>
-                    _run(context, 'undo', 'La regla ya no está activa.'),
-                child: const Text('Deshacer'),
+                    _run(context, 'undo', tr('La regla ya no está activa.')),
+                child: Text(tr('Deshacer')),
               )
             else
               FilledButton(
                 onPressed: () => _apply(context),
-                child: const Text('Aplicar'),
+                child: Text(tr('Aplicar')),
               ),
             if (rule.status == RuleStatus.pending)
               TextButton(
                 onPressed: () =>
-                    _run(context, 'dismiss', 'Propuesta descartada.'),
-                child: const Text('Descartar'),
+                    _run(context, 'dismiss', tr('Propuesta descartada.')),
+                child: Text(tr('Descartar')),
               ),
           ],
         ),
@@ -127,7 +133,7 @@ class _RulesPageState extends State<RulesPage> {
         claude: _claude.text.trim(),
         cloudflare: _cloudflare.text.trim(),
       ),
-      done: 'Claves guardadas en el servidor.',
+      done: tr('Claves guardadas en el servidor.'),
     );
     if (ok && mounted) navigator.pop(saved);
   }
@@ -152,14 +158,14 @@ class _RulesPageState extends State<RulesPage> {
     final rules = widget.rules;
     final small = Theme.of(context).textTheme.bodySmall;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reglas con Claude')),
+      appBar: AppBar(title: Text(tr('Reglas con Claude'))),
       body: ListView(
         padding: listPadding,
         children: [
-          const Text(
-            'Cuando un bot escanee un sitio, Claude te explicará qué buscaba y '
-            'propondrá qué bloquear en Cloudflare. Nada se aplica sin tu '
-            'permiso.',
+          Text(
+            tr(
+              'Cuando un bot escanee un sitio, Claude te explicará qué buscaba y propondrá qué bloquear en Cloudflare. Nada se aplica sin tu permiso.',
+            ),
           ),
           if (rules.problem.isNotEmpty)
             Padding(
@@ -173,34 +179,37 @@ class _RulesPageState extends State<RulesPage> {
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(
-                'Dominios: ${rules.zones.join(', ')}. Consultas de hoy: '
-                '${rules.used} de ${rules.limit}.',
+                tr('Dominios: {0}. Consultas de hoy: {1} de {2}.', [
+                  rules.zones.join(', '),
+                  rules.used,
+                  rules.limit,
+                ]),
               ),
             ),
           _field(
             _claude,
-            'Clave de API de Claude',
-            'Se crea en platform.claude.com, API keys. Se paga por uso: cada '
-                'consulta cuesta unos centavos de dólar.',
+            tr('Clave de API de Claude'),
+            tr(
+              'Se crea en platform.claude.com, API keys. Se paga por uso: cada consulta cuesta unos centavos de dólar.',
+            ),
           ),
           _field(
             _cloudflare,
-            'Token de Cloudflare',
-            'En Mi perfil, Tokens de API, Crear token personalizado. Permisos '
-                'de Zona: Zone Read, Zone WAF Edit y Analytics Read. Limítalo '
-                'a los dominios que quieras proteger.',
+            tr('Token de Cloudflare'),
+            tr(
+              'En Mi perfil, Tokens de API, Crear token personalizado. Permisos de Zona: Zone Read, Zone WAF Edit y Analytics Read. Limítalo a los dominios que quieras proteger.',
+            ),
           ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _save,
-            child: const Text('Guardar y comprobar'),
+            child: Text(tr('Guardar y comprobar')),
           ),
           const SizedBox(height: 12),
           Text(
-            'Las claves se guardan en tu servidor, no en el teléfono. A Claude '
-            'se le envían el nombre del sitio y las direcciones que probó el '
-            'bot, sin IP ni datos de clientes. Anthropic los conserva 30 días. '
-            'Deja los campos vacíos para apagarlo.',
+            tr(
+              'Las claves se guardan en tu servidor, no en el teléfono. A Claude se le envían el nombre del sitio y las direcciones que probó el bot, sin IP ni datos de clientes. Anthropic los conserva 30 días. Deja los campos vacíos para apagarlo.',
+            ),
             style: small,
             textAlign: TextAlign.center,
           ),

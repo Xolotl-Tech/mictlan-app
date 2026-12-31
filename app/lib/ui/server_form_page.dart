@@ -8,6 +8,7 @@ import '../panels/models.dart';
 import '../panels/panel_http.dart';
 import 'scan_page.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 class ServerFormPage extends StatefulWidget {
   const ServerFormPage({
@@ -159,9 +160,10 @@ class _ServerFormPageState extends State<ServerFormPage> {
         _needsKey = _isAa && !_link!.signs && _secret.text.trim().isEmpty;
         if (_needsKey) {
           _manual = true;
-          throw const PanelException(
-            'El teléfono ya quedó enlazado, pero este servidor no puede poner '
-            'la clave de API por ti. Pégala aquí abajo.',
+          throw PanelException(
+            tr(
+              'El teléfono ya quedó enlazado, pero este servidor no puede poner la clave de API por ti. Pégala aquí abajo.',
+            ),
           );
         }
       }
@@ -191,8 +193,9 @@ class _ServerFormPageState extends State<ServerFormPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () =>
-              _error = 'No se pudo guardar en el almacén seguro del teléfono.',
+          () => _error = tr(
+            'No se pudo guardar en el almacén seguro del teléfono.',
+          ),
         );
       }
     }
@@ -224,7 +227,9 @@ class _ServerFormPageState extends State<ServerFormPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.server == null ? 'Agregar servidor' : 'Editar servidor',
+          widget.server == null
+              ? tr('Agregar servidor')
+              : tr('Editar servidor'),
         ),
       ),
       body: Form(
@@ -250,17 +255,19 @@ class _ServerFormPageState extends State<ServerFormPage> {
             TextFormField(
               controller: _name,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Nombre (opcional)',
-                hintText: 'Producción',
+              decoration: InputDecoration(
+                labelText: tr('Nombre (opcional)'),
+                hintText: tr('Producción'),
               ),
             ),
             const SizedBox(height: 16),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Acceso remoto'),
-              subtitle: const Text(
-                'Para un servidor sin IP pública, con Mictlan instalado en él.',
+              title: Text(tr('Acceso remoto')),
+              subtitle: Text(
+                tr(
+                  'Para un servidor sin IP pública, con Mictlan instalado en él.',
+                ),
               ),
               value: _remote,
               onChanged: _busy
@@ -278,16 +285,19 @@ class _ServerFormPageState extends State<ServerFormPage> {
                 label: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    _busy && _onlyScan ? 'Conectando…' : 'Escanear QR',
+                    _busy && _onlyScan ? tr('Conectando…') : tr('Escanear QR'),
                   ),
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 _link != null
-                    ? 'Este teléfono ya está enlazado. Escanea otro código solo '
-                          'para enlazarlo de nuevo.'
-                    : 'Lo muestra el plugin Mictlan en tu panel, en Teléfonos.',
+                    ? tr(
+                        'Este teléfono ya está enlazado. Escanea otro código solo para enlazarlo de nuevo.',
+                      )
+                    : tr(
+                        'Lo muestra el plugin Mictlan en tu panel, en Teléfonos.',
+                      ),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
               ),
@@ -298,7 +308,7 @@ class _ServerFormPageState extends State<ServerFormPage> {
                   onPressed: _busy
                       ? null
                       : () => setState(() => _manual = true),
-                  child: const Text('No puedo escanear'),
+                  child: Text(tr('No puedo escanear')),
                 )
               else if (!_needsKey) ...[
                 const SizedBox(height: 16),
@@ -309,18 +319,18 @@ class _ServerFormPageState extends State<ServerFormPage> {
                   minLines: 1,
                   maxLines: 4,
                   decoration: InputDecoration(
-                    labelText: 'Código de enlace',
+                    labelText: tr('Código de enlace'),
                     hintText: 'mictlan://link?…',
-                    helperText:
-                        'El plugin lo muestra en "No puedo escanearlo". Sin '
-                        'plugin: mictlan pair',
+                    helperText: tr(
+                      'El plugin lo muestra en "No puedo escanearlo". Sin plugin: mictlan pair',
+                    ),
                   ),
                   validator: (v) => (v ?? '').trim().isEmpty
                       ? _link == null
-                            ? 'Escanea el QR o pega el código de enlace.'
+                            ? tr('Escanea el QR o pega el código de enlace.')
                             : null
                       : PanelLink.parse(v!) == null
-                      ? 'El código no está completo. Cópialo entero.'
+                      ? tr('El código no está completo. Cópialo entero.')
                       : null,
                 ),
               ],
@@ -333,19 +343,20 @@ class _ServerFormPageState extends State<ServerFormPage> {
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  labelText: 'Dirección del panel',
+                  labelText: tr('Dirección del panel'),
                   hintText: _isAa
                       ? 'https://203.0.113.10:8888'
                       : 'https://panel.midominio.com',
                   helperText: _origin?.scheme == 'http'
                       ? _isAa
-                            ? 'Sin HTTPS, los datos viajan sin cifrar.'
-                            : 'Sin HTTPS, tu contraseña viaja sin cifrar. Úsalo '
-                                  'solo en tu red o por VPN.'
+                            ? tr('Sin HTTPS, los datos viajan sin cifrar.')
+                            : tr(
+                                'Sin HTTPS, tu contraseña viaja sin cifrar. Úsalo solo en tu red o por VPN.',
+                              )
                       : null,
                 ),
                 validator: (_) => _origin == null
-                    ? 'Escribe la dirección y el puerto del panel.'
+                    ? tr('Escribe la dirección y el puerto del panel.')
                     : null,
               ),
             const SizedBox(height: 16),
@@ -356,9 +367,9 @@ class _ServerFormPageState extends State<ServerFormPage> {
                 autocorrect: false,
                 enableSuggestions: false,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Correo'),
+                decoration: InputDecoration(labelText: tr('Correo')),
                 validator: (v) =>
-                    (v ?? '').trim().isEmpty ? 'Escribe tu correo.' : null,
+                    (v ?? '').trim().isEmpty ? tr('Escribe tu correo.') : null,
               ),
               const SizedBox(height: 16),
             ],
@@ -371,19 +382,24 @@ class _ServerFormPageState extends State<ServerFormPage> {
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
                   labelText: !_isAa
-                      ? 'Contraseña'
+                      ? tr('Contraseña')
                       : _remote && !_needsKey
-                      ? 'Clave de API (opcional)'
-                      : 'Clave de API',
+                      ? tr('Clave de API (opcional)')
+                      : tr('Clave de API'),
                   helperText: _isAa && _remote && !_needsKey
-                      ? 'Déjala vacía. Si hace falta, la app te la pide.'
+                      ? tr('Déjala vacía. Si hace falta, la app te la pide.')
                       : _isAa
-                      ? 'En aaPanel: Settings, API interface. Actívala, agrega '
-                            '${_remote ? '127.0.0.1' : 'la IP de este teléfono'} '
-                            'a IP whitelist y copia la clave.'
+                      ? tr(
+                          'En aaPanel: Settings, API interface. Actívala, agrega {0} a IP whitelist y copia la clave.',
+                          [
+                            _remote
+                                ? '127.0.0.1'
+                                : tr('la IP de este teléfono'),
+                          ],
+                        )
                       : null,
                   suffixIcon: IconButton(
-                    tooltip: _showSecret ? 'Ocultar' : 'Mostrar',
+                    tooltip: _showSecret ? tr('Ocultar') : tr('Mostrar'),
                     icon: Icon(
                       _showSecret ? Icons.visibility_off : Icons.visibility,
                     ),
@@ -394,8 +410,8 @@ class _ServerFormPageState extends State<ServerFormPage> {
                     (v ?? '').trim().isEmpty &&
                         !(_isAa && _remote && !_needsKey)
                     ? _isAa
-                          ? 'Pega la clave de API.'
-                          : 'Escribe tu contraseña.'
+                          ? tr('Pega la clave de API.')
+                          : tr('Escribe tu contraseña.')
                     : null,
               ),
             if (!_remote) ...error,
@@ -405,7 +421,9 @@ class _ServerFormPageState extends State<ServerFormPage> {
                 onPressed: _busy ? null : _submit,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(_busy ? 'Conectando…' : 'Conectar y guardar'),
+                  child: Text(
+                    _busy ? tr('Conectando…') : tr('Conectar y guardar'),
+                  ),
                 ),
               ),
             ],

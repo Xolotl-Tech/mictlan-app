@@ -8,6 +8,7 @@ import 'package:local_auth_android/local_auth_android.dart';
 
 import '../panels/panel_http.dart';
 import 'server_store.dart';
+import '../l10n.dart';
 
 /// Pide Face ID, huella o el código del teléfono para ver la app.
 ///
@@ -56,7 +57,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   String? get problem => _problem;
 
   /// Cómo nombrarlo: «Face ID», «Touch ID», «huella o rostro»…
-  String get method => _method;
+  String get method => tr(_method);
 
   /// Llamar antes de [runApp]: con la app bloqueada, el botón de atrás de
   /// Android tiene que llegar aquí antes que a la pantalla que hay debajo.
@@ -88,7 +89,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {
       // iOS puede arrancar la app antes del primer desbloqueo, sin acceso al
       // llavero. Queda bloqueada y se reintenta al volver o con el botón.
-      _problem = 'No se pudo leer el almacén seguro del teléfono.';
+      _problem = tr('No se pudo leer el almacén seguro del teléfono.');
     }
     _busy = false;
     notifyListeners();
@@ -105,7 +106,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> unlock() async {
     if (!_ready) return _start();
     if (!_locked || _busy) return;
-    if (await _check('Desbloquea para ver tus servidores')) {
+    if (await _check(tr('Desbloquea para ver tus servidores'))) {
       _locked = false;
       _left = null;
       notifyListeners();
@@ -125,9 +126,11 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     if (_enabled && !same) {
       if (_busy ||
           _locked ||
-          !await _check('Confirma el cambio en tu servidor')) {
+          !await _check(tr('Confirma el cambio en tu servidor'))) {
         throw PanelException(
-          'No se cambió nada. ${_problem ?? 'Falta confirmar que eres tú.'}',
+          tr('No se cambió nada. {0}', [
+            _problem ?? tr('Falta confirmar que eres tú.'),
+          ]),
         );
       }
     }
@@ -142,7 +145,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// se tape o se bloquee por eso.
   Future<T> whileAsking<T>(Future<T> Function() ask) async {
     if (_busy || _locked && _enabled) {
-      throw const PanelException('Falta confirmar que eres tú.');
+      throw PanelException(tr('Falta confirmar que eres tú.'));
     }
     _busy = true;
     notifyListeners();
@@ -158,7 +161,9 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   Future<bool> setEnabled(bool on) async {
     if (_busy) return false;
     final ok = await _check(
-      on ? 'Activa el bloqueo de Mictlan' : 'Quita el bloqueo de Mictlan',
+      on
+          ? tr('Activa el bloqueo de Mictlan')
+          : tr('Quita el bloqueo de Mictlan'),
     );
     if (ok) {
       await _storage.write(key: _key, value: on ? '1' : '0');
@@ -175,11 +180,11 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
-        authMessages: const [
+        authMessages: [
           AndroidAuthMessages(
             signInTitle: 'Mictlan',
-            signInHint: 'Confirma que eres tú',
-            cancelButton: 'Cancelar',
+            signInHint: tr('Confirma que eres tú'),
+            cancelButton: tr('Cancelar'),
           ),
         ],
         sensitiveTransaction: false,
@@ -197,13 +202,14 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
           break;
         case LocalAuthExceptionCode.temporaryLockout ||
             LocalAuthExceptionCode.biometricLockout:
-          _problem =
-              'Demasiados intentos. Espera un momento y vuelve a probar.';
+          _problem = tr(
+            'Demasiados intentos. Espera un momento y vuelve a probar.',
+          );
         default:
-          _problem = 'El teléfono no pudo comprobar que eres tú.';
+          _problem = tr('El teléfono no pudo comprobar que eres tú.');
       }
     } catch (_) {
-      _problem = 'El teléfono no pudo comprobar que eres tú.';
+      _problem = tr('El teléfono no pudo comprobar que eres tú.');
     } finally {
       _busy = false;
       notifyListeners();

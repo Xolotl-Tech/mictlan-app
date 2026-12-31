@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_lock.dart';
+import '../l10n.dart';
 
 /// Tapa toda la app, diálogos incluidos, mientras está bloqueada o detrás de
 /// otra. Lo de debajo sigue vivo: al volver se está donde se dejó.
@@ -57,13 +58,13 @@ class _LockView extends StatelessWidget {
                 if (ask) ...[
                   const SizedBox(height: 8),
                   Text(
-                    lock.problem ?? 'La app está bloqueada.',
+                    lock.problem ?? tr('La app está bloqueada.'),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
                     onPressed: lock.busy ? null : lock.unlock,
-                    child: const Text('Desbloquear'),
+                    child: Text(tr('Desbloquear')),
                   ),
                 ],
               ],

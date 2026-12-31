@@ -9,12 +9,15 @@ import 'panels/models.dart';
 import 'ui/home_page.dart';
 import 'ui/lock_view.dart';
 import 'ui/theme.dart';
+import 'l10n.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final store = ServerStore();
   final lock = AppLock(store)..attach();
-  final look = Look()..load();
+  final look = Look()
+    ..start()
+    ..load();
   runApp(
     MictlanApp(store: store, phone: PhoneAlerts(store), lock: lock, look: look),
   );
@@ -41,14 +44,25 @@ class MictlanApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (look) {
-    final look? => ValueListenableBuilder(
-      valueListenable: look,
-      builder: (_, mode, _) => _app(mode),
+    final look? => ListenableBuilder(
+      listenable: look,
+      builder: (_, _) => _app(look.theme),
     ),
     null => _app(ThemeMode.system),
   };
 
   Widget _app(ThemeMode mode) => MaterialApp(
+    // Con otro idioma se arma todo de nuevo: los textos no se enteran solos.
+    key: ValueKey(language),
+    locale: language == 'zh'
+        ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans')
+        : Locale(language),
+    supportedLocales: const [
+      Locale('es'),
+      Locale('en'),
+      Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+    ],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     title: 'Mictlan',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(Brightness.light),

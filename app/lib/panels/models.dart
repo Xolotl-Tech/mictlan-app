@@ -2,6 +2,7 @@
 library;
 
 import 'link.dart';
+import '../l10n.dart';
 
 enum PanelKind {
   aapanel('aaPanel'),
@@ -47,7 +48,7 @@ class ServerConfig {
   bool get signedByServer =>
       kind == PanelKind.aapanel && link != null && secret.isEmpty;
 
-  String get place => link == null ? origin.host : 'Enlace remoto';
+  String get place => link == null ? origin.host : tr('Enlace remoto');
 
   ServerConfig withCert(String fingerprint) => ServerConfig(
     id: id,
@@ -160,8 +161,9 @@ enum ServiceAction {
   stop('Detener', 'stop'),
   restart('Reiniciar', 'restart');
 
-  const ServiceAction(this.label, this.verb);
-  final String label;
+  const ServiceAction(this._label, this.verb);
+  final String _label;
+  String get label => tr(_label);
   final String verb;
 }
 

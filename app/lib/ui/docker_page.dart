@@ -7,6 +7,7 @@ import '../panels/server_logs.dart';
 import 'log_view.dart';
 import 'server_page.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 /// Contenedores del servidor. Crearlos y borrarlos no se hace desde aquí.
 class DockerPage extends StatelessWidget {
@@ -20,7 +21,7 @@ class DockerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Docker')),
+    appBar: AppBar(title: Text('Docker')),
     body: Loader<DockerState>(
       load: client.docker,
       every: const Duration(seconds: 10),
@@ -33,8 +34,8 @@ class DockerPage extends StatelessWidget {
                 MessageView(
                   icon: Icons.inbox_outlined,
                   text: state.installed
-                      ? 'No hay contenedores en este servidor.'
-                      : 'Este servidor no tiene Docker.',
+                      ? tr('No hay contenedores en este servidor.')
+                      : tr('Este servidor no tiene Docker.'),
                 ),
               ],
             )
@@ -59,7 +60,9 @@ class DockerPage extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(4, i == 0 ? 0 : 12, 4, 8),
               child: Text(
-                c.project.isEmpty ? 'Sueltos' : 'Proyecto ${c.project}',
+                c.project.isEmpty
+                    ? tr('Sueltos')
+                    : tr('Proyecto {0}', [c.project]),
                 style: theme.textTheme.titleSmall,
               ),
             ),
@@ -75,8 +78,9 @@ class DockerPage extends StatelessWidget {
                     Text(c.shortImage, overflow: TextOverflow.ellipsis),
                     if (c.ports.isNotEmpty)
                       Text(
-                        '${c.ports.length == 1 ? 'Puerto' : 'Puertos'} '
-                        '${c.ports.map((p) => p.label).join(', ')}',
+                        tr(c.ports.length == 1 ? 'Puerto {0}' : 'Puertos {0}', [
+                          c.ports.map((p) => p.label).join(', '),
+                        ]),
                       ),
                     const SizedBox(height: 4),
                     _Status(c, now),
@@ -148,18 +152,20 @@ class ContainerPage extends StatelessWidget {
     if (a != DockerAction.start) {
       final ok = await confirm(
         context,
-        title: '¿${a.label} ${c.name}?',
+        title: tr('¿{0} {1}?', [a.label, c.name]),
         body: c.isTunnel
             ? a == DockerAction.stop
-                  ? 'Parece el túnel de Cloudflare. Si entras por él, la app '
-                        'se queda sin conexión y tendrás que iniciarlo desde '
-                        'el servidor.'
-                  : 'Parece el túnel de Cloudflare. Si entras por él, la app '
-                        'se desconecta mientras vuelve a arrancar.'
+                  ? tr(
+                      'Parece el túnel de Cloudflare. Si entras por él, la app se queda sin conexión y tendrás que iniciarlo desde el servidor.',
+                    )
+                  : tr(
+                      'Parece el túnel de Cloudflare. Si entras por él, la app se desconecta mientras vuelve a arrancar.',
+                    )
             : a == DockerAction.stop
-            ? 'Lo que dependa de él dejará de funcionar hasta que lo inicies '
-                  'de nuevo.'
-            : 'Habrá un corte breve mientras arranca.',
+            ? tr(
+                'Lo que dependa de él dejará de funcionar hasta que lo inicies de nuevo.',
+              )
+            : tr('Habrá un corte breve mientras arranca.'),
         action: a.label,
         destructive: a == DockerAction.stop,
       );
@@ -169,9 +175,9 @@ class ContainerPage extends StatelessWidget {
       context,
       () => client.dockerControl(c.id, a),
       done: switch (a) {
-        DockerAction.start => '${c.name} iniciado.',
-        DockerAction.stop => '${c.name} detenido.',
-        DockerAction.restart => '${c.name} reiniciado.',
+        DockerAction.start => tr('{0} iniciado.', [c.name]),
+        DockerAction.stop => tr('{0} detenido.', [c.name]),
+        DockerAction.restart => tr('{0} reiniciado.', [c.name]),
       },
     );
     // También tras un fallo: el estado pudo cambiar a medias.
@@ -187,9 +193,9 @@ class ContainerPage extends StatelessWidget {
       builder: (context, data, reload) {
         final (c, lines, problem) = data;
         if (c == null) {
-          return const MessageView(
+          return MessageView(
             icon: Icons.inbox_outlined,
-            text: 'Ese contenedor ya no existe.',
+            text: tr('Ese contenedor ya no existe.'),
           );
         }
         return Column(
@@ -201,7 +207,7 @@ class ContainerPage extends StatelessWidget {
             ),
             Expanded(
               child: LogView(
-                title: 'Registros',
+                title: tr('Registros'),
                 lines: lines,
                 problem: problem,
                 reload: reload,

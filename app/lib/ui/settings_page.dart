@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_lock.dart';
 import '../data/look.dart';
+import '../l10n.dart';
 
 /// Ajustes de la app, no de un servidor.
 class SettingsPage extends StatelessWidget {
@@ -18,7 +19,7 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ajustes')),
+    appBar: AppBar(title: Text(tr('Ajustes'))),
     body: ListView(
       children: [
         if (lock case final lock?)
@@ -26,13 +27,14 @@ class SettingsPage extends StatelessWidget {
             listenable: lock,
             builder: (context, _) => SwitchListTile(
               secondary: const Icon(Icons.lock_outline),
-              title: const Text('Proteger la app'),
+              title: Text(tr('Proteger la app')),
               subtitle: Text(
                 lock.supported
-                    ? 'Pide ${lock.method} al abrirla, al volver tras más de un '
-                          'minuto y antes de cada cambio en un servidor. Los '
-                          'avisos siguen llegando.'
-                    : 'Primero ponle un código de bloqueo a tu teléfono.',
+                    ? tr(
+                        'Pide {0} al abrirla, al volver tras más de un minuto y antes de cada cambio en un servidor. Los avisos siguen llegando.',
+                        [lock.method],
+                      )
+                    : tr('Primero ponle un código de bloqueo a tu teléfono.'),
               ),
               value: lock.enabled,
               onChanged: lock.supported && !lock.busy
@@ -41,38 +43,67 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
         if (look case final look?)
-          ValueListenableBuilder(
-            valueListenable: look,
-            builder: (context, mode, _) => ListTile(
-              leading: const Icon(Icons.contrast),
-              title: const Text('Tema'),
-              trailing: DropdownButton<ThemeMode>(
-                value: mode,
-                underline: const SizedBox.shrink(),
-                onChanged: (m) => look.choose(m!),
-                items: const [
-                  DropdownMenuItem(
-                    value: ThemeMode.system,
-                    child: Text('El del teléfono'),
-                  ),
-                  DropdownMenuItem(
-                    value: ThemeMode.light,
-                    child: Text('Claro'),
-                  ),
-                  DropdownMenuItem(
-                    value: ThemeMode.dark,
-                    child: Text('Oscuro'),
-                  ),
-                ],
-              ),
+          ListenableBuilder(
+            listenable: look,
+            builder: (context, _) => Column(
+              children: [
+                _Choice(
+                  icon: Icons.contrast,
+                  title: tr('Tema'),
+                  value: look.theme,
+                  options: {
+                    ThemeMode.system: tr('El del teléfono'),
+                    ThemeMode.light: tr('Claro'),
+                    ThemeMode.dark: tr('Oscuro'),
+                  },
+                  onChanged: look.chooseTheme,
+                ),
+                _Choice<String?>(
+                  icon: Icons.language,
+                  title: tr('Idioma'),
+                  value: look.chosen,
+                  options: {null: tr('El del teléfono'), ...languages},
+                  onChanged: look.chooseLanguage,
+                ),
+              ],
             ),
           ),
         ListTile(
           leading: const Icon(Icons.info_outline),
-          title: const Text('Licencias'),
+          title: Text(tr('Licencias')),
           onTap: () =>
               showLicensePage(context: context, applicationName: 'Mictlan'),
         ),
+      ],
+    ),
+  );
+}
+
+class _Choice<T> extends StatelessWidget {
+  const _Choice({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+  final IconData icon;
+  final String title;
+  final T value;
+  final Map<T, String> options;
+  final void Function(T) onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    trailing: DropdownButton<T>(
+      value: value,
+      underline: const SizedBox.shrink(),
+      onChanged: (v) => onChanged(v as T),
+      items: [
+        for (final e in options.entries)
+          DropdownMenuItem(value: e.key, child: Text(e.value)),
       ],
     ),
   );

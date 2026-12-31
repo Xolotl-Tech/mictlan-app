@@ -10,6 +10,7 @@ import '../panels/tezcapanel_client.dart' show formatBytes;
 import 'alerts_page.dart' show formatWhen;
 import 'server_page.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 /// Entrega un archivo ya descargado; las pruebas lo sustituyen.
 typedef ShareFile = Future<void> Function(File file, Rect origin);
@@ -93,10 +94,12 @@ class _FilesPageState extends State<FilesPage> {
     final now = DateTime.now();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Archivos'),
+        title: Text(tr('Archivos')),
         actions: [
           IconButton(
-            tooltip: _hidden ? 'Esconder los ocultos' : 'Ver los ocultos',
+            tooltip: _hidden
+                ? tr('Esconder los ocultos')
+                : tr('Ver los ocultos'),
             icon: Icon(
               _hidden
                   ? Icons.visibility_outlined
@@ -126,7 +129,7 @@ class _FilesPageState extends State<FilesPage> {
                   trailing: folder.path == '/'
                       ? null
                       : IconButton(
-                          tooltip: 'Carpeta de arriba',
+                          tooltip: tr('Carpeta de arriba'),
                           icon: const Icon(Icons.arrow_upward),
                           onPressed: () => _open(
                             slash <= 0 ? '/' : folder.path.substring(0, slash),
@@ -137,12 +140,13 @@ class _FilesPageState extends State<FilesPage> {
               if (i == list.length + 1) {
                 final hidden = folder.entries.length - list.length;
                 final notes = [
-                  if (list.isEmpty) 'Esta carpeta está vacía.',
+                  if (list.isEmpty) tr('Esta carpeta está vacía.'),
                   if (hidden > 0)
                     hidden == 1
-                        ? 'Hay 1 archivo oculto.'
-                        : 'Hay $hidden ocultos.',
-                  if (folder.more) 'Hay más de los que caben en esta lista.',
+                        ? tr('Hay 1 archivo oculto.')
+                        : tr('Hay {0} ocultos.', [hidden]),
+                  if (folder.more)
+                    tr('Hay más de los que caben en esta lista.'),
                 ];
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -260,9 +264,9 @@ class _FilePageState extends State<FilePage> {
               load: () => widget.client.view(widget.path),
               onUntrusted: widget.onUntrusted,
               builder: (context, file, _) => file.binary
-                  ? const MessageView(
+                  ? MessageView(
                       icon: Icons.insert_drive_file_outlined,
-                      text: 'No es texto. Descárgalo para abrirlo.',
+                      text: tr('No es texto. Descárgalo para abrirlo.'),
                     )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -271,14 +275,15 @@ class _FilePageState extends State<FilePage> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
-                              'Es largo: aquí solo está el principio. '
-                              'Descárgalo para verlo completo.',
+                              tr(
+                                'Es largo: aquí solo está el principio. Descárgalo para verlo completo.',
+                              ),
                               style: theme.textTheme.bodySmall,
                             ),
                           ),
                         SelectableText(
-                          file.text.isEmpty ? 'Está vacío.' : file.text,
-                          style: const TextStyle(
+                          file.text.isEmpty ? tr('Está vacío.') : file.text,
+                          style: TextStyle(
                             fontFamily: 'monospace',
                             fontFamilyFallback: ['Menlo', 'Courier'],
                             fontSize: 12,
@@ -298,7 +303,9 @@ class _FilePageState extends State<FilePage> {
                       key: _button,
                       onPressed: _download,
                       icon: const Icon(Icons.download),
-                      label: Text('Descargar, ${formatBytes(size.toDouble())}'),
+                      label: Text(
+                        tr('Descargar, {0}', [formatBytes(size.toDouble())]),
+                      ),
                     )
                   : Row(
                       key: _button,
@@ -306,12 +313,12 @@ class _FilePageState extends State<FilePage> {
                         Expanded(
                           child: LinearProgressIndicator(
                             value: size == 0 ? null : _got! / size,
-                            semanticsLabel: 'Descargando',
+                            semanticsLabel: tr('Descargando'),
                           ),
                         ),
                         TextButton(
                           onPressed: () => _canceled = true,
-                          child: const Text('Cancelar'),
+                          child: Text(tr('Cancelar')),
                         ),
                       ],
                     ),

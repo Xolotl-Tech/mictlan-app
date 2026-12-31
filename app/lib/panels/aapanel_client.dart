@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'models.dart';
 import 'panel_client.dart';
 import 'panel_http.dart';
+import '../l10n.dart';
 
 /// Cliente de la API de aaPanel.
 ///
@@ -59,7 +60,7 @@ class AaPanelClient implements PanelClient {
     );
     if (res.status >= 500) {
       throw PanelException(
-        'aaPanel devolvió un error interno (${res.status}).',
+        tr('aaPanel devolvió un error interno ({0}).', [res.status]),
       );
     }
     final body = res.json;
@@ -81,7 +82,7 @@ class AaPanelClient implements PanelClient {
       final text = message is Map
           ? message['result'] ?? message['msg']
           : message ?? body['msg'];
-      throw PanelException(_explain('${text ?? 'Error desconocido'}'));
+      throw PanelException(_explain('${text ?? tr('Error desconocido')}'));
     }
     if (status == 0 && body.containsKey('message')) return body['message'];
     return body;
@@ -92,28 +93,32 @@ class AaPanelClient implements PanelClient {
     // Con el enlace, quien llega al panel es el propio servidor. En la 8.x el
     // texto es otro, pero también termina con la dirección.
     if (RegExp(r'\[127(\.\d+){3}\]$').hasMatch(text)) {
-      return 'aaPanel no deja entrar a Mictlan. En tu panel abre el plugin '
-          'Mictlan y toca Permitir a Mictlan, o agrega 127.0.0.1 en Settings, '
-          'API interface, IP whitelist.';
+      return tr(
+        'aaPanel no deja entrar a Mictlan. En tu panel abre el plugin Mictlan y toca Permitir a Mictlan, o agrega 127.0.0.1 en Settings, API interface, IP whitelist.',
+      );
     }
     final ip = RegExp(r'IP validation failed.*?\[([^\]]+)\]').firstMatch(text);
     if (ip != null) {
-      return 'aaPanel bloqueó la IP de este teléfono (${ip[1]}). Agrégala en '
-          'aaPanel, Settings, API interface, IP whitelist.';
+      return tr(
+        'aaPanel bloqueó la IP de este teléfono ({0}). Agrégala en aaPanel, Settings, API interface, IP whitelist.',
+        [ip[1]],
+      );
     }
     if (text.contains('Secret key verification failed')) {
-      return 'La clave de API no es correcta.';
+      return tr('La clave de API no es correcta.');
     }
     if (text.contains('consecutive verification failures')) {
-      return 'aaPanel bloqueó este teléfono durante 1 hora por demasiados '
-          'intentos fallidos.';
+      return tr(
+        'aaPanel bloqueó este teléfono durante 1 hora por demasiados intentos fallidos.',
+      );
     }
     if (text.contains('system firewall is not open')) {
-      return 'El firewall del servidor está apagado. Actívalo en aaPanel, '
-          'Security.';
+      return tr(
+        'El firewall del servidor está apagado. Actívalo en aaPanel, Security.',
+      );
     }
     if (text.contains('exists in block list')) {
-      return 'Esa dirección ya estaba bloqueada.';
+      return tr('Esa dirección ya estaba bloqueada.');
     }
     return text;
   }
@@ -129,14 +134,16 @@ class AaPanelClient implements PanelClient {
       return await _raw(prefix, path, action, params, timeout);
     } on _NotApi {
       if (_keyHash == null) {
-        throw const PanelException(
-          'El servidor no pudo entrar a aaPanel sin la clave. Actualiza el '
-          'plugin Mictlan en tu panel.',
+        throw PanelException(
+          tr(
+            'El servidor no pudo entrar a aaPanel sin la clave. Actualiza el plugin Mictlan en tu panel.',
+          ),
         );
       }
-      throw const PanelException(
-        'aaPanel no respondió como API. Actívala en Settings, API interface, '
-        'y revisa la dirección y el puerto.',
+      throw PanelException(
+        tr(
+          'aaPanel no respondió como API. Actívala en Settings, API interface, y revisa la dirección y el puerto.',
+        ),
       );
     }
   }
@@ -161,13 +168,13 @@ class AaPanelClient implements PanelClient {
 
   static Map<String, dynamic> _map(Object? v) {
     if (v is Map) return v.cast<String, dynamic>();
-    throw const PanelException('aaPanel devolvió una respuesta inesperada.');
+    throw PanelException(tr('aaPanel devolvió una respuesta inesperada.'));
   }
 
   static List<Map<String, dynamic>> _rows(Object? v) {
     final list = v is Map ? v['data'] : v;
     if (list is! List) {
-      throw const PanelException('aaPanel devolvió una respuesta inesperada.');
+      throw PanelException(tr('aaPanel devolvió una respuesta inesperada.'));
     }
     return [for (final r in list) _map(r)];
   }
@@ -182,7 +189,7 @@ class AaPanelClient implements PanelClient {
     return Metrics(
       hostname: '${d['hostname'] ?? d['title'] ?? ''}',
       os: '${d['system'] ?? ''}',
-      uptime: '${d['time'] ?? ''}'.replaceFirst('Day(s)', 'días'),
+      uptime: '${d['time'] ?? ''}'.replaceFirst('Day(s)', tr('días')),
       cpuPercent: asDouble(cpu[0]),
       cpuCores: cpu.length > 1 ? asDouble(cpu[1]).toInt() : 0,
       memUsedBytes: asDouble(mem['memRealUsed']) * mb,
@@ -297,7 +304,7 @@ class AaPanelClient implements PanelClient {
         detail: [
           if (RegExp(r'^\d').hasMatch('${s['php_version'] ?? ''}'))
             'PHP ${s['php_version']}',
-          if (s['ssl'] is Map) 'SSL' else 'Sin SSL',
+          if (s['ssl'] is Map) 'SSL' else tr('Sin SSL'),
         ].join(' · '),
         sslExpires: switch (s['ssl']) {
           {'notAfter': final String date} => DateTime.tryParse(date),
@@ -322,9 +329,9 @@ class AaPanelClient implements PanelClient {
         name: plainText('${d['name']}'),
         user: plainText('${d['username'] ?? ''}'),
         detail: switch (asDouble(d['backup_count']).toInt()) {
-          0 => 'Sin copias',
-          1 => '1 copia',
-          final n => '$n copias',
+          0 => tr('Sin copias'),
+          1 => tr('1 copia'),
+          final n => tr('{0} copias', [n]),
         },
       ),
   ];
@@ -341,9 +348,9 @@ class AaPanelClient implements PanelClient {
   Future<void> reboot() => _call('/system', 'RestartServer');
 
   @override
-  String get blockEffect =>
-      'aaPanel la bloqueará en el firewall del servidor. Puedes quitarla en '
-      'aaPanel, Security.';
+  String get blockEffect => tr(
+    'aaPanel la bloqueará en el firewall del servidor. Puedes quitarla en aaPanel, Security.',
+  );
 
   @override
   Future<void> blockIp(String ip) => _call(

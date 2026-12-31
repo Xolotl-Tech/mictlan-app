@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'link.dart';
 import 'models.dart';
 import 'panel_http.dart';
+import '../l10n.dart';
 
 enum TerminalAccess {
   /// Nadie la ha pedido, o en el servidor se quitó.
@@ -49,11 +50,14 @@ class TerminalClient {
       if (body['terminal'] is String && body['code'] is String) {
         return (TerminalAccess.parse(body['terminal']), body['code'] as String);
       }
-      if (body['error'] case final String error) throw PanelException(error);
+      if (body['error'] case final String error) {
+        throw PanelException(trServer(error));
+      }
     }
-    throw const PanelException(
-      'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin '
-      'para usar la terminal.',
+    throw PanelException(
+      tr(
+        'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin para usar la terminal.',
+      ),
     );
   }
 
@@ -77,16 +81,16 @@ class TerminalClient {
       ).timeout(const Duration(seconds: 25));
     } on WebSocketException catch (e) {
       throw PanelException(switch (e.httpStatusCode) {
-        403 =>
-          'Este teléfono ya no tiene permiso para la terminal. Pídelo de '
-              'nuevo.',
-        503 => 'Hay demasiadas terminales abiertas en este servidor.',
-        _ => 'El servidor no abrió la terminal.',
+        403 => tr(
+          'Este teléfono ya no tiene permiso para la terminal. Pídelo de nuevo.',
+        ),
+        503 => tr('Hay demasiadas terminales abiertas en este servidor.'),
+        _ => tr('El servidor no abrió la terminal.'),
       });
     } on TimeoutException {
-      throw const PanelException('El servidor tardó demasiado en responder.');
+      throw PanelException(tr('El servidor tardó demasiado en responder.'));
     } on IOException {
-      throw const PanelException('Se cortó la conexión con el servidor.');
+      throw PanelException(tr('Se cortó la conexión con el servidor.'));
     } finally {
       client.close();
     }
@@ -107,7 +111,7 @@ class TerminalClient {
       return session;
     } on TimeoutException {
       session.close();
-      throw const PanelException('El servidor tardó demasiado en responder.');
+      throw PanelException(tr('El servidor tardó demasiado en responder.'));
     } catch (_) {
       session.close();
       rethrow;
@@ -173,14 +177,14 @@ class TerminalSession {
 
   /// Por qué terminó.
   String get ended => switch (_ws.closeReason) {
-    'exit' => 'La sesión terminó.',
-    'idle' => 'Se cerró sola porque nadie la estaba usando.',
-    'revoked' => 'En el servidor le quitaron la terminal a este teléfono.',
-    'denied' =>
-      'El servidor no reconoció la llave de este teléfono. Pide permiso de '
-          'nuevo.',
-    'timeout' => 'Se acabó el tiempo para confirmar que eres tú.',
-    'failed' => 'El servidor no pudo abrir la terminal.',
-    _ => 'Se cortó la conexión con el servidor.',
+    'exit' => tr('La sesión terminó.'),
+    'idle' => tr('Se cerró sola porque nadie la estaba usando.'),
+    'revoked' => tr('En el servidor le quitaron la terminal a este teléfono.'),
+    'denied' => tr(
+      'El servidor no reconoció la llave de este teléfono. Pide permiso de nuevo.',
+    ),
+    'timeout' => tr('Se acabó el tiempo para confirmar que eres tú.'),
+    'failed' => tr('El servidor no pudo abrir la terminal.'),
+    _ => tr('Se cortó la conexión con el servidor.'),
   };
 }

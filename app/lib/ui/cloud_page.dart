@@ -11,6 +11,7 @@ import '../panels/tezcapanel_client.dart' show formatBytes;
 import 'alerts_page.dart' show formatWhen;
 import 'server_page.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 /// Copias de los respaldos en Pixqui Cloud: conectar la cuenta, guardar la
 /// llave, elegir qué se sube y traer una copia de vuelta.
@@ -56,7 +57,7 @@ class _CloudPageState extends State<CloudPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Copias en la nube')),
+    appBar: AppBar(title: Text(tr('Copias en la nube'))),
     body: Loader<(CloudBackups, String?)>(
       load: _load,
       every: const Duration(seconds: 5),
@@ -89,7 +90,7 @@ class _CloudPageState extends State<CloudPage> {
               final ok = await runAction(
                 context,
                 () => _guard(() => widget.client.start(state.recipient)),
-                done: 'Listo. Tus respaldos se están subiendo.',
+                done: tr('Listo. Tus respaldos se están subiendo.'),
               );
               if (ok) await reload();
             },
@@ -137,7 +138,7 @@ class _AccountState extends State<_Account> {
 
   Future<void> _connect() async {
     if (_login.text.trim().isEmpty || _password.text.trim().isEmpty) {
-      setState(() => _problem = 'Escribe tu usuario y la contraseña.');
+      setState(() => _problem = tr('Escribe tu usuario y la contraseña.'));
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -159,9 +160,10 @@ class _AccountState extends State<_Account> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
       children: [
-        const Text(
-          'Cada respaldo que haga aaPanel se cifra en tu servidor y se guarda '
-          'también en tu Pixqui Cloud. Ni nosotros podemos leerlos.',
+        Text(
+          tr(
+            'Cada respaldo que haga aaPanel se cifra en tu servidor y se guarda también en tu Pixqui Cloud. Ni nosotros podemos leerlos.',
+          ),
         ),
         const SizedBox(height: 20),
         TextField(
@@ -170,7 +172,7 @@ class _AccountState extends State<_Account> {
           enableSuggestions: false,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(labelText: 'Usuario o correo'),
+          decoration: InputDecoration(labelText: tr('Usuario o correo')),
         ),
         const SizedBox(height: 16),
         TextField(
@@ -179,12 +181,11 @@ class _AccountState extends State<_Account> {
           autocorrect: false,
           enableSuggestions: false,
           onSubmitted: (_) => _connect(),
-          decoration: const InputDecoration(
-            labelText: 'Contraseña de aplicación',
-            helperText:
-                'No es la de tu cuenta. En Pixqui Cloud entra a '
-                'Configuración, Seguridad, y al final crea una contraseña de '
-                'aplicación que se llame Mictlan.',
+          decoration: InputDecoration(
+            labelText: tr('Contraseña de aplicación'),
+            helperText: tr(
+              'No es la de tu cuenta. En Pixqui Cloud entra a Configuración, Seguridad, y al final crea una contraseña de aplicación que se llame Mictlan.',
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -192,9 +193,9 @@ class _AccountState extends State<_Account> {
           controller: _url,
           autocorrect: false,
           keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: 'Dirección',
-            helperText: 'También sirve la de tu propio Nextcloud.',
+          decoration: InputDecoration(
+            labelText: tr('Dirección'),
+            helperText: tr('También sirve la de tu propio Nextcloud.'),
           ),
         ),
         const SizedBox(height: 20),
@@ -204,7 +205,7 @@ class _AccountState extends State<_Account> {
         ],
         FilledButton(
           onPressed: _busy ? null : _connect,
-          child: Text(_busy ? 'Comprobando…' : 'Conectar'),
+          child: Text(_busy ? tr('Comprobando…') : tr('Conectar')),
         ),
       ],
     );
@@ -228,13 +229,15 @@ class _SaveKeyState extends State<_SaveKey> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
     children: [
-      Text('Guarda esta llave', style: Theme.of(context).textTheme.titleLarge),
+      Text(
+        tr('Guarda esta llave'),
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
       const SizedBox(height: 8),
-      const Text(
-        'Es lo único que abre tus copias. Si la pierdes no hay forma de '
-        'recuperarlas, ni nosotros podemos. Este teléfono ya la tiene; '
-        'guárdala también en un gestor de contraseñas o impresa, y no en este '
-        'servidor.',
+      Text(
+        tr(
+          'Es lo único que abre tus copias. Si la pierdes no hay forma de recuperarlas, ni nosotros podemos. Este teléfono ya la tiene; guárdala también en un gestor de contraseñas o impresa, y no en este servidor.',
+        ),
       ),
       const SizedBox(height: 16),
       _KeyText(widget.keyText),
@@ -243,12 +246,12 @@ class _SaveKeyState extends State<_SaveKey> {
         controlAffinity: ListTileControlAffinity.leading,
         value: _saved,
         onChanged: (v) => setState(() => _saved = v!),
-        title: const Text('Ya la guardé en otro lugar'),
+        title: Text(tr('Ya la guardé en otro lugar')),
       ),
       const SizedBox(height: 12),
       FilledButton(
         onPressed: _saved ? widget.done : null,
-        child: const Text('Empezar a subir'),
+        child: Text(tr('Empezar a subir')),
       ),
     ],
   );
@@ -264,7 +267,7 @@ class _KeyText extends StatelessWidget {
     children: [
       SelectableText(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'monospace',
           fontFamilyFallback: ['Menlo'],
         ),
@@ -272,7 +275,7 @@ class _KeyText extends StatelessWidget {
       TextButton.icon(
         onPressed: () => Clipboard.setData(ClipboardData(text: text)),
         icon: const Icon(Icons.copy, size: 18),
-        label: const Text('Copiar'),
+        label: Text(tr('Copiar')),
       ),
     ],
   );
@@ -313,7 +316,7 @@ class _Copies extends StatelessWidget {
               if (i.skip != (i.id == toggle?.id)) i.id,
           ],
         ),
-        'Guardado.',
+        tr('Guardado.'),
       );
 
   Future<void> _showKey(BuildContext context) async {
@@ -331,17 +334,18 @@ class _Copies extends StatelessWidget {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Llave de tus copias'),
+        title: Text(tr('Llave de tus copias')),
         content: key == null
-            ? const Text(
-                'Este teléfono no la tiene. Está donde la guardaste al '
-                'conectar la cuenta.',
+            ? Text(
+                tr(
+                  'Este teléfono no la tiene. Está donde la guardaste al conectar la cuenta.',
+                ),
               )
             : _KeyText(key),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
+            child: Text(tr('Cerrar')),
           ),
         ],
       ),
@@ -355,18 +359,18 @@ class _Copies extends StatelessWidget {
     if (key == null || !context.mounted) return;
     final ok = await confirm(
       context,
-      title: '¿Traer esta copia?',
-      body:
-          'Se baja y se descifra en la carpeta de respaldos de tu servidor. No '
-          'cambia tu sitio ni tu base: eso lo haces después en aaPanel, con '
-          'ese archivo.\n\n${copy.file}',
-      action: 'Traer',
+      title: tr('¿Traer esta copia?'),
+      body: tr(
+        'Se baja y se descifra en la carpeta de respaldos de tu servidor. No cambia tu sitio ni tu base: eso lo haces después en aaPanel, con ese archivo.\n\n{0}',
+        [copy.file],
+      ),
+      action: tr('Traer'),
     );
     if (!ok || !context.mounted) return;
     await _do(
       context,
       () async => client.restore(copy.id, key),
-      'Trayendo la copia.',
+      tr('Trayendo la copia.'),
     );
   }
 
@@ -375,23 +379,23 @@ class _Copies extends StatelessWidget {
     final key = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Llave de esta copia'),
+        title: Text(tr('Llave de esta copia')),
         content: TextField(
           controller: field,
           autocorrect: false,
           enableSuggestions: false,
-          decoration: const InputDecoration(
-            helperText: 'Empieza con AGE-SECRET-KEY',
+          decoration: InputDecoration(
+            helperText: tr('Empieza con AGE-SECRET-KEY'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, field.text.trim()),
-            child: const Text('Seguir'),
+            child: Text(tr('Seguir')),
           ),
         ],
       ),
@@ -429,28 +433,28 @@ class _Copies extends StatelessWidget {
                       child: Text(host, style: theme.textTheme.titleMedium),
                     ),
                     PopupMenuButton<Future<void> Function()>(
-                      tooltip: 'Más opciones',
+                      tooltip: tr('Más opciones'),
                       onSelected: (f) => f(),
                       itemBuilder: (_) => [
                         PopupMenuItem(
                           value: () => _do(
                             context,
                             client.runNow,
-                            'Buscando respaldos nuevos.',
+                            tr('Buscando respaldos nuevos.'),
                           ),
-                          child: const Text('Subir ahora'),
+                          child: Text(tr('Subir ahora')),
                         ),
                         PopupMenuItem(
                           value: () => _showKey(context),
-                          child: const Text('Ver la llave'),
+                          child: Text(tr('Ver la llave')),
                         ),
                         PopupMenuItem(
                           value: () async => change(),
-                          child: const Text('Cambiar la cuenta'),
+                          child: Text(tr('Cambiar la cuenta')),
                         ),
                         PopupMenuItem(
                           value: () => _stop(context),
-                          child: const Text('Dejar de subir'),
+                          child: Text(tr('Dejar de subir')),
                         ),
                       ],
                     ),
@@ -465,22 +469,27 @@ class _Copies extends StatelessWidget {
                       const SizedBox(height: 12),
                       if (state.total > 0)
                         UsageBar(
-                          label: 'Espacio',
+                          label: tr('Espacio'),
                           percent: state.used * 100 / state.total,
-                          detail:
-                              '${formatBytes(state.used.toDouble())} de '
-                              '${formatBytes(state.total.toDouble())}',
+                          detail: tr('{0} de {1}', [
+                            formatBytes(state.used.toDouble()),
+                            formatBytes(state.total.toDouble()),
+                          ]),
                         )
                       else
                         Text(
-                          '${formatBytes(state.used.toDouble())} usados',
+                          tr('{0} usados', [
+                            formatBytes(state.used.toDouble()),
+                          ]),
                           style: theme.textTheme.bodySmall,
                         ),
                       const SizedBox(height: 12),
                       if (state.busy.isNotEmpty)
                         Text(
-                          'Subiendo ${state.busy.split('/').last}, '
-                          '${state.done} %',
+                          tr('Subiendo {0}, {1} %', [
+                            state.busy.split('/').last,
+                            state.done,
+                          ]),
                         )
                       else if (state.error.isNotEmpty)
                         Text(
@@ -488,7 +497,7 @@ class _Copies extends StatelessWidget {
                           style: TextStyle(color: theme.colorScheme.error),
                         )
                       else
-                        const StatusLabel(ok: true, text: 'Al día'),
+                        StatusLabel(ok: true, text: tr('Al día')),
                     ],
                   ),
                 ),
@@ -501,10 +510,10 @@ class _Copies extends StatelessWidget {
             ListTile(
               title: Text(
                 restore.busy
-                    ? 'Trayendo una copia…'
+                    ? tr('Trayendo una copia…')
                     : restore.error.isEmpty
-                    ? 'La copia ya está en tu servidor'
-                    : 'No se pudo traer la copia',
+                    ? tr('La copia ya está en tu servidor')
+                    : tr('No se pudo traer la copia'),
               ),
               subtitle: restore.busy
                   ? const LinearProgressIndicator()
@@ -513,14 +522,14 @@ class _Copies extends StatelessWidget {
                     ),
             ),
           ),
-        title('Qué se sube'),
+        title(tr('Qué se sube')),
         if (state.items.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              'aaPanel todavía no tiene respaldos en este servidor. Créalos en '
-              'su sección Cron, con destino en el disco local, y aquí se suben '
-              'solos.',
+              tr(
+                'aaPanel todavía no tiene respaldos en este servidor. Créalos en su sección Cron, con destino en el disco local, y aquí se suben solos.',
+              ),
             ),
           )
         else
@@ -538,8 +547,8 @@ class _Copies extends StatelessWidget {
                     ),
                   ),
                 ListTile(
-                  title: const Text('Copias de cada cosa'),
-                  subtitle: const Text('Al subir una nueva se borra la vieja'),
+                  title: Text(tr('Copias de cada cosa')),
+                  subtitle: Text(tr('Al subir una nueva se borra la vieja')),
                   trailing: DropdownButton<int>(
                     value: state.keep,
                     underline: const SizedBox.shrink(),
@@ -553,11 +562,11 @@ class _Copies extends StatelessWidget {
               ],
             ),
           ),
-        title('En la nube'),
+        title(tr('En la nube')),
         if (state.copies.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 4),
-            child: Text('Todavía no hay copias.'),
+            child: Text(tr('Todavía no hay copias.')),
           ),
         for (final c in state.copies)
           card(
@@ -570,7 +579,7 @@ class _Copies extends StatelessWidget {
                 onPressed: restore?.busy ?? false
                     ? null
                     : () => _restore(context, c),
-                child: const Text('Traer'),
+                child: Text(tr('Traer')),
               ),
             ),
           ),
@@ -581,16 +590,15 @@ class _Copies extends StatelessWidget {
   Future<void> _stop(BuildContext context) async {
     final ok = await confirm(
       context,
-      title: '¿Dejar de subir?',
-      body:
-          'Los respaldos nuevos ya no irán a la nube, y tu servidor olvida la '
-          'cuenta. Las copias que ya están allá se quedan, y se abren con tu '
-          'llave.',
-      action: 'Dejar de subir',
+      title: tr('¿Dejar de subir?'),
+      body: tr(
+        'Los respaldos nuevos ya no irán a la nube, y tu servidor olvida la cuenta. Las copias que ya están allá se quedan, y se abren con tu llave.',
+      ),
+      action: tr('Dejar de subir'),
       destructive: true,
     );
     if (ok && context.mounted) {
-      await _do(context, client.stop, 'Ya no se suben respaldos.');
+      await _do(context, client.stop, tr('Ya no se suben respaldos.'));
     }
   }
 }

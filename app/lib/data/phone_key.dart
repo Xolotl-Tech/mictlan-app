@@ -1,13 +1,15 @@
 import 'package:flutter/services.dart';
 
 import '../panels/panel_http.dart';
+import '../l10n.dart';
 
 /// La huella o el rostro cambiaron, y con eso el teléfono borró la llave.
 class PhoneKeyGone extends PanelException {
-  const PhoneKeyGone()
+  PhoneKeyGone()
     : super(
-        'Cambiaron las huellas o el rostro de este teléfono, así que la llave '
-        'de la terminal dejó de servir. Pide permiso de nuevo.',
+        tr(
+          'Cambiaron las huellas o el rostro de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.',
+        ),
       );
 }
 
@@ -32,24 +34,26 @@ class PhoneKey {
       return await _channel.invokeMethod<T>(method, arguments);
     } on PlatformException catch (e) {
       throw switch (e.code) {
-        'gone' => const PhoneKeyGone(),
-        'none' => const PanelException(
-          'La terminal necesita Face ID o huella, y este teléfono no los '
-          'tiene configurados.',
+        'gone' => PhoneKeyGone(),
+        'none' => PanelException(
+          tr(
+            'La terminal necesita Face ID o huella, y este teléfono no los tiene configurados.',
+          ),
         ),
-        'locked' => const PanelException(
-          'Demasiados intentos. Bloquea el teléfono, desbloquéalo con tu '
-          'código y vuelve a probar.',
+        'locked' => PanelException(
+          tr(
+            'Demasiados intentos. Bloquea el teléfono, desbloquéalo con tu código y vuelve a probar.',
+          ),
         ),
-        'canceled' => const PanelException(
-          'No se abrió la terminal: falta confirmar que eres tú.',
+        'canceled' => PanelException(
+          tr('No se abrió la terminal: falta confirmar que eres tú.'),
         ),
-        _ => const PanelException(
-          'El teléfono no pudo usar su llave de seguridad.',
+        _ => PanelException(
+          tr('El teléfono no pudo usar su llave de seguridad.'),
         ),
       };
     } on MissingPluginException {
-      throw const PanelException('Este teléfono no puede abrir la terminal.');
+      throw PanelException(tr('Este teléfono no puede abrir la terminal.'));
     }
   }
 }

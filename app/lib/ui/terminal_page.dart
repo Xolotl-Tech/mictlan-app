@@ -9,6 +9,7 @@ import '../data/phone_key.dart';
 import '../panels/panel_http.dart';
 import '../panels/terminal.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 /// Terminal del servidor: pide permiso la primera vez, y Face ID o huella cada
 /// vez que se abre.
@@ -99,7 +100,7 @@ class _TerminalPageState extends State<TerminalPage> {
       setState(() {
         _set(state);
         if (_access == TerminalAccess.off) {
-          _problem = 'En el servidor rechazaron la petición.';
+          _problem = tr('En el servidor rechazaron la petición.');
         }
       });
     } on PanelException {
@@ -113,8 +114,10 @@ class _TerminalPageState extends State<TerminalPage> {
       cols: terminal.viewWidth,
       rows: terminal.viewHeight,
       sign: (message) {
-        Future<Uint8List> sign() =>
-            widget.phoneKey.sign(message, 'Abre la terminal de ${widget.name}');
+        Future<Uint8List> sign() => widget.phoneKey.sign(
+          message,
+          tr('Abre la terminal de {0}', [widget.name]),
+        );
         return switch (widget.lock) {
           final lock? => lock.whileAsking(sign),
           null => sign(),
@@ -140,9 +143,9 @@ class _TerminalPageState extends State<TerminalPage> {
 
   Future<bool> _leave() => confirm(
     context,
-    title: '¿Cerrar la terminal?',
-    body: 'Lo que esté corriendo en esta sesión se detiene.',
-    action: 'Cerrar',
+    title: tr('¿Cerrar la terminal?'),
+    body: tr('Lo que esté corriendo en esta sesión se detiene.'),
+    action: tr('Cerrar'),
   );
 
   @override
@@ -160,7 +163,7 @@ class _TerminalPageState extends State<TerminalPage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text('Terminal de ${widget.name}')),
+        appBar: AppBar(title: Text(tr('Terminal de {0}', [widget.name]))),
         body: session != null
             ? _Session(session: session, terminal: _terminal!)
             : _busy
@@ -174,17 +177,18 @@ class _TerminalPageState extends State<TerminalPage> {
     final theme = Theme.of(context);
     final text = switch (_access) {
       TerminalAccess.asks => [
-        'Falta permitirla en tu servidor. Ábrelo en un navegador, entra al '
-            'plugin Mictlan de tu panel y, en Teléfonos, toca Permitir si ves '
-            'este mismo código:',
+        tr(
+          'Falta permitirla en tu servidor. Ábrelo en un navegador, entra al plugin Mictlan de tu panel y, en Teléfonos, toca Permitir si ves este mismo código:',
+        ),
       ],
       TerminalAccess.on => const <String>[],
       _ => [
-        'Desde la terminal se puede hacer cualquier cosa en tu servidor, así '
-            'que está apagada hasta que tú la permitas en él.',
-        'Cada vez que la abras te pedirá Face ID o huella; el código del '
-            'teléfono no sirve. Se cierra sola a los 5 minutos sin usarla, y '
-            'te llega un aviso cada vez que se abre.',
+        tr(
+          'Desde la terminal se puede hacer cualquier cosa en tu servidor, así que está apagada hasta que tú la permitas en él.',
+        ),
+        tr(
+          'Cada vez que la abras te pedirá Face ID o huella; el código del teléfono no sirve. Se cierra sola a los 5 minutos sin usarla, y te llega un aviso cada vez que se abre.',
+        ),
       ],
     };
     return ListView(
@@ -210,14 +214,16 @@ class _TerminalPageState extends State<TerminalPage> {
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineMedium?.copyWith(
               fontFamily: 'monospace',
-              fontFamilyFallback: const ['Menlo'],
+              fontFamilyFallback: ['Menlo'],
               letterSpacing: 2,
             ),
           ),
           const SizedBox(height: 16),
           Text(
-            'Sin aaPanel, en la terminal del servidor: mictlan devices, y '
-            'luego mictlan terminal -allow=ID -code=$_code',
+            tr(
+              'Sin aaPanel, en la terminal del servidor: mictlan devices, y luego mictlan terminal -allow=ID -code={0}',
+              [_code],
+            ),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),
@@ -227,16 +233,18 @@ class _TerminalPageState extends State<TerminalPage> {
           child: switch (_access) {
             TerminalAccess.on => FilledButton(
               onPressed: () => _run(_open),
-              child: Text(_problem == null ? 'Abrir' : 'Abrir de nuevo'),
+              child: Text(
+                _problem == null ? tr('Abrir') : tr('Abrir de nuevo'),
+              ),
             ),
             TerminalAccess.off => FilledButton(
               onPressed: () => _run(_ask),
-              child: const Text('Pedir permiso'),
+              child: Text(tr('Pedir permiso')),
             ),
             TerminalAccess.asks => const SizedBox.shrink(),
             null => FilledButton(
               onPressed: () => _run(_check),
-              child: const Text('Reintentar'),
+              child: Text(tr('Reintentar')),
             ),
           },
         ),
@@ -244,7 +252,7 @@ class _TerminalPageState extends State<TerminalPage> {
           Center(
             child: TextButton(
               onPressed: () => _run(_ask),
-              child: const Text('Pedir permiso de nuevo'),
+              child: Text(tr('Pedir permiso de nuevo')),
             ),
           ),
       ],
@@ -302,12 +310,14 @@ class _SessionState extends State<_Session> {
             ? const SizedBox.shrink()
             : MaterialBanner(
                 content: Text(
-                  'Nadie la está usando. Se cierra en $seconds segundos.',
+                  tr('Nadie la está usando. Se cierra en {0} segundos.', [
+                    seconds,
+                  ]),
                 ),
                 actions: [
                   TextButton(
                     onPressed: widget.session.stay,
-                    child: const Text('Seguir aquí'),
+                    child: Text(tr('Seguir aquí')),
                   ),
                 ],
               ),
@@ -339,35 +349,35 @@ class _SessionState extends State<_Session> {
                 _Key('Tab', () => _terminal.keyInput(TerminalKey.tab)),
                 _Key('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
                 _Key(
-                  'Subir',
+                  tr('Subir'),
                   () => _terminal.keyInput(TerminalKey.arrowUp),
                   icon: Icons.keyboard_arrow_up,
                 ),
                 _Key(
-                  'Bajar',
+                  tr('Bajar'),
                   () => _terminal.keyInput(TerminalKey.arrowDown),
                   icon: Icons.keyboard_arrow_down,
                 ),
                 _Key(
-                  'Izquierda',
+                  tr('Izquierda'),
                   () => _terminal.keyInput(TerminalKey.arrowLeft),
                   icon: Icons.keyboard_arrow_left,
                 ),
                 _Key(
-                  'Derecha',
+                  tr('Derecha'),
                   () => _terminal.keyInput(TerminalKey.arrowRight),
                   icon: Icons.keyboard_arrow_right,
                 ),
                 for (final c in const ['/', '-', '|', '~'])
                   _Key(c, () => _terminal.textInput(c)),
-                _Key('Pegar', _paste, icon: Icons.content_paste),
+                _Key(tr('Pegar'), _paste, icon: Icons.content_paste),
                 _Key(
-                  'Letra más chica',
+                  tr('Letra más chica'),
                   () => setState(() => _size = (_size - 1).clamp(8, 24)),
                   icon: Icons.text_decrease,
                 ),
                 _Key(
-                  'Letra más grande',
+                  tr('Letra más grande'),
                   () => setState(() => _size = (_size + 1).clamp(8, 24)),
                   icon: Icons.text_increase,
                 ),

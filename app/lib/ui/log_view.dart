@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../panels/panel_http.dart';
 import '../panels/server_logs.dart';
 import 'server_page.dart';
+import '../l10n.dart';
 
 /// Una página que solo enseña un registro.
 class LogPage extends StatelessWidget {
@@ -29,8 +30,12 @@ class LogPage extends StatelessWidget {
     body: Loader<List<LogLine>>(
       load: load,
       onUntrusted: onUntrusted,
-      builder: (_, lines, reload) =>
-          LogView(title: name, lines: lines, problem: empty, reload: reload),
+      builder: (_, lines, reload) => LogView(
+        title: name,
+        lines: lines,
+        problem: tr(empty),
+        reload: reload,
+      ),
     ),
   );
 }
@@ -56,9 +61,7 @@ class LogView extends StatelessWidget {
     await Clipboard.setData(
       ClipboardData(text: lines.map((l) => l.text).join('\n')),
     );
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Registros copiados.')),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(tr('Registros copiados.'))));
   }
 
   @override
@@ -74,12 +77,12 @@ class LogView extends StatelessWidget {
             ),
             if (lines.isNotEmpty)
               IconButton(
-                tooltip: 'Copiar registros',
+                tooltip: tr('Copiar registros'),
                 icon: const Icon(Icons.copy_outlined),
                 onPressed: () => _copy(context),
               ),
             IconButton(
-              tooltip: 'Actualizar',
+              tooltip: tr('Actualizar'),
               icon: const Icon(Icons.refresh),
               onPressed: reload,
             ),
@@ -90,7 +93,7 @@ class LogView extends StatelessWidget {
         child: lines.isEmpty
             ? Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Text(problem ?? 'No ha escrito nada.'),
+                child: Text(problem ?? tr('No ha escrito nada.')),
               )
             : _Lines(lines),
       ),
@@ -114,7 +117,7 @@ class _Lines extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final style = TextStyle(
       fontFamily: 'monospace',
-      fontFamilyFallback: const ['Menlo', 'Courier'],
+      fontFamilyFallback: ['Menlo', 'Courier'],
       fontSize: 12,
       height: 1.4,
       color: scheme.onSurface,
@@ -137,7 +140,7 @@ class _Lines extends StatelessWidget {
               if (t != null && (i == 0 || !_sameDay(lines[i - 1].time, t)))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text('${t.day}/${t.month}/${t.year}', style: soft),
+                  child: Text(formatDate(t), style: soft),
                 ),
               Text.rich(
                 TextSpan(

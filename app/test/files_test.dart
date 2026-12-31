@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mictlan/data/look.dart';
 import 'package:mictlan/panels/files.dart';
 import 'package:mictlan/ui/files_page.dart';
-import 'package:mictlan/ui/settings_page.dart';
+import 'package:mictlan/data/server_store.dart';
+import 'package:mictlan/l10n.dart';
+import 'package:mictlan/main.dart';
 import 'package:mictlan/ui/theme.dart';
 
 import 'support/fonts.dart';
@@ -105,18 +107,32 @@ void main() {
     expect(shared, 'index.php: contenido');
   });
 
-  testWidgets('elegir el tema se recuerda', (t) async {
-    FlutterSecureStorage.setMockInitialValues({});
+  testWidgets('elegir tema e idioma se recuerda', (t) async {
+    FlutterSecureStorage.setMockInitialValues({'language': 'es'});
+    addTearDown(() => language = 'es');
     final look = Look();
     await look.load();
-    await t.pumpWidget(MaterialApp(home: SettingsPage(lock: null, look: look)));
-    await t.tap(find.text('El del teléfono'));
+    await t.pumpWidget(MictlanApp(store: ServerStore(), look: look));
+    await t.pumpAndSettle();
+    Future<void> settings() async {
+      await t.tap(find.byIcon(Icons.settings_outlined));
+      await t.pumpAndSettle();
+    }
+
+    await settings();
+    await t.tap(find.text('El del teléfono').first);
     await t.pumpAndSettle();
     await t.tap(find.text('Oscuro').last);
     await t.pumpAndSettle();
-    expect(look.value, ThemeMode.dark);
+    expect(look.theme, ThemeMode.dark);
+    await t.tap(find.text('Español'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('English').last);
+    await t.pumpAndSettle();
+    await settings();
+    expect(find.text('Theme'), findsOneWidget);
     final again = Look();
     await again.load();
-    expect(again.value, ThemeMode.dark);
+    expect((again.theme, again.chosen), (ThemeMode.dark, 'en'));
   });
 }

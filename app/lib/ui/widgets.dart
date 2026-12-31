@@ -4,10 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../panels/panel_http.dart';
 import 'theme.dart';
+import '../l10n.dart';
 
 String describeError(Object e) => e is PanelException
     ? e.message
-    : 'El panel devolvió datos que la app no entiende.';
+    : tr('El panel devolvió datos que la app no entiende.');
 
 class UsageBar extends StatelessWidget {
   const UsageBar({
@@ -162,7 +163,7 @@ Future<bool> confirm(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
+              child: Text(tr('Cancelar')),
             ),
             FilledButton(
               style: destructive
@@ -187,15 +188,19 @@ Future<bool> confirmCertificate(BuildContext context, UntrustedCertificate e) {
       .join(' ');
   return confirm(
     context,
-    title: e.changed ? 'El certificado cambió' : 'Certificado sin verificar',
+    title: e.changed
+        ? tr('El certificado cambió')
+        : tr('Certificado sin verificar'),
     body: e.changed
-        ? 'No es el que aceptaste antes. Si no renovaste el certificado del '
-              'panel, no continúes: alguien podría estar interceptando la '
-              'conexión.\n\nHuella SHA-256:\n$groups'
-        : 'Es normal en un panel que usa un certificado propio. Si aceptas, '
-              'la app solo confiará en este certificado y te avisará si '
-              'cambia.\n\nHuella SHA-256:\n$groups',
-    action: 'Confiar',
+        ? tr(
+            'No es el que aceptaste antes. Si no renovaste el certificado del panel, no continúes: alguien podría estar interceptando la conexión.\n\nHuella SHA-256:\n{0}',
+            [groups],
+          )
+        : tr(
+            'Es normal en un panel que usa un certificado propio. Si aceptas, la app solo confiará en este certificado y te avisará si cambia.\n\nHuella SHA-256:\n{0}',
+            [groups],
+          ),
+    action: tr('Confiar'),
     destructive: e.changed,
   );
 }

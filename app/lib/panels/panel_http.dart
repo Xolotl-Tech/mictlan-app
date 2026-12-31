@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 
 import 'link.dart';
 import 'models.dart';
+import '../l10n.dart';
 
 /// Error con un mensaje que se puede enseñar tal cual.
 class PanelException implements Exception {
@@ -23,11 +24,11 @@ class ServerDown extends PanelException {
 /// El servidor usa un certificado que ninguna autoridad respalda (lo normal
 /// en aaPanel por IP). El usuario decide si confía en esta huella concreta.
 class UntrustedCertificate extends PanelException {
-  const UntrustedCertificate(this.fingerprint, {required this.changed})
+  UntrustedCertificate(this.fingerprint, {required this.changed})
     : super(
         changed
-            ? 'El certificado del servidor cambió.'
-            : 'El certificado del servidor no está verificado.',
+            ? tr('El certificado del servidor cambió.')
+            : tr('El certificado del servidor no está verificado.'),
       );
   final String fingerprint;
   final bool changed;
@@ -148,22 +149,25 @@ class PanelHttp {
           changed: config.pinnedCert != null,
         );
       }
-      throw const PanelException(
-        'No se pudo abrir una conexión segura. Si el panel no usa HTTPS, '
-        'escribe la dirección con http://',
+      throw PanelException(
+        tr(
+          'No se pudo abrir una conexión segura. Si el panel no usa HTTPS, escribe la dirección con http://',
+        ),
       );
     } on TimeoutException {
       request?.abort();
-      throw const PanelException('El servidor tardó demasiado en responder.');
+      throw PanelException(tr('El servidor tardó demasiado en responder.'));
     } on SocketException {
-      throw const PanelException(
-        'No se pudo conectar. Revisa la dirección, el puerto y que el '
-        'firewall del servidor permita la conexión.',
+      throw PanelException(
+        tr(
+          'No se pudo conectar. Revisa la dirección, el puerto y que el firewall del servidor permita la conexión.',
+        ),
       );
     } on HttpException {
-      throw const PanelException(
-        'El servidor cortó la conexión. Comprueba si la dirección lleva '
-        'http:// o https://',
+      throw PanelException(
+        tr(
+          'El servidor cortó la conexión. Comprueba si la dirección lleva http:// o https://',
+        ),
       );
     }
   }
@@ -198,8 +202,8 @@ class PanelHttp {
         throw PanelException(
           PanelLink.explain(res.headers.value(config.link!.errorHeader)) ??
               (body is Map && body['error'] is String
-                  ? body['error'] as String
-                  : 'El servidor no pudo mandar el archivo.'),
+                  ? trServer(body['error'] as String)
+                  : tr('El servidor no pudo mandar el archivo.')),
         );
       }
       final out = to.openWrite();
@@ -208,7 +212,7 @@ class PanelHttp {
         await out.addStream(
           res.timeout(quiet).map((chunk) {
             if (canceled?.call() ?? false) {
-              throw const PanelException('Descarga cancelada.');
+              throw PanelException(tr('Descarga cancelada.'));
             }
             progress(got += chunk.length);
             return chunk;
@@ -224,9 +228,9 @@ class PanelHttp {
       if (await to.exists()) await to.delete();
       if (e is PanelException) rethrow;
       if (e is FileSystemException) {
-        throw const PanelException('No cabe en el teléfono.');
+        throw PanelException(tr('No cabe en el teléfono.'));
       }
-      throw const PanelException('Se cortó la descarga.');
+      throw PanelException(tr('Se cortó la descarga.'));
     }
   }
 

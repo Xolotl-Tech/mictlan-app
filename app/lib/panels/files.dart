@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'models.dart';
 import 'panel_http.dart';
+import '../l10n.dart';
 
 class FileEntry {
   const FileEntry({
@@ -95,11 +96,14 @@ class FilesClient {
     )).json;
     if (body is Map) {
       if (body.containsKey(field)) return body.cast();
-      if (body['error'] case final String error) throw PanelException(error);
+      if (body['error'] case final String error) {
+        throw PanelException(trServer(error));
+      }
     }
-    throw const PanelException(
-      'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin '
-      'para ver los archivos.',
+    throw PanelException(
+      tr(
+        'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin para ver los archivos.',
+      ),
     );
   }
 }

@@ -168,7 +168,7 @@ void main() {
     await open(t);
     expect(server.session, isNull);
     expect(find.text('Falta confirmar que eres tú.'), findsOneWidget);
-    key.failure = const PhoneKeyGone();
+    key.failure = PhoneKeyGone();
     await t.tap(find.text('Abrir de nuevo'));
     await t.pump();
     await t.pump();
