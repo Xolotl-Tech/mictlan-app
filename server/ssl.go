@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
@@ -205,6 +206,9 @@ func inTime(d time.Duration) string {
 	if d < time.Hour {
 		return "en menos de una hora"
 	}
+	if d > 2*day {
+		d += day / 2 // 9 días y 23 horas son 10 días
+	}
 	return "en " + spell(d)
 }
 
@@ -236,6 +240,7 @@ type Renewer struct {
 
 	mu      sync.Mutex
 	busy    string            // sitio que se está renovando
+	current certificate       // el que tenía al empezar
 	results map[string]string // último error de cada sitio; vacío si salió bien
 }
 
@@ -255,6 +260,11 @@ func (r *Renewer) handler() http.Handler {
 		rows := []row{}
 		list := siteCertificates(r.root, time.Now())
 		r.mu.Lock()
+		// aaPanel reescribe el archivo mientras renueva: si justo no se puede
+		// leer, el sitio no debe desaparecer de la app.
+		if r.busy != "" && !slices.ContainsFunc(list, func(c certificate) bool { return c.Site == r.busy }) {
+			list = append(list, r.current)
+		}
 		for _, c := range list {
 			rows = append(rows, row{c, c.Site == r.busy, r.results[c.Site]})
 		}
@@ -289,7 +299,7 @@ func (r *Renewer) handler() http.Handler {
 				return
 			}
 		} else {
-			r.busy = in.Site
+			r.busy, r.current = in.Site, list[i]
 			delete(r.results, in.Site)
 			r.mu.Unlock()
 			go r.run(list[i])
@@ -315,7 +325,32 @@ func (r *Renewer) run(c certificate) {
 	r.alerts.Raise(time.Now(), "renew "+c.Site, 0, al)
 }
 
-const cannotRenew = "aaPanel no pudo renovarlo. "
+const (
+	cannotRenew   = "aaPanel no pudo renovarlo. "
+	cannotInstall = "aaPanel sacó el certificado nuevo, pero no pudo instalarlo en el sitio. Hazlo desde el panel, en el sitio, SSL."
+)
+
+// install pone en el sitio el certificado que aaPanel ya sacó. La 6.8 no lo
+// instala si Let's Encrypt cambió de intermedio, tampoco al renovar sola, y
+// contesta que todo salió bien. tried es falso si no hay uno más nuevo.
+func (r *Renewer) install(c certificate, saved, token string) (installed, tried bool) {
+	if saved == "" {
+		return false, false
+	}
+	next, err := readCertificate(filepath.Join(saved, "fullchain.pem"))
+	if err != nil || !next.NotAfter.After(c.NotAfter) || !sameSet(next.Domains, c.Domains) {
+		return false, false
+	}
+	key := readFile(filepath.Join(saved, "privkey.pem"))
+	if _, err := tls.X509KeyPair(next.pem, []byte(key)); err != nil {
+		return false, false
+	}
+	_, err = r.ask("/site", "SetSSL", url.Values{"type": {"1"}, "siteName": {c.Site}, "key": {key}, "csr": {string(next.pem)}}, token)
+	if err != nil {
+		log.Printf("ssl: %s: %v", c.Site, err)
+	}
+	return r.renewed(c), true
+}
 
 // renew no se fía de lo que conteste aaPanel, que según la versión no dice
 // nada: solo cuenta que el sitio tenga un certificado que venza después.
@@ -331,6 +366,11 @@ func (r *Renewer) renew(c certificate) string {
 	} else if problem != "" {
 		return "La API de aaPanel está apagada. Enciéndela con el botón del plugin."
 	}
+	if installed, tried := r.install(c, saved, token); installed {
+		return ""
+	} else if tried {
+		return cannotInstall
+	}
 	started := time.Now()
 	answer, err := r.ask("/acme", "renew_cert", url.Values{"index": {index}}, token)
 	if err != nil {
@@ -339,15 +379,10 @@ func (r *Renewer) renew(c certificate) string {
 	if r.renewed(c) {
 		return ""
 	}
-	// aaPanel 6.8 saca el certificado y no lo instala si Let's Encrypt cambió
-	// de intermedio, aunque conteste que todo salió bien.
-	if next, e := readCertificate(filepath.Join(saved, "fullchain.pem")); e == nil && next.NotAfter.After(c.NotAfter) {
-		_, e = r.ask("/site", "SetSSL", url.Values{"type": {"1"}, "siteName": {c.Site},
-			"key": {readFile(filepath.Join(saved, "privkey.pem"))}, "csr": {string(next.pem)}}, token)
-		if e == nil && r.renewed(c) {
-			return ""
-		}
-		return "aaPanel sacó el certificado nuevo, pero no pudo instalarlo en el sitio. Hazlo desde el panel, en el sitio, SSL."
+	if installed, tried := r.install(c, saved, token); installed {
+		return ""
+	} else if tried {
+		return cannotInstall
 	}
 	if err != nil {
 		return cannotRenew + "No contestó a tiempo; revisa en unos minutos si ya cambió la fecha."
@@ -422,8 +457,9 @@ func (dir aaPanel) certIndex(c certificate) (index, saved string, err error) {
 	if err := json.Unmarshal(raw, &conf); err != nil {
 		return "", "", err
 	}
+	var newest time.Time
 	for id, o := range conf.Orders {
-		if o.Path == "" {
+		if o.Path == "" || !sameSet(o.Domains, c.Domains) {
 			continue
 		}
 		path := o.Path
@@ -431,9 +467,23 @@ func (dir aaPanel) certIndex(c certificate) (index, saved string, err error) {
 			path = filepath.Join(string(dir), path)
 		}
 		last, err := readCertificate(filepath.Join(path, "fullchain.pem"))
-		if err == nil && bytes.Equal(last.leaf, c.leaf) {
-			return id, path, nil
+		if err != nil {
+			continue
+		}
+		// Puede haber varios pedidos del mismo dominio: gana el más reciente.
+		if index == "" || last.NotAfter.After(newest) {
+			index, saved, newest = id, path, last.NotAfter
 		}
 	}
+	if index != "" {
+		return index, saved, nil
+	}
 	return "", "", fmt.Errorf("ningún pedido corresponde a %v", c.Domains)
+}
+
+func sameSet(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
 }

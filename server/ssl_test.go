@@ -36,6 +36,15 @@ func sslTestCert(t *testing.T, issuer string, from, to time.Time, names ...strin
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 }
 
+func sslTestKeyPEM(t *testing.T) string {
+	t.Helper()
+	der, err := x509.MarshalECPrivateKey(sslTestKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}))
+}
+
 func put(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -176,7 +185,7 @@ func TestRenew(t *testing.T) {
 				t.Error("sin firma")
 			}
 			if old && r.URL.String() == "/site?action=SetSSL" {
-				if r.PostFormValue("siteName") != "tienda.com" || r.PostFormValue("key") != "clave" {
+				if r.PostFormValue("siteName") != "tienda.com" || r.PostFormValue("key") != sslTestKeyPEM(t) {
 					t.Errorf("%v", r.PostForm)
 				}
 				putSite(t, root, "tienda.com", []byte(r.PostFormValue("csr")))
@@ -189,7 +198,7 @@ func TestRenew(t *testing.T) {
 				next := sslTestCert(t, "Let's Encrypt", now, now.Add(90*day), "tienda.com")
 				if old { // 6.8 lo saca y no lo instala
 					put(t, dir+"/vhost/letsencrypt/tienda.com/fullchain.pem", string(next))
-					put(t, dir+"/vhost/letsencrypt/tienda.com/privkey.pem", "clave")
+					put(t, dir+"/vhost/letsencrypt/tienda.com/privkey.pem", sslTestKeyPEM(t))
 				} else {
 					putSite(t, root, "tienda.com", next)
 				}
@@ -275,5 +284,32 @@ func TestRenewNeedsPairing(t *testing.T) {
 		if w.Code != http.StatusForbidden {
 			t.Fatal(w.Code)
 		}
+	}
+}
+
+// aaPanel 6.8 renovó solo, pero dejó el sitio con el certificado viejo: basta
+// con instalar el que ya sacó.
+func TestInstallsPendingCertificate(t *testing.T) {
+	root, now := t.TempDir(), time.Now()
+	dir := filepath.Join(root, aaPanelDir)
+	putSite(t, root, "a.com", sslTestCert(t, "Let's Encrypt", now.Add(-80*day), now.Add(10*day), "a.com", "www.a.com"))
+	put(t, dir+"/vhost/letsencrypt/a.com/fullchain.pem", string(sslTestCert(t, "Let's Encrypt", now, now.Add(80*day), "a.com", "www.a.com")))
+	put(t, dir+"/vhost/letsencrypt/a.com/privkey.pem", sslTestKeyPEM(t))
+	put(t, dir+"/config/letsencrypt.json", `{"orders":{"p":{"domains":["www.a.com","a.com"],"save_path":"vhost/letsencrypt/a.com"}}}`)
+	put(t, dir+"/config/api.json", `{"open":true,"token":"x","limit_addr":["127.0.0.1"]}`)
+	var asked []string
+	panel := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.String())
+		putSite(t, root, "a.com", []byte(r.PostFormValue("csr")))
+	}))
+	defer panel.Close()
+	u, _ := url.Parse(panel.URL)
+	r := newRenewer(aaPanel(dir), u, http.DefaultTransport, nil)
+	r.root = root
+	if problem := r.renew(siteCertificates(root, now)[0]); problem != "" {
+		t.Fatal(problem)
+	}
+	if len(asked) != 1 || asked[0] != "/site?action=SetSSL" {
+		t.Fatal(asked)
 	}
 }

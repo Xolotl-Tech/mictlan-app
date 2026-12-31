@@ -9,7 +9,9 @@ import 'widgets.dart';
 String expiryText(DateTime expires, DateTime now) {
   final left = expires.difference(now);
   if (left.isNegative) return 'El certificado ya venció';
-  return switch (left.inDays) {
+  // 9 días y 23 horas son 10 días.
+  final days = left.inHours < 48 ? left.inDays : (left.inHours + 12) ~/ 24;
+  return switch (days) {
     0 => 'El certificado vence en menos de un día',
     1 => 'El certificado vence en 1 día',
     final d => 'El certificado vence en $d días',
