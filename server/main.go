@@ -24,7 +24,7 @@ import (
 )
 
 // Se compara con la del plugin para saber si hay que actualizar.
-const version = "2.2.0"
+const version = "2.3.0"
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
@@ -72,8 +72,14 @@ func main() {
 				break
 			}
 			go cfg.Rules.Run(ctx)
+			cfg.History = OpenHistory(*dir)
+			measured := make(chan struct{})
+			go func() { cfg.History.Run(ctx); close(measured) }()
 			go RunMonitor(ctx, cfg.Alerts, cfg.Rules.Scanned)
 			err = RunAgent(ctx, cfg)
+			if ctx.Err() != nil {
+				<-measured // guarda el historial antes de salir
+			}
 		}
 	case "pair":
 		dir, relay := state(), relayFlag()

@@ -1,4 +1,5 @@
 import 'package:mictlan/panels/alerts.dart';
+import 'package:mictlan/panels/history.dart';
 
 AlertState alertState(
   List<ServerAlert> alerts, {
@@ -99,6 +100,17 @@ class FakeAlerts implements AlertsClient {
   Future<AlertState> rule(int id, String action) async {
     calls.add('$action $id');
     return state;
+  }
+
+  /// Un History, o algo que lanzar.
+  Object Function(HistoryRange)? onHistory;
+
+  @override
+  Future<History> history(HistoryRange range) async {
+    calls.add('history ${range.name}');
+    final r = onHistory!(range);
+    if (r is History) return r;
+    throw r;
   }
 
   /// Lo que contesta sobre los certificados; se repite el último.

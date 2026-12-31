@@ -24,6 +24,7 @@ found anything.
 - Alerts keep working when the panel is down.
 - The app asks for Face ID, a fingerprint, face or the phone's passcode when it
   opens and before every change to the server.
+- Charts of CPU, memory, disk and network for up to 30 days.
 - It warns you before a site's SSL certificate expires. If aaPanel got it from
   Let's Encrypt, a button renews it.
 

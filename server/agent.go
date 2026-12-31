@@ -30,6 +30,7 @@ type AgentConfig struct {
 	Alerts   *Alerts
 	Notifier *Notifier
 	Rules    *Rules
+	History  *History
 }
 
 const deviceHeader = "X-Mictlan-Device"
@@ -266,6 +267,9 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 		mux.Handle("/_mictlan/alerts/", paired(alertsHandler(cfg.Alerts, cfg.Notifier, cfg.Rules)))
 	}
 	mux.Handle("/_mictlan/ssl/", paired(newRenewer(cfg.Panel, u, transport, cfg.Alerts).handler()))
+	if cfg.History != nil {
+		mux.Handle("/_mictlan/metrics/", paired(cfg.History.handler()))
+	}
 	mux.Handle("/", paired(signed(cfg.Panel, u, proxy)))
 	return oldNames(mux), nil
 }

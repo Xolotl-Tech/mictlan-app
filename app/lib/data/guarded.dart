@@ -1,4 +1,5 @@
 import '../panels/alerts.dart';
+import '../panels/history.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 
@@ -52,6 +53,8 @@ class GuardedAlerts implements AlertsClient {
   @override
   Future<AlertState> fetch({int after = 0, Duration wait = Duration.zero}) =>
       _alerts.fetch(after: after, wait: wait);
+  @override
+  Future<History> history(HistoryRange range) => _alerts.history(range);
   @override
   Future<List<SiteCertificate>> certificates() => _alerts.certificates();
 

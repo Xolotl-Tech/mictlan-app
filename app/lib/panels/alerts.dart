@@ -1,3 +1,4 @@
+import 'history.dart';
 import 'models.dart';
 import 'panel_http.dart';
 
@@ -297,11 +298,13 @@ class AlertsClient {
     : assert(config.link != null),
       _http = PanelHttp(config),
       _base = config.link!.path('alerts/'),
-      _sslBase = config.link!.path('ssl/');
+      _sslBase = config.link!.path('ssl/'),
+      _historyPath = config.link!.path('metrics/');
 
   final PanelHttp _http;
   final String _base;
   final String _sslBase;
+  final String _historyPath;
 
   void close() => _http.close();
 
@@ -344,6 +347,20 @@ class AlertsClient {
   /// [action] es `apply`, `undo` o `dismiss`.
   Future<AlertState> rule(int id, String action) =>
       _call('POST', 'rules/$id/$action', timeout: const Duration(seconds: 70));
+
+  Future<History> history(HistoryRange range) async {
+    final body = (await _http.send(
+      'GET',
+      _historyPath,
+      query: {'range': range.name},
+    )).json;
+    if (body is Map && body['points'] is List) {
+      return History.fromJson(body.cast());
+    }
+    throw const PanelException(
+      'Este servidor todavía no guarda historial. Actualiza Mictlan en él.',
+    );
+  }
 
   Future<List<SiteCertificate>> certificates() => _ssl('GET', '');
 
