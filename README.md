@@ -26,7 +26,9 @@ found anything.
   opens and before every change to the server.
 - Charts of CPU, memory, disk and network for up to 30 days.
 - Docker containers: view, start, stop and restart them, and read their logs.
-- A server terminal, off until you allow it in the plugin, with Face ID, a fingerprint or, if you choose it, the phone's passcode every time.
+- A server terminal, off until you allow it in the plugin. It opens as **root**,
+  so whoever opens it can do anything on the server. Every time, it asks for Face
+  ID, a fingerprint or, if you choose it, the phone's passcode.
 - In English, Spanish and Chinese, with a light or dark theme.
 - Files of an aaPanel server: view and download them, read-only.
 - Copies of your backups in Pixqui Cloud or any Nextcloud, encrypted before they leave the server.
@@ -54,6 +56,13 @@ found anything.
 On some Samsung phones, **Auto Blocker** stops the APK from being installed. Turn
 it off in Settings, Security and privacy, install the app, and turn it back on.
 
+The terminal is optional and opens as **root**. Allow it in the plugin only for
+your own phone, and only if both show the same code. You can remove it there at
+any time.
+
+To update, import the new plugin zip over the old one and install the new APK
+over the old app. Do not uninstall either: you would have to pair again.
+
 To install without aaPanel's plugin, see the [server program](server/README.md). To remove
 it, uninstall the plugin in aaPanel, then delete the route in Cloudflare.
 Uninstalling does not delete firewall rules that you applied from the app. Your
@@ -79,8 +88,9 @@ endorsed by Anthropic, aaPanel or Cloudflare.
   iOS decides when to check, which can take hours.
 - **Android background alerts** have not been tested on many phones.
 - Telegram, Slack and WhatsApp alerts are experimental.
-- The app and alerts are in Spanish only.
-- The plugin was tested on aaPanel 6.8 and 7.65. ARM servers are untested.
+- Alerts sent to Telegram, Slack or WhatsApp and Claude's suggestions are in
+  Spanish only.
+- The plugin was tested on aaPanel 6.8, 7.65 and 8.3. ARM servers are untested.
 - Every paired phone has the same permissions.
 - A server that is switched off cannot send its own alert.
 

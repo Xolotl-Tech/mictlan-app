@@ -264,7 +264,7 @@ void main() {
       // Tal como lo guardaba la 1.3.0.
       final saved = ServerConfig.fromJson({
         'id': '1',
-        'name': 'anthon',
+        'name': 'casa',
         'kind': 'aapanel',
         'origin': 'http://tezca-link',
         'user': '',

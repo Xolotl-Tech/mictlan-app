@@ -26,7 +26,9 @@ encontró algo.
   antes de cada cambio en el servidor.
 - Gráficas de CPU, memoria, disco y red de hasta 30 días.
 - Contenedores de Docker: verlos, iniciarlos, detenerlos y leer sus registros.
-- Terminal del servidor, apagada hasta que la permites en el plugin y con Face ID, huella o, si lo eliges, el código del teléfono cada vez.
+- Terminal del servidor, apagada hasta que la permites en el plugin. Abre como
+  **root**: quien la abra puede hacer cualquier cosa en el servidor. Cada vez pide
+  Face ID, huella o, si lo eliges, el código del teléfono.
 - En español, inglés y chino, con tema claro u oscuro.
 - Archivos del servidor con aaPanel: verlos y descargarlos, sin poder cambiarlos.
 - Copias de tus respaldos en Pixqui Cloud u otro Nextcloud, cifradas antes de salir del servidor.
@@ -55,6 +57,13 @@ encontró algo.
 En algunos Samsung, **Bloqueador automático** impide instalar el APK. Apágalo en
 Ajustes, Seguridad y privacidad, instala la app y vuelve a encenderlo.
 
+La terminal es opcional y abre como **root**. Permítela en el plugin solo a tu
+propio teléfono, y solo si los dos enseñan el mismo código. Ahí mismo la puedes
+quitar cuando quieras.
+
+Para actualizar, importa el zip nuevo del plugin encima del anterior e instala el
+APK nuevo encima de la app. No desinstales ninguno: tendrías que volver a enlazar.
+
 Para instalarlo sin el plugin, consulta el [programa del servidor](server/README.md).
 Para quitarlo, desinstala el plugin en aaPanel y borra la ruta en Cloudflare.
 Desinstalar no borra las reglas de firewall que aplicaste desde la app. Tus
@@ -79,8 +88,9 @@ aaPanel ni Cloudflare, ni cuenta con su respaldo.
   plano, iOS decide cuándo revisar y puede tardar horas.
 - **Alertas en segundo plano en Android:** no se han probado en muchos teléfonos.
 - Las alertas por Telegram, Slack y WhatsApp son experimentales.
-- La app y las alertas están solo en español.
-- El plugin se probó en aaPanel 6.8 y 7.65. Falta probarlo en servidores ARM.
+- Las alertas por Telegram, Slack y WhatsApp y las sugerencias de Claude están
+  solo en español.
+- El plugin se probó en aaPanel 6.8, 7.65 y 8.3. Falta probarlo en servidores ARM.
 - Todos los teléfonos enlazados tienen los mismos permisos.
 - Un servidor apagado no puede mandar su propia alerta.
 

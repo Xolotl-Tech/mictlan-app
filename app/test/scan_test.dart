@@ -161,7 +161,7 @@ void main() {
       signs: true,
       server: ServerConfig(
         id: '7',
-        name: 'anthon',
+        name: 'casa',
         kind: PanelKind.aapanel,
         origin: PanelLink.origin,
         secret: 'clave',
@@ -181,7 +181,7 @@ void main() {
     // El panel falló, pero el enlace nuevo no se pierde.
     expect(find.text('Tardó demasiado.'), findsOneWidget);
     var saved = store.servers.single;
-    expect((saved.id, saved.name, saved.secret), ('7', 'anthon', ''));
+    expect((saved.id, saved.name, saved.secret), ('7', 'casa', ''));
     expect((saved.link!.token, saved.link!.old), ('tk', false));
     expect(forgotten, ['tk viejo']);
 
