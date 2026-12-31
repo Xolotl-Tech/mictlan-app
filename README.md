@@ -1,4 +1,9 @@
-# Mictlan
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="logo/logotipo-fondo-oscuro.svg">
+    <img src="logo/logotipo-fondo-claro.svg" width="320" alt="Mictlan">
+  </picture>
+</h1>
 
 **Your server on your phone, without opening ports to the internet.** · [Español](README.es.md)
 
