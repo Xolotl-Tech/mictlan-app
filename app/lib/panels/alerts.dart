@@ -1,3 +1,5 @@
+import 'docker.dart';
+import 'history.dart';
 import 'models.dart';
 import 'panel_http.dart';
 
@@ -297,11 +299,15 @@ class AlertsClient {
     : assert(config.link != null),
       _http = PanelHttp(config),
       _base = config.link!.path('alerts/'),
-      _sslBase = config.link!.path('ssl/');
+      _sslBase = config.link!.path('ssl/'),
+      _historyPath = config.link!.path('metrics/'),
+      _dockerBase = config.link!.path('docker/');
 
   final PanelHttp _http;
   final String _base;
   final String _sslBase;
+  final String _historyPath;
+  final String _dockerBase;
 
   void close() => _http.close();
 
@@ -344,6 +350,60 @@ class AlertsClient {
   /// [action] es `apply`, `undo` o `dismiss`.
   Future<AlertState> rule(int id, String action) =>
       _call('POST', 'rules/$id/$action', timeout: const Duration(seconds: 70));
+
+  Future<History> history(HistoryRange range) async {
+    final body = (await _http.send(
+      'GET',
+      _historyPath,
+      query: {'range': range.name},
+    )).json;
+    if (body is Map && body['points'] is List) {
+      return History.fromJson(body.cast());
+    }
+    throw const PanelException(
+      'Este servidor todavía no guarda historial. Actualiza Mictlan en él.',
+    );
+  }
+
+  Future<DockerState> docker() async =>
+      DockerState.fromJson(await _docker('GET', '', 'containers'));
+
+  /// Detener puede tardar: Docker le da tiempo al programa para cerrar.
+  Future<DockerState> dockerControl(String id, DockerAction action) async =>
+      DockerState.fromJson(
+        await _docker(
+          'POST',
+          '$id/${action.name}',
+          'containers',
+          timeout: const Duration(seconds: 70),
+        ),
+      );
+
+  Future<List<DockerLogLine>> dockerLogs(String id) async => [
+    for (final l
+        in (await _docker('GET', '$id/logs', 'lines'))['lines'] as List)
+      DockerLogLine.fromJson((l as Map).cast()),
+  ];
+
+  Future<Map<String, Object?>> _docker(
+    String method,
+    String path,
+    String field, {
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
+    final body = (await _http.send(
+      method,
+      '$_dockerBase$path',
+      timeout: timeout,
+    )).json;
+    if (body is Map) {
+      if (body[field] is List) return body.cast();
+      if (body['error'] case final String error) throw PanelException(error);
+    }
+    throw const PanelException(
+      'Este servidor todavía no enseña Docker. Actualiza Mictlan en él.',
+    );
+  }
 
   Future<List<SiteCertificate>> certificates() => _ssl('GET', '');
 

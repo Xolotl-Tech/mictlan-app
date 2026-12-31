@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,10 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mictlan/data/alert_watch.dart';
 import 'package:mictlan/data/server_store.dart';
 import 'package:mictlan/panels/alerts.dart';
+import 'package:mictlan/panels/docker.dart';
+import 'package:mictlan/panels/history.dart';
 import 'package:mictlan/panels/link.dart';
 import 'package:mictlan/panels/models.dart';
 import 'package:mictlan/panels/panel_http.dart';
 import 'package:mictlan/ui/alerts_page.dart';
+import 'package:mictlan/ui/line_chart.dart';
 import 'package:mictlan/ui/server_page.dart';
 import 'package:mictlan/ui/theme.dart';
 
@@ -345,6 +349,196 @@ void main() {
       busy: busy,
       error: error,
     );
+
+    History history(HistoryRange r, {int count = 200}) {
+      final end = DateTime(2027, 1, 2, 18);
+      const step = Duration(minutes: 5);
+      return History(
+        start: end.subtract(const Duration(days: 1)),
+        end: end,
+        step: step,
+        points: [
+          for (var i = 0; i < count; i++)
+            // Dos horas apagado.
+            if (i < 100 || i > 124)
+              HistoryPoint(
+                time: end.subtract(step * (count - i)),
+                cpu: 22 + 14 * math.sin(i / 14) + (i % 7),
+                peak: 60,
+                memory: 61 + i / 40,
+                disk: 72,
+                up: 90e3 + 60e3 * math.sin(i / 20),
+                down: 900e3 + 700e3 * math.sin(i / 11),
+              ),
+        ],
+      );
+    }
+
+    testWidgets('gráficas: rangos, y tocar un momento', (t) async {
+      await loadFonts(t);
+      await open(t, alertState([]));
+      alerts.onHistory = history;
+      await tap(t, find.text('Más'));
+      expect(find.text('Bases de datos'), findsOneWidget);
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/13-mas.png'),
+        );
+      }
+      await tap(t, find.text('Gráficas'));
+      expect(alerts.calls, ['history day']);
+      expect(
+        find.text('Promedio de las últimas 24 horas'),
+        findsAtLeastNWidgets(2),
+      );
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/14-graficas.png'),
+        );
+      }
+      await t.tapAt(t.getCenter(find.byType(LineChart).first));
+      await t.pumpAndSettle();
+      expect(find.textContaining('pico 60 %'), findsOneWidget);
+      expect(find.textContaining('Promedio de'), findsNothing);
+
+      if (shots != null) {
+        await t.drag(find.byType(ListView), const Offset(0, -900));
+        await t.pumpAndSettle();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/15-graficas-red.png'),
+        );
+        await t.drag(find.byType(ListView), const Offset(0, 900));
+        await t.pumpAndSettle();
+      }
+      await tap(t, find.text('7 d'));
+      expect(alerts.calls.last, 'history week');
+      expect(find.text('Promedio de los últimos 7 días'), findsWidgets);
+    });
+
+    testWidgets('gráficas: sin historial y servidor anterior', (t) async {
+      await open(t, alertState([]));
+      alerts.onHistory = (r) => history(r, count: 1);
+      await tap(t, find.text('Resumen'));
+      await tap(t, find.text('Ver gráficas'));
+      expect(find.textContaining('Todavía no hay historial'), findsOneWidget);
+      alerts.onHistory = (_) => const PanelException('Actualiza Mictlan.');
+      await tap(t, find.text('30 d'));
+      expect(find.text('Actualiza Mictlan.'), findsOneWidget);
+      alerts.onHistory = history;
+      await tap(t, find.text('Reintentar'));
+      expect(find.byType(LineChart), findsWidgets);
+    });
+
+    testWidgets('las bases siguen en Más', (t) async {
+      await open(t, alertState([]));
+      await tap(t, find.text('Más'));
+      await tap(t, find.text('Bases de datos'));
+      await tap(t, find.text('Respaldar'));
+      expect(panel.calls, ['backup 1']);
+    });
+
+    testWidgets('contenedores: ver, reiniciar y leer registros', (t) async {
+      await loadFonts(t);
+      await open(t, alertState([]));
+      await tap(t, find.text('Más'));
+      await tap(t, find.text('Docker'));
+      expect(find.text('Este servidor no tiene Docker.'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      final now = DateTime.now();
+      alerts.containers = DockerState(
+        containers: [
+          DockerContainer(
+            id: 'a',
+            name: 'respaldo',
+            image: 'alpine:3',
+            state: 'exited',
+            since: now.subtract(const Duration(hours: 5)),
+          ),
+          DockerContainer(
+            id: 'd',
+            name: 'tunel',
+            image: 'cloudflare/cloudflared:latest',
+            state: 'running',
+            since: now.subtract(const Duration(days: 12)),
+          ),
+          DockerContainer(
+            id: 'b',
+            name: 'tienda-web-1',
+            image: 'nginx:1.29@sha256:abc',
+            state: 'running',
+            health: 'healthy',
+            project: 'tienda',
+            since: now.subtract(const Duration(hours: 3, minutes: 5)),
+            ports: const [
+              DockerPort(8080, 80),
+              DockerPort(9000, 9000, local: true),
+            ],
+          ),
+          const DockerContainer(
+            id: 'c',
+            name: 'tienda-worker-1',
+            image: 'tienda/worker:2.4',
+            state: 'restarting',
+            project: 'tienda',
+          ),
+        ],
+      );
+      alerts.logs = [
+        for (var i = 0; i < 60; i++)
+          DockerLogLine(
+            i % 9 == 4
+                ? '[warn] upstream tardó 2.31 s en contestar'
+                : '172.18.0.1 "GET /producto/${100 + i} HTTP/1.1" 200 5316',
+            time: DateTime(2026, 1, 2, 17, 58, i),
+          ),
+      ];
+      await tap(t, find.text('Docker'));
+      expect(find.text('Corriendo desde hace 3 h'), findsOneWidget);
+      expect(find.text('Detenido hace 5 h'), findsOneWidget);
+      expect(find.text('Se cae y vuelve a arrancar'), findsOneWidget);
+      expect(find.text('nginx:1.29'), findsOneWidget);
+      expect(find.text('Puertos 8080:80, 9000 (solo local)'), findsOneWidget);
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/17-docker.png'),
+        );
+      }
+      await tap(t, find.text('tienda-web-1'));
+      expect(find.textContaining('/producto/159'), findsOneWidget);
+      expect(find.text('Iniciar'), findsNothing);
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/18-contenedor.png'),
+        );
+      }
+      await tap(t, find.text('Reiniciar'));
+      expect(alerts.calls, isEmpty);
+      await tap(t, find.widgetWithText(FilledButton, 'Reiniciar').last);
+      expect(alerts.calls, ['docker restart b']);
+      await t.pageBack();
+      await t.pumpAndSettle();
+
+      // Un túnel en Docker avisa de que la app se queda fuera.
+      alerts.logs = const PanelException('Docker no los puede leer.');
+      await tap(t, find.text('tunel'));
+      expect(find.text('Docker no los puede leer.'), findsOneWidget);
+      await tap(t, find.text('Detener'));
+      expect(find.textContaining('túnel de Cloudflare'), findsOneWidget);
+      await tap(t, find.text('Cancelar'));
+      expect(alerts.calls, hasLength(1));
+    });
+
+    test('ejes redondos', () {
+      expect(niceTop(0), 1024);
+      expect(niceTop(1600 * 1024), 2 * 1024 * 1024);
+      expect(niceTop(90 * 1024), 100 * 1024);
+    });
 
     testWidgets('renovar un SSL desde Sitios', (t) async {
       await loadFonts(t);

@@ -5,6 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mictlan/panels/aapanel_client.dart';
 import 'package:mictlan/panels/alerts.dart';
+import 'package:mictlan/panels/docker.dart';
+import 'package:mictlan/panels/history.dart';
 import 'package:mictlan/panels/link.dart';
 import 'package:mictlan/panels/models.dart';
 import 'package:mictlan/panels/panel_http.dart';
@@ -94,6 +96,16 @@ void main() {
     );
     await open(true);
     const address = '127.0.0.1:17446';
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await File('${dir.path}/history.json').writeAsString(
+      jsonEncode({
+        'fine': [
+          for (var i = 30; i > 0; i--)
+            [now - i * 60, 12.5, 80, 40, 70, 1000, 2000],
+        ],
+        'coarse': <Object>[],
+      }),
+    );
     final server = await Process.start(bin!, [
       'agent',
       '-state=${dir.path}',
@@ -124,21 +136,50 @@ void main() {
       id: parsed.id,
     ).pair(code, 'iPhone');
     expect(link.signs, isTrue);
-    final client = AaPanelClient(
-      ServerConfig(
-        id: '1',
-        name: 't',
-        kind: PanelKind.aapanel,
-        origin: PanelLink.origin,
-        secret: '',
-        link: link,
-      ),
+    final config = ServerConfig(
+      id: '1',
+      name: 't',
+      kind: PanelKind.aapanel,
+      origin: PanelLink.origin,
+      secret: '',
+      link: link,
     );
+    final client = AaPanelClient(config);
     addTearDown(client.close);
     expect((await client.metrics()).hostname, 'web-01');
     final site = (await client.sites()).first;
     await client.setSiteActive(site, false);
     expect((await client.sites()).first.active, isFalse);
+    final agent = AlertsClient(config);
+    addTearDown(agent.close);
+    final history = await agent.history(HistoryRange.hour);
+    expect(history.points.length, inInclusiveRange(29, 31));
+    expect(history.points.first.peak, 80);
+    expect(history.points.first.down, 2000);
+    expect((await agent.history(HistoryRange.month)).points, isEmpty);
+    expect(await agent.certificates(), isEmpty);
+    // Con MICTLAN_DOCKER, el nombre de un contenedor que corre y se puede parar.
+    if (Platform.environment['MICTLAN_DOCKER'] case final name?) {
+      DockerContainer find(DockerState s) =>
+          s.containers.firstWhere((c) => c.name == name);
+      final c = find(await agent.docker());
+      expect(c.state, 'running');
+      expect(await agent.dockerLogs(c.id), isNotEmpty);
+      final stopped = await agent.dockerControl(c.id, DockerAction.stop);
+      expect(find(stopped).active, isFalse);
+      final started = await agent.dockerControl(c.id, DockerAction.start);
+      expect(find(started).healthy, isTrue);
+      await expectLater(
+        agent.dockerLogs('0' * 64),
+        throwsA(
+          isA<PanelException>().having(
+            (e) => e.message,
+            'message',
+            'Ese contenedor ya no existe.',
+          ),
+        ),
+      );
+    }
     // Enlazar otra vez deja sin acceso solo al enlace anterior.
     final code2 = await Process.run(bin, [
       'pair',

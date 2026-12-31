@@ -13,6 +13,8 @@ import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
 import 'alerts_page.dart';
 import 'certificates.dart';
+import 'docker_page.dart';
+import 'history_page.dart';
 import 'server_form_page.dart';
 import 'widgets.dart';
 
@@ -45,7 +47,7 @@ class _ServerPageState extends State<ServerPage> {
   late ServerConfig _server = widget.server;
   late PanelClient _client = _connect(_server);
   late AlertsClient? _alerts = _connectAlerts();
-  late int _tab = widget.showAlerts ? 4 : 0;
+  late int _tab = widget.showAlerts ? 3 : 0;
 
   PanelClient _connect(ServerConfig s) {
     final client = widget.createClient(s);
@@ -131,6 +133,61 @@ class _ServerPageState extends State<ServerPage> {
     }
   }
 
+  Future<void> _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  /// [page] vive en Mictlan: sin él en el servidor, explica qué falta.
+  void _openExtra(
+    String title,
+    String need,
+    Widget Function(AlertsClient) page,
+  ) => _push(
+    _alerts == null
+        ? Scaffold(
+            appBar: AppBar(title: Text(title)),
+            body: MessageView(
+              icon: Icons.dns_outlined,
+              text:
+                  '$need Mictlan en el servidor. Instálalo y activa Acceso '
+                  'remoto en esta conexión.',
+              actionLabel: 'Editar conexión',
+              onAction: () {
+                Navigator.of(context).pop();
+                _edit();
+              },
+            ),
+          )
+        : page(_alerts!),
+  );
+
+  void _openHistory() => _openExtra(
+    'Gráficas',
+    'Las gráficas necesitan',
+    (client) => HistoryPage(client: client),
+  );
+
+  void _openDocker() => _openExtra(
+    'Docker',
+    'Para ver Docker hace falta',
+    (client) => DockerPage(client: client, onUntrusted: _trustAndLeave),
+  );
+
+  Future<void> _trustAndLeave(UntrustedCertificate e) async {
+    Navigator.of(context).popUntil((r) => r == ModalRoute.of(context));
+    await _trust(e);
+  }
+
+  void _openDatabases() => _push(
+    Scaffold(
+      appBar: AppBar(title: const Text('Bases de datos')),
+      body: Loader<List<PanelDatabase>>(
+        load: () => _client.databases(),
+        onUntrusted: _trustAndLeave,
+        builder: (_, list, reload) => _Databases(_client, list, reload),
+      ),
+    ),
+  );
+
   /// Los certificados son un extra: sin ellos, los sitios se ven igual.
   Future<(List<Site>, List<SiteCertificate>)> _sites() async {
     final certificates = _alerts?.certificates().catchError(
@@ -162,7 +219,7 @@ class _ServerPageState extends State<ServerPage> {
           ],
         ),
         actions: [
-          if (_tab == 4 && _alerts != null)
+          if (_tab == 3 && _alerts != null)
             IconButton(
               tooltip: 'Ajustes de alertas',
               icon: const Icon(Icons.tune),
@@ -201,11 +258,11 @@ class _ServerPageState extends State<ServerPage> {
             label: 'Servicios',
           ),
           NavigationDestination(icon: Icon(Icons.language), label: 'Sitios'),
-          NavigationDestination(icon: Icon(Icons.storage), label: 'Bases'),
           NavigationDestination(
             icon: Icon(Icons.notifications_outlined),
             label: 'Alertas',
           ),
+          NavigationDestination(icon: Icon(Icons.more_horiz), label: 'Más'),
         ],
       ),
       body: switch (_tab) {
@@ -214,7 +271,8 @@ class _ServerPageState extends State<ServerPage> {
           load: () => _client.metrics(),
           every: const Duration(seconds: 5),
           onUntrusted: _trust,
-          builder: (_, m, _) => _Overview(m),
+          builder: (_, m, _) =>
+              _Overview(m, history: _alerts == null ? null : _openHistory),
         ),
         1 => Loader<List<PanelService>>(
           key: key,
@@ -229,7 +287,7 @@ class _ServerPageState extends State<ServerPage> {
           builder: (_, data, reload) =>
               _Sites(_client, data.$1, data.$2, _alerts, reload),
         ),
-        4 when _alerts == null => MessageView(
+        3 when _alerts == null => MessageView(
           icon: Icons.notifications_off_outlined,
           text:
               'Las alertas necesitan Mictlan en el servidor. Instálalo y '
@@ -237,7 +295,7 @@ class _ServerPageState extends State<ServerPage> {
           actionLabel: 'Editar conexión',
           onAction: _edit,
         ),
-        4 => Loader<AlertState>(
+        3 => Loader<AlertState>(
           key: key,
           load: () => _alerts!.fetch(),
           every: const Duration(seconds: 20),
@@ -250,11 +308,10 @@ class _ServerPageState extends State<ServerPage> {
             reload: reload,
           ),
         ),
-        _ => Loader<List<PanelDatabase>>(
-          key: key,
-          load: () => _client.databases(),
-          onUntrusted: _trust,
-          builder: (_, list, reload) => _Databases(_client, list, reload),
+        _ => _More(
+          history: _openHistory,
+          docker: _openDocker,
+          databases: _openDatabases,
         ),
       },
     );
@@ -386,7 +443,10 @@ class _LoaderState<T> extends State<Loader<T>> with WidgetsBindingObserver {
 }
 
 class _Overview extends StatelessWidget {
-  const _Overview(this.m);
+  const _Overview(this.m, {this.history});
+
+  /// Abre las gráficas; nulo si este servidor no guarda historial.
+  final VoidCallback? history;
   final Metrics m;
 
   static String _speed(double kbps) => kbps >= 1024
@@ -438,6 +498,14 @@ class _Overview extends StatelessWidget {
                     detail: '${d.used} de ${d.total}',
                   ),
                 ],
+                if (history != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: history,
+                      child: const Text('Ver gráficas'),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -647,6 +715,48 @@ class _Sites extends StatelessWidget {
                   onChanged: (v) => _toggle(context, s, v),
                 )
               : null,
+        ),
+    ],
+  );
+}
+
+/// Lo que no cabe en la barra de abajo.
+class _More extends StatelessWidget {
+  const _More({
+    required this.history,
+    required this.docker,
+    required this.databases,
+  });
+  final VoidCallback history;
+  final VoidCallback docker;
+  final VoidCallback databases;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: listPadding,
+    children: [
+      for (final (icon, title, detail, open) in [
+        (Icons.show_chart, 'Gráficas', 'CPU, memoria, disco y red', history),
+        (
+          Icons.widgets_outlined,
+          'Docker',
+          'Contenedores y sus registros',
+          docker,
+        ),
+        (Icons.storage, 'Bases de datos', 'Verlas y respaldarlas', databases),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Icon(icon),
+              title: Text(title),
+              subtitle: Text(detail),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: open,
+            ),
+          ),
         ),
     ],
   );

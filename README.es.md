@@ -24,6 +24,8 @@ encontró algo.
 - Las alertas siguen funcionando aunque el panel se caiga.
 - La app pide Face ID, huella, rostro o el código del teléfono al abrirla y
   antes de cada cambio en el servidor.
+- Gráficas de CPU, memoria, disco y red de hasta 30 días.
+- Contenedores de Docker: verlos, iniciarlos, detenerlos y leer sus registros.
 - Avisa antes de que venza el SSL de un sitio y, si es de Let's Encrypt en
   aaPanel, lo renueva con un botón.
 
