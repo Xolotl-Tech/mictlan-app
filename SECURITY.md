@@ -32,8 +32,10 @@ bounty. Only the latest version gets fixes.
 - The app asks for Face ID, a fingerprint or the phone's passcode when it opens
   and before every change. The phone checks this, not the server: it stops
   someone who picks up your unlocked phone, not someone who extracts the
-  pairing token from it. Anyone who knows the phone's passcode gets in. If you
-  lose a phone, remove it in the plugin.
+  pairing token from it. Anyone who knows the phone's passcode gets in. It
+  does not ask if the phone has no passcode, if you turned it off in Settings,
+  or if you return to the app within a minute. If you lose a phone, remove it in
+  the plugin.
 - aaPanel's IP list is not a strong barrier. Versions 7.65 and 8.3 trust the
   `X-Real-Ip` header, so anyone who can reach the panel's port can pretend to be
   127.0.0.1. They still need the API key, but with repeated failures they can
@@ -61,7 +63,9 @@ API, cambia la clave y revisa el servidor.
 La app pide Face ID, huella o el código del teléfono al abrirla y antes de cada
 cambio. Lo comprueba el teléfono, no el servidor: detiene a quien tome tu
 teléfono desbloqueado, no a quien saque de él la credencial. Quien sepa el
-código del teléfono entra. Si lo pierdes, quítalo en el plugin.
+código del teléfono entra. No lo pide si el teléfono no tiene código, si lo
+apagaste en Ajustes o si vuelves a la app antes de un minuto. Si pierdes el
+teléfono, quítalo en el plugin.
 
 La lista de IP de aaPanel no es una barrera fuerte: las versiones 7.65 y 8.3
 confían en la cabecera `X-Real-Ip`. Quien alcance el puerto del panel aún
