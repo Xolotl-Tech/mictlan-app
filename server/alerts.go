@@ -29,6 +29,7 @@ const (
 	kindRule     = "rule" // propuesta de Claude
 	kindExposed  = "exposed"
 	kindTerminal = "terminal"
+	kindCloud    = "cloud" // cambió el destino de los respaldos
 	kindTest     = "test"
 )
 

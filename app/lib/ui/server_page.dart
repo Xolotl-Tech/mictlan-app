@@ -8,12 +8,14 @@ import '../data/phone_alerts.dart';
 import '../data/server_store.dart';
 import '../main.dart';
 import '../panels/alerts.dart';
+import '../panels/backups.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
 import '../panels/terminal.dart';
 import 'alerts_page.dart';
 import 'certificates.dart';
+import 'cloud_page.dart';
 import 'docker_page.dart';
 import 'history_page.dart';
 import 'log_view.dart';
@@ -182,6 +184,16 @@ class _ServerPageState extends State<ServerPage> {
     (client) => TasksPage(client: client, onUntrusted: _trustAndLeave),
   );
 
+  void _openCloud() => _openExtra(
+    'Copias en la nube',
+    'Para guardar copias en la nube hace falta',
+    (_) => CloudPage(
+      client: BackupsClient(_server),
+      verify: widget.lock?.verify,
+      onUntrusted: _trustAndLeave,
+    ),
+  );
+
   void _openTerminal() => _openExtra(
     'Terminal',
     'Para usar la terminal hace falta',
@@ -343,6 +355,7 @@ class _ServerPageState extends State<ServerPage> {
           docker: _openDocker,
           tasks: _openTasks,
           terminal: _openTerminal,
+          cloud: _openCloud,
           databases: _openDatabases,
         ),
       },
@@ -767,12 +780,14 @@ class _More extends StatelessWidget {
     required this.docker,
     required this.tasks,
     required this.terminal,
+    required this.cloud,
     required this.databases,
   });
   final VoidCallback history;
   final VoidCallback docker;
   final VoidCallback tasks;
   final VoidCallback terminal;
+  final VoidCallback cloud;
   final VoidCallback databases;
 
   @override
@@ -792,6 +807,12 @@ class _More extends StatelessWidget {
           'Tareas programadas',
           'Cuándo corren y su registro',
           tasks,
+        ),
+        (
+          Icons.cloud_outlined,
+          'Copias en la nube',
+          'Tus respaldos, cifrados, en Pixqui Cloud',
+          cloud,
         ),
         (Icons.terminal, 'Terminal', 'Con Face ID o huella', terminal),
         (Icons.storage, 'Bases de datos', 'Verlas y respaldarlas', databases),

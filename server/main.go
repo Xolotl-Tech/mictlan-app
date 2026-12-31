@@ -73,6 +73,10 @@ func main() {
 				break
 			}
 			go cfg.Rules.Run(ctx)
+			if cfg.Backups, err = OpenBackups(*dir, cfg.Alerts, backupRoot(aaPanelDir)); err != nil {
+				break
+			}
+			go cfg.Backups.Run(ctx)
 			cfg.History = OpenHistory(*dir)
 			measured := make(chan struct{})
 			go func() { cfg.History.Run(ctx); close(measured) }()

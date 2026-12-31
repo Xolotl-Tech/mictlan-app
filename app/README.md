@@ -11,6 +11,7 @@ Las claves se guardan en el llavero de iOS o cifradas con Android Keystore.
 | Docker: ver contenedores, iniciarlos, detenerlos y leer registros (con Mictlan en el servidor) | Sí | Sí |
 | Errores de cada sitio (con Mictlan en el servidor) | Sí | Sí |
 | Tareas programadas y su registro, solo consulta | Sí | No |
+| Copias de los respaldos en Pixqui Cloud | Sí | No |
 | Terminal, con Face ID o huella | Sí, con Mictlan | Sí, con Mictlan |
 | Iniciar, detener y reiniciar servicios | Sí | Sí |
 | Ver sitios | Sí | Sí |

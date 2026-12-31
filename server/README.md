@@ -80,6 +80,25 @@ mictlan terminal -deny=ID                        # para quitarla
 Abre una sesión de root aparte del servicio, por medio de systemd. Se cierra a
 los 5 minutos sin teclear nada, y cada vez que se abre llega un aviso.
 
+### Copias en la nube
+
+En la app, en Más, Copias en la nube. Cada respaldo que haga aaPanel en el disco
+local se cifra y se sube a Pixqui Cloud, o a otro Nextcloud con https. Los sube
+uno o dos minutos después de que aaPanel los termina, y borra las copias que
+pasen de las que pediste guardar. Solo borra lo que subió Mictlan.
+
+Se entra con una contraseña de aplicación, no con la de la cuenta. La llave que
+abre las copias se enseña una vez y el servidor no la guarda. Sin Mictlan se
+abren con [age](https://age-encryption.org):
+
+```
+age -d -i llave.txt -o respaldo.sql.gz respaldo.sql.gz.XXXXXX.age
+```
+
+Traer una copia la deja en la carpeta de respaldos de aaPanel, o en
+`/var/lib/mictlan/recuperados` si ya hay una con ese nombre. No restaura nada
+por su cuenta.
+
 ### Respaldos, tareas y errores
 
 - **Respaldos de aaPanel:** cada minuto lee lo nuevo en `/www/server/cron/*.log`

@@ -45,6 +45,13 @@ bounty. Only the latest version gets fixes.
   closes after 5 minutes without use, and every opening raises an alert that
   cannot be muted. This protects the terminal only: a paired phone's access to
   the aaPanel API is already enough to change the server.
+- Cloud backups are encrypted on the server with age before they are uploaded.
+  The server keeps only the public half of the key, so neither the cloud
+  provider nor someone who later breaks into the server can read old copies.
+  The cloud account's app password is stored on the server, readable by root:
+  with it someone could delete the copies. File names, sizes and dates are not
+  hidden. Bringing a copy back sends the key to the server for that moment. If
+  you lose the key, the copies cannot be opened.
 - aaPanel's IP list is not a strong barrier. Versions 7.65 and 8.3 trust the
   `X-Real-Ip` header, so anyone who can reach the panel's port can pretend to be
   127.0.0.1. They still need the API key, but repeated failures block that
@@ -87,6 +94,13 @@ huella. El servidor comprueba una firma nueva cada vez: la credencial robada no
 basta para abrirla. Se cierra a los 5 minutos sin uso, y cada apertura manda un
 aviso que no se puede apagar. Esto protege solo la terminal: el acceso de un
 teléfono enlazado a la API de aaPanel ya alcanza para cambiar el servidor.
+
+Las copias en la nube se cifran con age en el servidor antes de subirse. El
+servidor solo guarda la parte pública de la llave: ni la nube ni quien entre
+después al servidor pueden leer las copias anteriores. La contraseña de
+aplicación sí queda en el servidor, y con ella se podrían borrar. Los nombres,
+tamaños y fechas no se ocultan. Al traer una copia, la llave llega al servidor
+en ese momento. Si la pierdes, las copias no se pueden abrir.
 
 La lista de IP de aaPanel no es una barrera fuerte: las versiones 7.65 y 8.3
 confían en la cabecera `X-Real-Ip`. Quien alcance el puerto del panel aún
