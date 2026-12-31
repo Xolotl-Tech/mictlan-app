@@ -138,6 +138,22 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Hace [ask], que enseña su propio aviso de rostro o huella, sin que la app
+  /// se tape o se bloquee por eso.
+  Future<T> whileAsking<T>(Future<T> Function() ask) async {
+    if (_busy || _locked && _enabled) {
+      throw const PanelException('Falta confirmar que eres tú.');
+    }
+    _busy = true;
+    notifyListeners();
+    try {
+      return await ask();
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
   /// Encender o apagar pide lo mismo que entrar. Devuelve si se cambió.
   Future<bool> setEnabled(bool on) async {
     if (_busy) return false;

@@ -66,6 +66,20 @@ un mes en promedios de media hora, con el pico de CPU, en `history.json` (menos
 de 200 KB). Lo escribe cada 10 minutos: un corte de luz pierde esos últimos
 minutos. El historial empieza al instalar la 2.3.
 
+### Terminal
+
+Está apagada. En la app, abre Más, Terminal y toca Pedir permiso. Luego
+permítelo en el plugin de aaPanel o, sin él, en el servidor:
+
+```
+mictlan devices                                  # enseña el id y el código
+mictlan terminal -allow=ID -code=ABCDE-23456     # el mismo código que la app
+mictlan terminal -deny=ID                        # para quitarla
+```
+
+Abre una sesión de root aparte del servicio, por medio de systemd. Se cierra a
+los 5 minutos sin teclear nada, y cada vez que se abre llega un aviso.
+
 ### Respaldos, tareas y errores
 
 - **Respaldos de aaPanel:** cada minuto lee lo nuevo en `/www/server/cron/*.log`

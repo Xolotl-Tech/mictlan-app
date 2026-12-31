@@ -26,6 +26,7 @@ encontró algo.
   antes de cada cambio en el servidor.
 - Gráficas de CPU, memoria, disco y red de hasta 30 días.
 - Contenedores de Docker: verlos, iniciarlos, detenerlos y leer sus registros.
+- Terminal del servidor, apagada hasta que la permites en el plugin y con Face ID o huella cada vez.
 - Errores de cada sitio, tareas programadas y aviso cuando falla un respaldo de aaPanel.
 - Avisa antes de que venza el SSL de un sitio y, si es de Let's Encrypt en
   aaPanel, lo renueva con un botón.

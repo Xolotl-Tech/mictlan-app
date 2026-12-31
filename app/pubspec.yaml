@@ -43,6 +43,7 @@ dependencies:
   mobile_scanner: ^7.5.1
   local_auth: ^3.0.4
   local_auth_android: ^2.4.0
+  xterm_plus: ^4.2.0
 
 dev_dependencies:
   flutter_test:

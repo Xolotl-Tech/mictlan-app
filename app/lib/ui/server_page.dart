@@ -11,6 +11,7 @@ import '../panels/alerts.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
+import '../panels/terminal.dart';
 import 'alerts_page.dart';
 import 'certificates.dart';
 import 'docker_page.dart';
@@ -18,6 +19,7 @@ import 'history_page.dart';
 import 'log_view.dart';
 import 'server_form_page.dart';
 import 'tasks_page.dart';
+import 'terminal_page.dart';
 import 'widgets.dart';
 
 class ServerPage extends StatefulWidget {
@@ -180,6 +182,16 @@ class _ServerPageState extends State<ServerPage> {
     (client) => TasksPage(client: client, onUntrusted: _trustAndLeave),
   );
 
+  void _openTerminal() => _openExtra(
+    'Terminal',
+    'Para usar la terminal hace falta',
+    (_) => TerminalPage(
+      client: TerminalClient(_server),
+      name: _server.name,
+      lock: widget.lock,
+    ),
+  );
+
   void _openErrors(Site s) => _push(
     LogPage(
       title: 'Errores',
@@ -330,6 +342,7 @@ class _ServerPageState extends State<ServerPage> {
           history: _openHistory,
           docker: _openDocker,
           tasks: _openTasks,
+          terminal: _openTerminal,
           databases: _openDatabases,
         ),
       },
@@ -753,11 +766,13 @@ class _More extends StatelessWidget {
     required this.history,
     required this.docker,
     required this.tasks,
+    required this.terminal,
     required this.databases,
   });
   final VoidCallback history;
   final VoidCallback docker;
   final VoidCallback tasks;
+  final VoidCallback terminal;
   final VoidCallback databases;
 
   @override
@@ -778,6 +793,7 @@ class _More extends StatelessWidget {
           'Cuándo corren y su registro',
           tasks,
         ),
+        (Icons.terminal, 'Terminal', 'Con Face ID o huella', terminal),
         (Icons.storage, 'Bases de datos', 'Verlas y respaldarlas', databases),
       ])
         Padding(

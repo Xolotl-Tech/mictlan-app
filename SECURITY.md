@@ -36,6 +36,15 @@ bounty. Only the latest version gets fixes.
   does not ask if the phone has no passcode, if you turned it off in Settings,
   or if you return to the app within a minute. If you lose a phone, remove it in
   the plugin.
+- The terminal is a root shell. It is off until a panel administrator, or root,
+  allows it for each phone, comparing a code shown on both sides. It is then
+  tied to a key inside the phone's security chip (Secure Enclave or Android
+  Keystore) that signs only after a face or fingerprint match, never with the
+  passcode, and stops working if someone enrolls another one. The server checks
+  a new signature every time, so a stolen pairing token does not open it. It
+  closes after 5 minutes without use, and every opening raises an alert that
+  cannot be muted. This protects the terminal only: a paired phone's access to
+  the aaPanel API is already enough to change the server.
 - aaPanel's IP list is not a strong barrier. Versions 7.65 and 8.3 trust the
   `X-Real-Ip` header, so anyone who can reach the panel's port can pretend to be
   127.0.0.1. They still need the API key, but repeated failures block that
@@ -69,6 +78,15 @@ teléfono desbloqueado, no a quien saque de él la credencial. Quien sepa el
 código del teléfono entra. No lo pide si el teléfono no tiene código, si lo
 apagaste en Ajustes o si vuelves a la app antes de un minuto. Si pierdes el
 teléfono, quítalo en el plugin.
+
+La terminal es una sesión de root. Está apagada hasta que un administrador del
+panel, o root, la permite para cada teléfono comparando un código. Queda ligada
+a una llave dentro del chip del teléfono, que solo firma tras pasar el rostro o
+la huella, nunca con el código, y deja de servir si alguien registra otra
+huella. El servidor comprueba una firma nueva cada vez: la credencial robada no
+basta para abrirla. Se cierra a los 5 minutos sin uso, y cada apertura manda un
+aviso que no se puede apagar. Esto protege solo la terminal: el acceso de un
+teléfono enlazado a la API de aaPanel ya alcanza para cambiar el servidor.
 
 La lista de IP de aaPanel no es una barrera fuerte: las versiones 7.65 y 8.3
 confían en la cabecera `X-Real-Ip`. Quien alcance el puerto del panel aún

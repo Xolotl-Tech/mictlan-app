@@ -12,6 +12,9 @@
 .mictlan .m-row input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid #ccc;border-radius:3px}
 .mictlan .m-row select{flex:1;min-width:0;height:32px}
 .mictlan .m-device{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #eee}
+.mictlan .m-device .btn{margin-left:6px}
+.mictlan .m-ask{padding:10px 12px;margin-bottom:10px;border:1px solid #f0ad4e;border-radius:3px}
+.mictlan .m-code{font-family:monospace;font-size:18px;letter-spacing:1px;color:#222}
 .mictlan .m-qr{display:flex;gap:20px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
 .mictlan .m-qr svg{width:232px;height:232px;flex:none;background:#fff}
 .mictlan .m-qr div{flex:1;min-width:200px}
@@ -224,29 +227,61 @@
     }[tunnel.reason] || 'No se pudo comprobar.';
   }
 
+  // El nombre lo escribe el teléfono: siempre como texto, nunca como HTML.
+  function make(tag, style, content) {
+    var e = document.createElement(tag);
+    if (style) e.className = style;
+    if (content) e.textContent = content;
+    return e;
+  }
+
+  // Un botón que pide un segundo clic antes de hacer algo.
+  function twice(label, question, working, method, data) {
+    var button = make('button', 'btn btn-default btn-xs', label);
+    button.type = 'button';
+    button.onclick = function () {
+      if (button.textContent === label) {
+        button.textContent = question;
+        setTimeout(function () { if (!button.disabled) button.textContent = label; }, 4000);
+        return;
+      }
+      work(button, working, method, data, function (left) { state.devices = left; render(); });
+    };
+    return button;
+  }
+
+  // Quien pide la terminal lo hace desde la app, con esta ventana abierta.
+  var watching = setInterval(function () {
+    if (!document.body.contains(root)) return clearInterval(watching);
+    if (!state || !state.active || !el('pairing').hidden) return;
+    if (el('devices').querySelector(':focus, :disabled')) return;
+    call('devices', null, function (list) {
+      if (JSON.stringify(list) === JSON.stringify(state.devices)) return;
+      state.devices = list;
+      render();
+    }, function () {});
+  }, 5000);
+
   function renderDevices() {
     var box = el('devices');
     box.textContent = '';
     if (!state.devices.length) box.textContent = 'Todavía no hay ninguno.';
     state.devices.forEach(function (d) {
       // El nombre lo escribe el teléfono: siempre como texto, nunca como HTML.
-      var row = document.createElement('div'), name = document.createElement('span'), remove = document.createElement('button');
-      row.className = 'm-device';
-      name.textContent = (d.name || 'Teléfono') + ', desde el ' + new Date(d.added * 1000).toLocaleString('es');
-      remove.className = 'btn btn-default btn-xs';
-      remove.type = 'button';
-      remove.textContent = 'Quitar';
-      remove.onclick = function () {
-        if (remove.textContent === 'Quitar') {
-          remove.textContent = '¿Quitar el acceso?';
-          setTimeout(function () { if (!remove.disabled) remove.textContent = 'Quitar'; }, 4000);
-          return;
-        }
-        work(remove, 'Quitando…', 'revoke', { device: d.id }, function (left) { state.devices = left; render(); });
-      };
-      row.appendChild(name);
-      row.appendChild(remove);
+      var name = d.name || 'Teléfono', row = make('div', 'm-device'), buttons = make('div');
+      row.appendChild(make('span', '', name + ', desde el ' + new Date(d.added * 1000).toLocaleString('es') + (d.terminal ? '. Puede abrir la terminal.' : '')));
+      if (d.terminal) buttons.appendChild(twice('Quitar terminal', '¿Quitar la terminal?', 'Quitando…', 'terminal', { device: d.id }));
+      buttons.appendChild(twice('Quitar', '¿Quitar el acceso?', 'Quitando…', 'revoke', { device: d.id }));
+      row.appendChild(buttons);
       box.appendChild(row);
+      if (!d.ask) return;
+      var ask = make('div', 'm-ask');
+      ask.appendChild(make('p', '', name + ' pide abrir la terminal: podrá hacer cualquier cosa en este servidor, como root. Permítelo solo si lo pediste tú y si en la app aparece este mismo código:'));
+      ask.appendChild(make('p', 'm-code', d.ask));
+      ask.appendChild(twice('Permitir', '¿El código es igual?', 'Permitiendo…', 'terminal', { device: d.id, allow: 1, code: d.ask }));
+      ask.appendChild(document.createTextNode(' '));
+      if (!d.terminal) ask.appendChild(twice('Rechazar', '¿Rechazar?', 'Rechazando…', 'terminal', { device: d.id }));
+      box.appendChild(ask);
     });
   }
 

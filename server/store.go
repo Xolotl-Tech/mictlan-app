@@ -35,6 +35,9 @@ type Device struct {
 	Name  string    `json:"name"`
 	Hash  string    `json:"hash"` // del token; el token solo lo tiene el teléfono
 	Added time.Time `json:"added"`
+	// Llaves públicas para la terminal: la permitida y la que pide permiso.
+	Terminal string `json:"terminal,omitempty"`
+	Ask      string `json:"ask,omitempty"`
 }
 
 type stateFile struct {

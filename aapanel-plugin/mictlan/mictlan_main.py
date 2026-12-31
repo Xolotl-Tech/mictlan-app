@@ -174,6 +174,13 @@ def clean_host(args):
     return host
 
 
+def clean_device(args):
+    device = str(getattr(args, 'device', ''))
+    if not re.match(r'^[A-Za-z0-9_-]{1,32}$', device):
+        raise Problem('Ese teléfono no existe.')
+    return device
+
+
 class mictlan_main:
 
     @admin_only
@@ -251,10 +258,23 @@ class mictlan_main:
         return code
 
     @admin_only
+    def terminal(self, args):
+        """Permite o quita la terminal a un teléfono. Desde la app no se puede."""
+        device = clean_device(args)
+        if str(getattr(args, 'allow', '')) == '1':
+            code = str(getattr(args, 'code', ''))
+            if not re.match(r'^[A-Z2-7]{5}-[A-Z2-7]{5}$', code):
+                raise Problem('Ese teléfono ya no pide la terminal.')
+            left = program('terminal', '-allow=' + device, '-code=' + code)
+            public.WriteLog('Mictlan', 'Se permitió la terminal a un teléfono')
+        else:
+            left = program('terminal', '-deny=' + device)
+            public.WriteLog('Mictlan', 'Se quitó la terminal a un teléfono')
+        return left
+
+    @admin_only
     def revoke(self, args):
-        device = str(getattr(args, 'device', ''))
-        if not re.match(r'^[A-Za-z0-9_-]{1,32}$', device):
-            raise Problem('Ese teléfono no existe.')
+        device = clean_device(args)
         # Con "=": un id puede empezar con guion.
         left = program('devices', '-revoke=' + device)
         public.WriteLog('Mictlan', 'Se quitó el acceso a un teléfono')

@@ -1,4 +1,6 @@
 import Flutter
+import LocalAuthentication
+import Security
 import UIKit
 import workmanager_apple
 
@@ -21,5 +23,127 @@ import workmanager_apple
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MictlanPhoneKey") {
+      let channel = FlutterMethodChannel(
+        name: "mictlan/phone_key", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler(PhoneKey.handle)
+    }
+  }
+}
+
+/// Llave para la terminal: no sale del Secure Enclave y cada firma exige Face
+/// ID o Touch ID. Si cambia el rostro o las huellas, iOS la da por perdida.
+enum PhoneKey {
+  private static let tag = Data("tech.xolotl.mictlan.terminal".utf8)
+  // Lo que va antes del punto en una llave pública P-256 en DER.
+  private static let header = Data([
+    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01,
+    0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+  ])
+
+  private struct Failure: Error { let code: String }
+
+  static func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    // Firmar espera a la persona: nunca en el hilo de la pantalla.
+    DispatchQueue.global(qos: .userInitiated).async {
+      var answer: Any?
+      do {
+        switch call.method {
+        case "read": answer = try find(LAContext()).map(publicKey)
+        case "create": answer = try publicKey(create())
+        case "sign":
+          guard let a = call.arguments as? [String: Any],
+            let message = a["message"] as? FlutterStandardTypedData,
+            let reason = a["reason"] as? String
+          else { throw Failure(code: "failed") }
+          answer = FlutterStandardTypedData(bytes: try sign(message.data, reason))
+        default: answer = FlutterMethodNotImplemented
+        }
+      } catch {
+        let code = (error as? Failure)?.code ?? "failed"
+        answer = FlutterError(code: code, message: nil, details: nil)
+      }
+      DispatchQueue.main.async { result(answer) }
+    }
+  }
+
+  private static func find(_ context: LAContext) throws -> SecKey? {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassKey,
+      kSecAttrApplicationTag as String: tag,
+      kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+      kSecUseAuthenticationContext as String: context,
+      kSecReturnRef as String: true,
+    ]
+    var item: CFTypeRef?
+    switch SecItemCopyMatching(query as CFDictionary, &item) {
+    case errSecSuccess: return (item as! SecKey)
+    case errSecItemNotFound: return nil
+    default: throw Failure(code: "failed")
+    }
+  }
+
+  private static func publicKey(_ key: SecKey) throws -> String {
+    guard let pub = SecKeyCopyPublicKey(key),
+      let point = SecKeyCopyExternalRepresentation(pub, nil) as Data?
+    else { throw Failure(code: "failed") }
+    return (header + point).base64EncodedString()
+  }
+
+  private static func checkBiometrics(_ context: LAContext) throws {
+    var error: NSError?
+    if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) { return }
+    throw Failure(code: error?.code == LAError.biometryLockout.rawValue ? "locked" : "none")
+  }
+
+  private static func create() throws -> SecKey {
+    try checkBiometrics(LAContext())
+    SecItemDelete([
+      kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: tag,
+    ] as CFDictionary)
+    guard let access = SecAccessControlCreateWithFlags(
+      nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+      [.privateKeyUsage, .biometryCurrentSet], nil)
+    else { throw Failure(code: "failed") }
+    let attributes: [String: Any] = [
+      kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+      kSecAttrKeySizeInBits as String: 256,
+      kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
+      kSecPrivateKeyAttrs as String: [
+        kSecAttrIsPermanent as String: true,
+        kSecAttrApplicationTag as String: tag,
+        kSecAttrAccessControl as String: access,
+      ] as [String: Any],
+    ]
+    guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, nil) else {
+      throw Failure(code: "failed")
+    }
+    return key
+  }
+
+  private static func sign(_ message: Data, _ reason: String) throws -> Data {
+    let context = LAContext()
+    context.localizedReason = reason
+    try checkBiometrics(context)
+    guard let key = try find(context) else { throw Failure(code: "gone") }
+    var error: Unmanaged<CFError>?
+    if let signature = SecKeyCreateSignature(
+      key, .ecdsaSignatureMessageX962SHA256, message as CFData, &error) as Data?
+    {
+      return signature
+    }
+    let failure = error?.takeRetainedValue() as Error? as NSError?
+    if failure?.domain == LAError.errorDomain {
+      switch failure?.code {
+      case LAError.biometryLockout.rawValue: throw Failure(code: "locked")
+      case LAError.authenticationFailed.rawValue, LAError.userCancel.rawValue,
+        LAError.userFallback.rawValue, LAError.systemCancel.rawValue,
+        LAError.appCancel.rawValue:
+        throw Failure(code: "canceled")
+      default: break
+      }
+    }
+    if failure?.code == Int(errSecUserCanceled) { throw Failure(code: "canceled") }
+    throw Failure(code: "gone")
   }
 }
