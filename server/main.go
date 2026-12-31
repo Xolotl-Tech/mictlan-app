@@ -199,13 +199,13 @@ func printDevices(st *Store, asJSON bool) error {
 		if d.Terminal != "" {
 			terminal = "  con terminal"
 			if d.TerminalPasscode {
-				terminal += " (la abre con el código del teléfono)"
+				terminal += " (la abre también con el código del teléfono)"
 			}
 		}
 		if d.Ask != "" {
 			terminal += "  pide la terminal, código " + keyCode(d.Ask)
 			if d.AskPasscode {
-				terminal += " (la abrirá con el código del teléfono, no con rostro o huella)"
+				terminal += " (la abrirá también con el código del teléfono)"
 			}
 		}
 		fmt.Printf("%s  %s  %s%s\n", d.ID, d.Added.Format("2006-01-02 15:04"), d.Name, terminal)

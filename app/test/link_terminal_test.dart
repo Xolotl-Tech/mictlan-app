@@ -108,7 +108,7 @@ void main() {
     final (access, check) = await client.ask(public, passcode: true);
     expect(
       await run(bin, ['devices', '-state=${dir.path}/s']),
-      contains('con el código del teléfono'),
+      contains('también con el código del teléfono'),
     );
     expect(access, TerminalAccess.asks);
     await expectLater(start(), throwsA(isA<PanelException>()));
