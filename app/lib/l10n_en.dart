@@ -254,7 +254,7 @@ const english = <String, String>{
   'Subir ahora': 'Upload now',
   'Ver la llave': 'See the key',
   'Cambiar la cuenta': 'Change the account',
-  'Dejar de subir': 'Stop uploading',
+  'Cerrar sesión': 'Sign out',
   'Espacio': 'Space',
   '{0} usados': '{0} used',
   'Subiendo {0}, {1} %': 'Uploading {0}, {1} %',
@@ -269,9 +269,10 @@ const english = <String, String>{
       'Uploading a new one deletes the oldest',
   'En la nube': 'In the cloud',
   'Todavía no hay copias.': 'There are no copies yet.',
-  '¿Dejar de subir?': 'Stop uploading?',
+  '¿Cerrar sesión?': 'Sign out?',
   'Los respaldos nuevos ya no irán a la nube, y tu servidor olvida la cuenta. Las copias que ya están allá se quedan, y se abren con tu llave.': 'New backups will no longer go to the cloud, and your server forgets the account. The copies already there stay, and open with your key.',
-  'Ya no se suben respaldos.': 'Backups are no longer uploaded.',
+  'Sesión cerrada. Ya no se suben respaldos.':
+      'Signed out. Backups are no longer uploaded.',
   'No hay contenedores en este servidor.':
       'There are no containers on this server.',
   'Este servidor no tiene Docker.': 'This server does not have Docker.',

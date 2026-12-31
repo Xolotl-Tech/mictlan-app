@@ -204,12 +204,14 @@ void main() {
     expect(find.text('La copia ya está en tu servidor'), findsOneWidget);
     await t.tap(find.byTooltip('Más opciones'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Dejar de subir'));
+    await t.tap(find.text('Cerrar sesión'));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(FilledButton, 'Dejar de subir'));
+    await t.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
     await t.pumpAndSettle();
     expect(server.calls.last, 'stop');
     expect(find.text('Conectar'), findsOneWidget);
+    // Al volver a entrar tampoco se pide la dirección.
+    expect(find.byType(TextField), findsNWidgets(2));
     await t.pumpWidget(const SizedBox());
   });
 }

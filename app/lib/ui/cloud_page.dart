@@ -122,7 +122,9 @@ class _Account extends StatefulWidget {
 class _AccountState extends State<_Account> {
   static const _pixqui = 'https://app.pixqui.cloud';
   late final _url = TextEditingController(
-    text: widget.state.url.isEmpty ? _pixqui : widget.state.url,
+    text: const ['', 'https://pixqui.cloud'].contains(widget.state.url)
+        ? _pixqui
+        : widget.state.url,
   );
   late bool _other = _url.text != _pixqui;
   late final _login = TextEditingController(text: widget.state.login);
@@ -477,7 +479,7 @@ class _Copies extends StatelessWidget {
                         ),
                         PopupMenuItem(
                           value: () => _stop(context),
-                          child: Text(tr('Dejar de subir')),
+                          child: Text(tr('Cerrar sesión')),
                         ),
                       ],
                     ),
@@ -613,15 +615,19 @@ class _Copies extends StatelessWidget {
   Future<void> _stop(BuildContext context) async {
     final ok = await confirm(
       context,
-      title: tr('¿Dejar de subir?'),
+      title: tr('¿Cerrar sesión?'),
       body: tr(
         'Los respaldos nuevos ya no irán a la nube, y tu servidor olvida la cuenta. Las copias que ya están allá se quedan, y se abren con tu llave.',
       ),
-      action: tr('Dejar de subir'),
+      action: tr('Cerrar sesión'),
       destructive: true,
     );
     if (ok && context.mounted) {
-      await _do(context, client.stop, tr('Ya no se suben respaldos.'));
+      await _do(
+        context,
+        client.stop,
+        tr('Sesión cerrada. Ya no se suben respaldos.'),
+      );
     }
   }
 }
