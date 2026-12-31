@@ -190,7 +190,12 @@ func (h *History) Save() {
 
 // Run mide hasta que ctx termine.
 func (h *History) Run(ctx context.Context) {
-	defer h.Save()
+	defer func() {
+		h.mu.Lock()
+		h.close() // el minuto a medias también cuenta
+		h.mu.Unlock()
+		h.Save()
+	}()
 	var cpu cpuTimes
 	var net netTotals
 	readCPU(&cpu)
