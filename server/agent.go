@@ -27,10 +27,12 @@ type AgentConfig struct {
 	LAN      string
 	Tunnel   string // dirección local a la que apunta cloudflared
 	Panel    aaPanel
+	Source   string // desde dónde se le habla a aaPanel; ver openSource
 	Alerts   *Alerts
 	Notifier *Notifier
 	Rules    *Rules
 	History  *History
+	Backups  *Backups
 }
 
 const deviceHeader = "X-Mictlan-Device"
@@ -196,18 +198,14 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, fmt.Errorf("-target no es una dirección válida: %q", target)
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	if ip := net.ParseIP(u.Hostname()); u.Hostname() == "localhost" || ip != nil && ip.IsLoopback() {
-		// aaPanel usa un certificado propio; dentro de la máquina no hay red
-		// que interceptar.
-		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
-	}
+	ip := net.ParseIP(u.Hostname())
+	transport := newPanelTransport(cfg.Panel, cfg.Source, u.Hostname() == "localhost" || ip != nil && ip.IsLoopback())
 	proxy := &httputil.ReverseProxy{
 		Transport: transport,
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.SetURL(u)
 			p.Out.Header.Del(deviceHeader)
+			p.Out.Header.Del("X-Real-Ip")
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			log.Printf("panel local: %v", err)
@@ -270,8 +268,31 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 	if cfg.History != nil {
 		mux.Handle("/_mictlan/metrics/", paired(cfg.History.handler()))
 	}
+	mux.Handle("/_mictlan/tasks/", paired(tasksHandler(aaPanelDir, cronDir)))
+	mux.Handle("/_mictlan/errors/", paired(siteLogsHandler("/")))
 	mux.Handle("/_mictlan/docker/", paired(newDocker("/var/run/docker.sock").handler()))
-	mux.Handle("/", paired(signed(cfg.Panel, u, proxy)))
+	if cfg.Backups != nil {
+		mux.Handle("/_mictlan/backups/", paired(cfg.Backups.handler()))
+	}
+	// Con aaPanel el teléfono ya puede leer todo por su API. Con Tezcapanel no:
+	// ahí enlazarse no debe dar más de lo que da el panel.
+	files := filesHandler(st.dir)
+	mux.Handle("/_mictlan/files/", paired(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !cfg.Panel.serves(u) {
+			jsonError(w, http.StatusForbidden, "Por ahora los archivos solo se ven en servidores con aaPanel.")
+			return
+		}
+		files.ServeHTTP(w, r)
+	})))
+	mux.Handle("/_mictlan/terminal/", paired(newTerminals(st, cfg.Alerts).handler()))
+	forward := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Al empezar a responder, el servidor de Go cierra lo que se está
+		// recibiendo. Si el panel contesta en cuanto llega el último byte, el
+		// proxy lo toma por un error y corta la respuesta a la mitad.
+		_ = http.NewResponseController(w).EnableFullDuplex()
+		proxy.ServeHTTP(w, r)
+	})
+	mux.Handle("/", paired(signed(cfg.Panel, u, forward)))
 	return oldNames(mux), nil
 }
 

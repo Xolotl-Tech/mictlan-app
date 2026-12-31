@@ -24,13 +24,16 @@ const (
 	kindMemory  = "memory"
 	kindOutage  = "outage"
 	kindSSL     = "ssl"
+	kindBackup  = "backup"
 	// Estos no se pueden apagar.
-	kindRule    = "rule" // propuesta de Claude
-	kindExposed = "exposed"
-	kindTest    = "test"
+	kindRule     = "rule" // propuesta de Claude
+	kindExposed  = "exposed"
+	kindTerminal = "terminal"
+	kindCloud    = "cloud" // cambió el destino de los respaldos
+	kindTest     = "test"
 )
 
-var kinds = []string{kindOutage, kindAttack, kindLogin, kindService, kindDisk, kindCPU, kindMemory, kindSSL}
+var kinds = []string{kindOutage, kindAttack, kindLogin, kindService, kindDisk, kindCPU, kindMemory, kindSSL, kindBackup}
 
 const (
 	critical = "critical"

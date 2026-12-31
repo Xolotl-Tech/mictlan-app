@@ -1,3 +1,5 @@
+import '../l10n.dart';
+
 /// Cuánto tiempo abarca una gráfica. El nombre es el que entiende el servidor.
 enum HistoryRange {
   hour('1 h', 'la última hora'),
@@ -5,9 +7,10 @@ enum HistoryRange {
   week('7 d', 'los últimos 7 días'),
   month('30 d', 'los últimos 30 días');
 
-  const HistoryRange(this.label, this.detail);
+  const HistoryRange(this.label, this._detail);
   final String label;
-  final String detail;
+  final String _detail;
+  String get detail => tr(_detail);
 }
 
 /// Lo que usó el servidor en un intervalo que empieza en [time].

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'panel_http.dart';
+import '../l10n.dart';
 
 /// Acceso a un panel sin IP pública, por medio de Mictlan en el servidor.
 ///
@@ -120,8 +121,8 @@ class PanelLink {
         final res = await req.close();
         final body = await utf8.decodeStream(res);
         if (res.statusCode != 200) {
-          throw const PanelException(
-            'El código ya se usó o venció. Genera otro en el servidor.',
+          throw PanelException(
+            tr('El código ya se usó o venció. Genera otro en el servidor.'),
           );
         }
         final answer = jsonDecode(body) as Map;
@@ -135,9 +136,9 @@ class PanelLink {
         );
       }().timeout(const Duration(seconds: 25));
     } on TimeoutException {
-      throw const PanelException('El servidor tardó demasiado en responder.');
+      throw PanelException(tr('El servidor tardó demasiado en responder.'));
     } on IOException {
-      throw const PanelException('Se cortó la conexión al enlazar.');
+      throw PanelException(tr('Se cortó la conexión al enlazar.'));
     } finally {
       client.close(force: true);
     }
@@ -224,20 +225,21 @@ class PanelLink {
     } on WebSocketException catch (e) {
       throw _explainTunnel(e.httpStatusCode);
     } on HandshakeException {
-      throw const PanelException(
-        'El certificado de la dirección del túnel no es válido. La app cortó '
-        'la conexión.',
+      throw PanelException(
+        tr(
+          'El certificado de la dirección del túnel no es válido. La app cortó la conexión.',
+        ),
       );
     } on HttpException catch (e) {
       // Si el fallo es de otra dirección, algo nos redirigió: Access.
       final redirected = e.uri?.path != path('tunnel');
       throw _explainTunnel(redirected ? 302 : 502);
     } on IOException {
-      throw const PanelException(
-        'No se pudo llegar al túnel. Revisa tu internet.',
+      throw PanelException(
+        tr('No se pudo llegar al túnel. Revisa tu internet.'),
       );
     } on TimeoutException {
-      throw const PanelException('El túnel tardó demasiado en responder.');
+      throw PanelException(tr('El túnel tardó demasiado en responder.'));
     } finally {
       http.close();
     }
@@ -245,21 +247,26 @@ class PanelLink {
   }
 
   static PanelException _explainTunnel(int? status) => switch (status) {
-    502 || 503 || 504 || 530 => const ServerDown(
-      'Tu servidor no está en línea. Comprueba que esté encendido, y que '
-      'cloudflared y Mictlan estén funcionando.',
+    502 || 503 || 504 || 530 => ServerDown(
+      tr(
+        'Tu servidor no está en línea. Comprueba que esté encendido, y que cloudflared y Mictlan estén funcionando.',
+      ),
     ),
     // Access redirige a su página de entrada, que contesta 200.
-    200 || 302 || 403 => const PanelException(
-      'Cloudflare bloqueó la conexión. La dirección del túnel no debe tener '
-      'Access ni verificación de bots.',
+    200 || 302 || 403 => PanelException(
+      tr(
+        'Cloudflare bloqueó la conexión. La dirección del túnel no debe tener Access ni verificación de bots.',
+      ),
     ),
-    404 => const PanelException(
-      'La dirección del túnel no apunta a Mictlan. Revisa la ruta en '
-      'Cloudflare.',
+    404 => PanelException(
+      tr(
+        'La dirección del túnel no apunta a Mictlan. Revisa la ruta en Cloudflare.',
+      ),
     ),
     _ => PanelException(
-      'El túnel respondió algo inesperado (${status ?? 'sin código'}).',
+      tr('El túnel respondió algo inesperado ({0}).', [
+        status ?? tr('sin código'),
+      ]),
     ),
   };
 
@@ -305,8 +312,8 @@ class PanelLink {
         timeout: const Duration(seconds: 10),
       );
     } on SocketException {
-      throw const PanelException(
-        'No se pudo llegar al punto de encuentro. Revisa tu internet.',
+      throw PanelException(
+        tr('No se pudo llegar al punto de encuentro. Revisa tu internet.'),
       );
     }
     try {
@@ -314,12 +321,13 @@ class PanelLink {
       final line = await _firstLine(socket);
       if (line != 'OK') {
         throw line == 'ERR busy'
-            ? const PanelException(
-                'Hay demasiadas conexiones abiertas con tu servidor.',
+            ? PanelException(
+                tr('Hay demasiadas conexiones abiertas con tu servidor.'),
               )
-            : const ServerDown(
-                'Tu servidor no está en línea. Comprueba que esté encendido, '
-                'con internet, y que Mictlan esté funcionando.',
+            : ServerDown(
+                tr(
+                  'Tu servidor no está en línea. Comprueba que esté encendido, con internet, y que Mictlan esté funcionando.',
+                ),
               );
       }
       return await _secure(socket);
@@ -369,12 +377,12 @@ class PanelLink {
       final cert = secure.peerCertificate;
       if (cert == null || !_isAgent(cert)) {
         secure.destroy();
-        throw const HandshakeException('huella distinta');
+        throw HandshakeException('huella distinta');
       }
       return secure;
     } on HandshakeException {
-      throw const PanelException(
-        'Quien respondió no es tu servidor. La app cortó la conexión.',
+      throw PanelException(
+        tr('Quien respondió no es tu servidor. La app cortó la conexión.'),
       );
     } catch (_) {
       socket.destroy();
@@ -387,21 +395,23 @@ class PanelLink {
       id;
 
   static String? explain(String? reason) => switch (reason) {
-    'unpaired' =>
+    'unpaired' => tr(
       'Este teléfono ya no tiene acceso. Enlázalo de nuevo con un código.',
-    'panel-offline' => 'Tu servidor está en línea, pero el panel no responde.',
-    'api-off' =>
-      'La API de aaPanel está apagada. Enciéndela en tu panel, en el plugin '
-          'Mictlan, y vuelve a intentar.',
-    'api-ip' =>
-      'aaPanel no deja entrar a Mictlan. En tu panel abre el plugin Mictlan y '
-          'toca Permitir a Mictlan, o agrega 127.0.0.1 en Settings, API '
-          'interface, IP whitelist.',
-    'no-sign' =>
-      'Mictlan no está usando el aaPanel de ese servidor. Ábrelo en tu panel, '
-          'en el plugin Mictlan, para corregirlo.',
+    ),
+    'panel-offline' => tr(
+      'Tu servidor está en línea, pero el panel no responde.',
+    ),
+    'api-off' => tr(
+      'La API de aaPanel está apagada. Enciéndela en tu panel, en el plugin Mictlan, y vuelve a intentar.',
+    ),
+    'api-ip' => tr(
+      'aaPanel no deja entrar a Mictlan. En tu panel abre el plugin Mictlan y toca Permitir a Mictlan, o agrega 127.0.0.1 en Settings, API interface, IP whitelist.',
+    ),
+    'no-sign' => tr(
+      'Mictlan no está usando el aaPanel de ese servidor. Ábrelo en tu panel, en el plugin Mictlan, para corregirlo.',
+    ),
     null => null,
-    _ => 'El enlace con tu servidor falló ($reason).',
+    _ => tr('El enlace con tu servidor falló ({0}).', [reason]),
   };
 }
 

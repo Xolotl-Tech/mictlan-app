@@ -1,6 +1,7 @@
 import 'models.dart';
 import 'panel_client.dart';
 import 'panel_http.dart';
+import '../l10n.dart';
 
 /// Cliente de Tezcapanel (Xolotl-Tech/tezcapanel).
 ///
@@ -30,9 +31,10 @@ class TezcapanelClient implements PanelClient {
     final csrf = (await _http.send('GET', '/api/auth/csrf')).json;
     final token = csrf is Map ? csrf['csrfToken'] : null;
     if (token is! String) {
-      throw const PanelException(
-        'Esta dirección no responde como Tezcapanel. Revisa el puerto '
-        '(por defecto 8080).',
+      throw PanelException(
+        tr(
+          'Esta dirección no responde como Tezcapanel. Revisa el puerto (por defecto 8080).',
+        ),
       );
     }
     await _http.send(
@@ -48,9 +50,10 @@ class TezcapanelClient implements PanelClient {
     );
     if (!_http.hasCookie('authjs.session-token') &&
         !_http.hasCookie('authjs.session-token.0')) {
-      throw const PanelException(
-        'Correo o contraseña incorrectos. Tras 5 intentos, Tezcapanel '
-        'bloquea el acceso durante 15 minutos.',
+      throw PanelException(
+        tr(
+          'Correo o contraseña incorrectos. Tras 5 intentos, Tezcapanel bloquea el acceso durante 15 minutos.',
+        ),
       );
     }
   }
@@ -79,8 +82,8 @@ class TezcapanelClient implements PanelClient {
       await _ensureSession();
       res = await _http.send(method, path, json: json, timeout: timeout);
       if (res.status == 401) {
-        throw const PanelException(
-          'Esta cuenta no es administradora de Tezcapanel.',
+        throw PanelException(
+          tr('Esta cuenta no es administradora de Tezcapanel.'),
         );
       }
     }
@@ -88,11 +91,11 @@ class TezcapanelClient implements PanelClient {
     if (body is Map && res.status < 400) return body.cast<String, dynamic>();
     final error = body is Map ? body['error'] : null;
     throw PanelException(switch (error) {
-      'agent_unavailable' || 'Agent unavailable' =>
-        'El agente de Tezcapanel no responde. En el servidor, revisa el '
-            'servicio tezcaagent.',
+      'agent_unavailable' || 'Agent unavailable' => tr(
+        'El agente de Tezcapanel no responde. En el servidor, revisa el servicio tezcaagent.',
+      ),
       final String e => _withDetails(e, body as Map),
-      _ => 'Tezcapanel devolvió un error (${res.status}).',
+      _ => tr('Tezcapanel devolvió un error ({0}).', [res.status]),
     });
   }
 
@@ -141,12 +144,12 @@ class TezcapanelClient implements PanelClient {
 
   static Map<String, dynamic> _map(Object? v) {
     if (v is Map) return v.cast<String, dynamic>();
-    throw const PanelException('Tezcapanel devolvió una respuesta inesperada.');
+    throw PanelException(tr('Tezcapanel devolvió una respuesta inesperada.'));
   }
 
   static List<Map<String, dynamic>> _list(Object? v) {
     if (v is List) return [for (final e in v) _map(e)];
-    throw const PanelException('Tezcapanel devolvió una respuesta inesperada.');
+    throw PanelException(tr('Tezcapanel devolvió una respuesta inesperada.'));
   }
 
   static const _labels = {
@@ -190,13 +193,15 @@ class TezcapanelClient implements PanelClient {
         '/api/agent/execute',
         json: {
           'commands': ['systemctl ${action.verb} $unit'],
-          'actionLabels': ['${action.label} ${service.label} (app móvil)'],
+          'actionLabels': [
+            tr('{0} {1} (app móvil)', [action.label, service.label]),
+          ],
         },
         timeout: const Duration(seconds: 60),
       );
       final results = d['results'];
       if (results is! List || results.isEmpty) {
-        throw PanelException('${d['error'] ?? 'El agente no respondió.'}');
+        throw PanelException('${d['error'] ?? tr('El agente no respondió.')}');
       }
       if (results.every((r) => r is Map && r['success'] == true)) return;
       reason = _firstFailure(results);
@@ -204,7 +209,7 @@ class TezcapanelClient implements PanelClient {
       if (!RegExp(r'not found|not loaded').hasMatch(reason)) break;
     }
     throw PanelException(
-      reason.isEmpty ? 'No se pudo completar la acción.' : reason,
+      reason.isEmpty ? tr('No se pudo completar la acción.') : reason,
     );
   }
 
@@ -218,14 +223,14 @@ class TezcapanelClient implements PanelClient {
         active: s['active'] == true,
         detail: [
           if ('${s['phpVersion'] ?? ''}'.isNotEmpty) 'PHP ${s['phpVersion']}',
-          if (s['ssl'] == true) 'SSL' else 'Sin SSL',
+          if (s['ssl'] == true) 'SSL' else tr('Sin SSL'),
         ].join(' · '),
       ),
   ];
 
   @override
   Future<void> setSiteActive(Site site, bool active) =>
-      throw UnsupportedError('Tezcapanel no lo admite');
+      throw UnsupportedError(tr('Tezcapanel no lo admite'));
 
   @override
   Future<List<PanelDatabase>> databases() async => [
@@ -245,12 +250,13 @@ class TezcapanelClient implements PanelClient {
   );
 
   @override
-  Future<void> reboot() => throw UnsupportedError('Tezcapanel no lo admite');
+  Future<void> reboot() =>
+      throw UnsupportedError(tr('Tezcapanel no lo admite'));
 
   @override
-  String get blockEffect =>
-      'fail2ban le impedirá entrar por SSH durante un tiempo. Los sitios '
-      'seguirán disponibles para ella.';
+  String get blockEffect => tr(
+    'fail2ban le impedirá entrar por SSH durante un tiempo. Los sitios seguirán disponibles para ella.',
+  );
 
   // Las reglas de firewall de Tezcapanel se agregan al final, después de las
   // que permiten los puertos, y no bloquearían nada. fail2ban sí.
@@ -262,9 +268,10 @@ class TezcapanelClient implements PanelClient {
         for (final j in list) '${j is Map ? j['name'] : j}',
     ];
     if (d['running'] != true || !jails.contains('sshd')) {
-      throw const PanelException(
-        'Para bloquear, activa fail2ban con la protección de SSH en '
-        'Tezcapanel, Seguridad.',
+      throw PanelException(
+        tr(
+          'Para bloquear, activa fail2ban con la protección de SSH en Tezcapanel, Seguridad.',
+        ),
       );
     }
     await _call(
@@ -288,7 +295,7 @@ String formatBytes(double bytes) {
 
 String formatUptime(int seconds) {
   final d = seconds ~/ 86400, h = seconds % 86400 ~/ 3600;
-  if (d > 0) return '$d ${d == 1 ? 'día' : 'días'}';
+  if (d > 0) return '$d ${d == 1 ? tr('día') : tr('días')}';
   if (h > 0) return '$h h';
   return '${seconds ~/ 60} min';
 }

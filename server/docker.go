@@ -331,11 +331,6 @@ var portTaken = regexp.MustCompile(`:(\d+)(?: failed: port is already allocated|
 var containerID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func (d *Docker) handler() http.Handler {
-	reply := func(w http.ResponseWriter, status int, v any) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(v)
-	}
 	fail := func(w http.ResponseWriter, err error) {
 		status, text := http.StatusBadGateway, "Docker no contesta. Revisa que esté corriendo en el servidor."
 		var de *dockerError
@@ -355,11 +350,11 @@ func (d *Docker) handler() http.Handler {
 		} else {
 			log.Printf("docker: %v", err)
 		}
-		reply(w, status, map[string]string{"error": text})
+		jsonError(w, status, text)
 	}
 	state := func(w http.ResponseWriter, r *http.Request) {
 		if _, err := os.Stat(d.socket); errors.Is(err, fs.ErrNotExist) {
-			reply(w, http.StatusOK, map[string]any{"installed": false, "containers": []container{}})
+			jsonReply(w, http.StatusOK, map[string]any{"installed": false, "containers": []container{}})
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
@@ -369,13 +364,13 @@ func (d *Docker) handler() http.Handler {
 			fail(w, err)
 			return
 		}
-		reply(w, http.StatusOK, map[string]any{"installed": true, "containers": list})
+		jsonReply(w, http.StatusOK, map[string]any{"installed": true, "containers": list})
 	}
 	withID := func(h func(w http.ResponseWriter, r *http.Request, id string)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			id := r.PathValue("id")
 			if !containerID.MatchString(id) {
-				reply(w, http.StatusBadRequest, map[string]string{"error": "Datos no válidos."})
+				jsonError(w, http.StatusBadRequest, "Datos no válidos.")
 				return
 			}
 			h(w, r, id)
@@ -391,7 +386,7 @@ func (d *Docker) handler() http.Handler {
 			fail(w, err)
 			return
 		}
-		reply(w, http.StatusOK, map[string]any{"lines": lines})
+		jsonReply(w, http.StatusOK, map[string]any{"lines": lines})
 	}))
 	for _, action := range []string{"start", "stop", "restart"} {
 		mux.HandleFunc("POST /_mictlan/docker/{id}/"+action, withID(func(w http.ResponseWriter, r *http.Request, id string) {
@@ -405,7 +400,7 @@ func (d *Docker) handler() http.Handler {
 				}
 				state(w, r)
 			case <-time.After(d.patience):
-				reply(w, http.StatusConflict, map[string]string{"error": "Está tardando. Docker sigue en ello; actualiza en un momento para ver cómo quedó."})
+				jsonError(w, http.StatusConflict, "Está tardando. Docker sigue en ello; actualiza en un momento para ver cómo quedó.")
 			}
 		}))
 	}

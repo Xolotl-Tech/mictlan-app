@@ -3,6 +3,7 @@ import '../panels/docker.dart';
 import '../panels/history.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
+import '../panels/server_logs.dart';
 
 /// Comprueba quién pide un cambio, o lanza si no es el dueño del teléfono.
 typedef Verify = Future<T> Function<T>(Future<T> Function() change);
@@ -59,7 +60,13 @@ class GuardedAlerts implements AlertsClient {
   @override
   Future<DockerState> docker() => _alerts.docker();
   @override
-  Future<List<DockerLogLine>> dockerLogs(String id) => _alerts.dockerLogs(id);
+  Future<List<LogLine>> dockerLogs(String id) => _alerts.dockerLogs(id);
+  @override
+  Future<List<PanelTask>> tasks() => _alerts.tasks();
+  @override
+  Future<List<LogLine>> taskLog(String id) => _alerts.taskLog(id);
+  @override
+  Future<List<LogLine>> siteErrors(String site) => _alerts.siteErrors(site);
   @override
   Future<List<SiteCertificate>> certificates() => _alerts.certificates();
 

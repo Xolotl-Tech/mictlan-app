@@ -50,6 +50,12 @@ set_target() {
   fi
 }
 
+api() {
+  local python=$panel/pyenv/bin/python3
+  [ -x "$python" ] || python=python3
+  "$python" "$here/api.py" "$1" "$panel/config/api.json" "$state"
+}
+
 install_plugin() {
   rm -f "$errors"
   need_systemd
@@ -77,6 +83,9 @@ install_plugin() {
   fi
   restart_service
   migrate_done
+  # Si Mictlan ya podía usar la API, que entre desde su propia dirección.
+  api allow ||
+    echo "Mictlan sigue entrando al panel como 127.0.0.1."
   # aaPanel copia encima sin borrar los archivos de la versión anterior.
   rm -f "$here"/dist/tezca-link-*
   echo "Listo."
@@ -86,6 +95,7 @@ uninstall_plugin() {
   rm -f "$panel/BTPanel/static/img/soft_ico/ico-mictlan.png"
   [ -e "$owned" ] || { echo "Mictlan ya estaba instalado antes del plugin: se queda."; return; }
   systemctl disable --now "$service" >/dev/null 2>&1
+  api drop 2>/dev/null
   rm -f "$unit" "$bin"
   # Lo que quede de tezca-link si una actualización no pudo terminar.
   systemctl disable --now tezca-link-agent >/dev/null 2>&1

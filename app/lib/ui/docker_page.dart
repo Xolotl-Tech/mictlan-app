@@ -1,11 +1,13 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../panels/alerts.dart';
 import '../panels/docker.dart';
 import '../panels/panel_http.dart';
+import '../panels/server_logs.dart';
+import 'log_view.dart';
 import 'server_page.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 /// Contenedores del servidor. Crearlos y borrarlos no se hace desde aquí.
 class DockerPage extends StatelessWidget {
@@ -19,7 +21,7 @@ class DockerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Docker')),
+    appBar: AppBar(title: Text('Docker')),
     body: Loader<DockerState>(
       load: client.docker,
       every: const Duration(seconds: 10),
@@ -32,8 +34,8 @@ class DockerPage extends StatelessWidget {
                 MessageView(
                   icon: Icons.inbox_outlined,
                   text: state.installed
-                      ? 'No hay contenedores en este servidor.'
-                      : 'Este servidor no tiene Docker.',
+                      ? tr('No hay contenedores en este servidor.')
+                      : tr('Este servidor no tiene Docker.'),
                 ),
               ],
             )
@@ -58,7 +60,9 @@ class DockerPage extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(4, i == 0 ? 0 : 12, 4, 8),
               child: Text(
-                c.project.isEmpty ? 'Sueltos' : 'Proyecto ${c.project}',
+                c.project.isEmpty
+                    ? tr('Sueltos')
+                    : tr('Proyecto {0}', [c.project]),
                 style: theme.textTheme.titleSmall,
               ),
             ),
@@ -74,8 +78,9 @@ class DockerPage extends StatelessWidget {
                     Text(c.shortImage, overflow: TextOverflow.ellipsis),
                     if (c.ports.isNotEmpty)
                       Text(
-                        '${c.ports.length == 1 ? 'Puerto' : 'Puertos'} '
-                        '${c.ports.map((p) => p.label).join(', ')}',
+                        tr(c.ports.length == 1 ? 'Puerto {0}' : 'Puertos {0}', [
+                          c.ports.map((p) => p.label).join(', '),
+                        ]),
                       ),
                     const SizedBox(height: 4),
                     _Status(c, now),
@@ -126,15 +131,15 @@ class ContainerPage extends StatelessWidget {
   final Future<void> Function(UntrustedCertificate) onUntrusted;
 
   /// El contenedor, o nulo si ya no está; y sus registros, o por qué no hay.
-  Future<(DockerContainer?, List<DockerLogLine>, String?)> _load() async {
+  Future<(DockerContainer?, List<LogLine>, String?)> _load() async {
     final now = (await client.docker()).containers
         .where((c) => c.id == container.id)
         .firstOrNull;
-    if (now == null) return (null, const <DockerLogLine>[], null);
+    if (now == null) return (null, const <LogLine>[], null);
     try {
       return (now, await client.dockerLogs(container.id), null);
     } on PanelException catch (e) {
-      return (now, const <DockerLogLine>[], e.message);
+      return (now, const <LogLine>[], e.message);
     }
   }
 
@@ -147,18 +152,20 @@ class ContainerPage extends StatelessWidget {
     if (a != DockerAction.start) {
       final ok = await confirm(
         context,
-        title: '¿${a.label} ${c.name}?',
+        title: tr('¿{0} {1}?', [a.label, c.name]),
         body: c.isTunnel
             ? a == DockerAction.stop
-                  ? 'Parece el túnel de Cloudflare. Si entras por él, la app '
-                        'se queda sin conexión y tendrás que iniciarlo desde '
-                        'el servidor.'
-                  : 'Parece el túnel de Cloudflare. Si entras por él, la app '
-                        'se desconecta mientras vuelve a arrancar.'
+                  ? tr(
+                      'Parece el túnel de Cloudflare. Si entras por él, la app se queda sin conexión y tendrás que iniciarlo desde el servidor.',
+                    )
+                  : tr(
+                      'Parece el túnel de Cloudflare. Si entras por él, la app se desconecta mientras vuelve a arrancar.',
+                    )
             : a == DockerAction.stop
-            ? 'Lo que dependa de él dejará de funcionar hasta que lo inicies '
-                  'de nuevo.'
-            : 'Habrá un corte breve mientras arranca.',
+            ? tr(
+                'Lo que dependa de él dejará de funcionar hasta que lo inicies de nuevo.',
+              )
+            : tr('Habrá un corte breve mientras arranca.'),
         action: a.label,
         destructive: a == DockerAction.stop,
       );
@@ -168,9 +175,9 @@ class ContainerPage extends StatelessWidget {
       context,
       () => client.dockerControl(c.id, a),
       done: switch (a) {
-        DockerAction.start => '${c.name} iniciado.',
-        DockerAction.stop => '${c.name} detenido.',
-        DockerAction.restart => '${c.name} reiniciado.',
+        DockerAction.start => tr('{0} iniciado.', [c.name]),
+        DockerAction.stop => tr('{0} detenido.', [c.name]),
+        DockerAction.restart => tr('{0} reiniciado.', [c.name]),
       },
     );
     // También tras un fallo: el estado pudo cambiar a medias.
@@ -180,15 +187,15 @@ class ContainerPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(container.name)),
-    body: Loader<(DockerContainer?, List<DockerLogLine>, String?)>(
+    body: Loader<(DockerContainer?, List<LogLine>, String?)>(
       load: _load,
       onUntrusted: onUntrusted,
       builder: (context, data, reload) {
         final (c, lines, problem) = data;
         if (c == null) {
-          return const MessageView(
+          return MessageView(
             icon: Icons.inbox_outlined,
-            text: 'Ese contenedor ya no existe.',
+            text: tr('Ese contenedor ya no existe.'),
           );
         }
         return Column(
@@ -198,47 +205,13 @@ class ContainerPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: _header(context, c, reload),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Registros',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                  if (lines.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Copiar registros',
-                      icon: const Icon(Icons.copy_outlined),
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        await Clipboard.setData(
-                          ClipboardData(
-                            text: lines.map((l) => l.text).join('\n'),
-                          ),
-                        );
-                        messenger.showSnackBar(
-                          const SnackBar(content: Text('Registros copiados.')),
-                        );
-                      },
-                    ),
-                  IconButton(
-                    tooltip: 'Actualizar',
-                    icon: const Icon(Icons.refresh),
-                    onPressed: reload,
-                  ),
-                ],
-              ),
-            ),
             Expanded(
-              child: lines.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Text(problem ?? 'No ha escrito nada.'),
-                    )
-                  : _Logs(lines),
+              child: LogView(
+                title: tr('Registros'),
+                lines: lines,
+                problem: problem,
+                reload: reload,
+              ),
             ),
           ],
         );
@@ -280,62 +253,4 @@ class ContainerPage extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Lo último queda abajo, y ahí empieza la vista.
-class _Logs extends StatelessWidget {
-  const _Logs(this.lines);
-  final List<DockerLogLine> lines;
-
-  static String _clock(DateTime t) =>
-      [t.hour, t.minute, t.second].map((v) => '$v'.padLeft(2, '0')).join(':');
-
-  static bool _sameDay(DateTime? a, DateTime? b) =>
-      a?.year == b?.year && a?.month == b?.month && a?.day == b?.day;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = TextStyle(
-      fontFamily: 'monospace',
-      fontFamilyFallback: const ['Menlo', 'Courier'],
-      fontSize: 12,
-      height: 1.4,
-      color: scheme.onSurface,
-    );
-    final soft = style.copyWith(color: scheme.onSurfaceVariant);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ListView.builder(
-        reverse: true,
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: lines.length,
-        itemBuilder: (_, n) {
-          final i = lines.length - 1 - n;
-          final l = lines[i];
-          final t = l.time;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (t != null && (i == 0 || !_sameDay(lines[i - 1].time, t)))
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text('${t.day}/${t.month}/${t.year}', style: soft),
-                ),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    if (t != null) TextSpan(text: '${_clock(t)} ', style: soft),
-                    TextSpan(text: l.text),
-                  ],
-                ),
-                style: style,
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
 }

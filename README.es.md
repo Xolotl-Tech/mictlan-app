@@ -1,4 +1,9 @@
-# Mictlan
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="logo/logotipo-fondo-oscuro.svg">
+    <img src="logo/logotipo-fondo-claro.svg" width="320" alt="Mictlan">
+  </picture>
+</h1>
 
 **Tu servidor en el teléfono, sin abrir puertos a internet.** · [English](README.md)
 
@@ -26,12 +31,20 @@ encontró algo.
   antes de cada cambio en el servidor.
 - Gráficas de CPU, memoria, disco y red de hasta 30 días.
 - Contenedores de Docker: verlos, iniciarlos, detenerlos y leer sus registros.
+- Terminal del servidor, apagada hasta que la permites en el plugin. Abre como
+  **root**: quien la abra puede hacer cualquier cosa en el servidor. Cada vez pide
+  Face ID, huella o, si lo eliges, el código del teléfono.
+- En español, inglés y chino, con tema claro u oscuro.
+- Archivos del servidor con aaPanel: verlos y descargarlos, sin poder cambiarlos.
+- Copias de tus respaldos en Pixqui Cloud u otro Nextcloud, cifradas antes de salir del servidor.
+- Errores de cada sitio, tareas programadas y aviso cuando falla un respaldo de aaPanel.
 - Avisa antes de que venza el SSL de un sitio y, si es de Let's Encrypt en
   aaPanel, lo renueva con un botón.
 
 ## Qué necesitas
 
-- Un servidor Linux con systemd (x86_64 o arm64) y aaPanel.
+- Un servidor Linux con systemd y aaPanel. x86_64, o arm64 como experimento:
+  no lo hemos probado.
 - Un dominio en Cloudflare y un túnel (`cloudflared`) corriendo en el servidor.
 - Android 7 o posterior. En iPhone, por ahora, compilas la app con Xcode.
 
@@ -47,12 +60,24 @@ encontró algo.
    que copiar la clave de API de aaPanel: Mictlan no la
    manda al teléfono.
 
+En algunos Samsung, **Bloqueador automático** impide instalar el APK. Apágalo en
+Ajustes, Seguridad y privacidad, instala la app y vuelve a encenderlo.
+
+La terminal es opcional y abre como **root**. Permítela en el plugin solo a tu
+propio teléfono, y solo si los dos enseñan el mismo código. Ahí mismo la puedes
+quitar cuando quieras.
+
+Para actualizar, importa el zip nuevo del plugin encima del anterior e instala el
+APK nuevo encima de la app. No desinstales ninguno: tendrías que volver a enlazar.
+
 Para instalarlo sin el plugin, consulta el [programa del servidor](server/README.md).
 Para quitarlo, desinstala el plugin en aaPanel y borra la ruta en Cloudflare.
 Desinstalar no borra las reglas de firewall que aplicaste desde la app. Tus
 claves de Claude y Cloudflare también siguen activas: revócalas donde las creaste.
 
-## Reglas de firewall sugeridas por Claude (opcional)
+## Reglas de firewall sugeridas por Claude (opcional y experimental)
+
+Todavía no se prueba con cuentas reales. Lee cada regla antes de aplicarla.
 
 Después de un escaneo, Claude puede sugerir qué bloquear en Cloudflare. Usas tu
 propia clave de API de Claude y tu token de Cloudflare.
@@ -70,9 +95,11 @@ aaPanel ni Cloudflare, ni cuenta con su respaldo.
 - **Alertas en iPhone:** son al momento solo con la app abierta. En segundo
   plano, iOS decide cuándo revisar y puede tardar horas.
 - **Alertas en segundo plano en Android:** no se han probado en muchos teléfonos.
-- Las alertas por Telegram, Slack y WhatsApp son experimentales.
-- La app y las alertas están solo en español.
-- El plugin se probó en aaPanel 6.8 y 7.65. Falta probarlo en servidores ARM.
+- Experimental: las reglas sugeridas por Claude, los servidores ARM y las alertas
+  por Telegram, Slack y WhatsApp.
+- Las alertas por Telegram, Slack y WhatsApp y las sugerencias de Claude están
+  solo en español.
+- El plugin se probó en aaPanel 6.8, 7.65 y 8.3.
 - Todos los teléfonos enlazados tienen los mismos permisos.
 - Un servidor apagado no puede mandar su propia alerta.
 

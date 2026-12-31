@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 
 import 'link.dart';
 import 'models.dart';
+import '../l10n.dart';
 
 /// Error con un mensaje que se puede enseñar tal cual.
 class PanelException implements Exception {
@@ -23,11 +24,11 @@ class ServerDown extends PanelException {
 /// El servidor usa un certificado que ninguna autoridad respalda (lo normal
 /// en aaPanel por IP). El usuario decide si confía en esta huella concreta.
 class UntrustedCertificate extends PanelException {
-  const UntrustedCertificate(this.fingerprint, {required this.changed})
+  UntrustedCertificate(this.fingerprint, {required this.changed})
     : super(
         changed
-            ? 'El certificado del servidor cambió.'
-            : 'El certificado del servidor no está verificado.',
+            ? tr('El certificado del servidor cambió.')
+            : tr('El certificado del servidor no está verificado.'),
       );
   final String fingerprint;
   final bool changed;
@@ -148,23 +149,88 @@ class PanelHttp {
           changed: config.pinnedCert != null,
         );
       }
-      throw const PanelException(
-        'No se pudo abrir una conexión segura. Si el panel no usa HTTPS, '
-        'escribe la dirección con http://',
+      throw PanelException(
+        tr(
+          'No se pudo abrir una conexión segura. Si el panel no usa HTTPS, escribe la dirección con http://',
+        ),
       );
     } on TimeoutException {
       request?.abort();
-      throw const PanelException('El servidor tardó demasiado en responder.');
+      throw PanelException(tr('El servidor tardó demasiado en responder.'));
     } on SocketException {
-      throw const PanelException(
-        'No se pudo conectar. Revisa la dirección, el puerto y que el '
-        'firewall del servidor permita la conexión.',
+      throw PanelException(
+        tr(
+          'No se pudo conectar. Revisa la dirección, el puerto y que el firewall del servidor permita la conexión.',
+        ),
       );
     } on HttpException {
-      throw const PanelException(
-        'El servidor cortó la conexión. Comprueba si la dirección lleva '
-        'http:// o https://',
+      throw PanelException(
+        tr(
+          'El servidor cortó la conexión. Comprueba si la dirección lleva http:// o https://',
+        ),
       );
+    }
+  }
+
+  /// Baja a [to] sin pasar por la memoria. [progress] recibe los bytes que van.
+  /// Un corte a la mitad lanza y borra lo que haya llegado.
+  Future<void> download(
+    String path,
+    File to, {
+    required Map<String, String> query,
+    required void Function(int bytes) progress,
+    bool Function()? canceled,
+  }) async {
+    const quiet = Duration(seconds: 30);
+    try {
+      final req = await _client
+          .openUrl(
+            'GET',
+            config.origin.replace(path: path, queryParameters: query),
+          )
+          .timeout(quiet);
+      req.followRedirects = false;
+      if (config.link case final link?) {
+        req.headers.set(link.tokenHeader, link.token);
+      }
+      final res = await req.close().timeout(quiet);
+      if (res.statusCode != 200) {
+        final body = PanelResponse(
+          res.statusCode,
+          await utf8.decodeStream(res).timeout(quiet),
+        ).json;
+        throw PanelException(
+          PanelLink.explain(res.headers.value(config.link!.errorHeader)) ??
+              (body is Map && body['error'] is String
+                  ? trServer(body['error'] as String)
+                  : tr('El servidor no pudo mandar el archivo.')),
+        );
+      }
+      final out = to.openWrite();
+      var got = 0;
+      try {
+        await out.addStream(
+          res.timeout(quiet).map((chunk) {
+            if (canceled?.call() ?? false) {
+              throw PanelException(tr('Descarga cancelada.'));
+            }
+            progress(got += chunk.length);
+            return chunk;
+          }),
+        );
+      } finally {
+        await out.close();
+      }
+      if (res.contentLength >= 0 && got != res.contentLength) {
+        throw const HttpException('incompleto');
+      }
+    } catch (e) {
+      if (await to.exists()) await to.delete();
+      if (e is PanelException) rethrow;
+      if (e is FileSystemException) {
+        throw PanelException(tr('No cabe en el teléfono.'));
+      }
+      throw PanelException(tr('Se cortó la descarga.'));
     }
   }
 

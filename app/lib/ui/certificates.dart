@@ -5,16 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import '../panels/alerts.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 String expiryText(DateTime expires, DateTime now) {
   final left = expires.difference(now);
-  if (left.isNegative) return 'El certificado ya venció';
+  if (left.isNegative) return tr('El certificado ya venció');
   // 9 días y 23 horas son 10 días.
   final days = left.inHours < 48 ? left.inDays : (left.inHours + 12) ~/ 24;
   return switch (days) {
-    0 => 'El certificado vence en menos de un día',
-    1 => 'El certificado vence en 1 día',
-    final d => 'El certificado vence en $d días',
+    0 => tr('El certificado vence en menos de un día'),
+    1 => tr('El certificado vence en 1 día'),
+    final d => tr('El certificado vence en {0} días', [d]),
   };
 }
 
@@ -119,12 +120,11 @@ class _RenewCertificateState extends State<RenewCertificate> {
   Future<void> _start() async {
     final ok = await confirm(
       context,
-      title: '¿Renovar el SSL de ${widget.site}?',
-      body:
-          'aaPanel pedirá uno nuevo a Let’s Encrypt y lo instalará. Puede '
-          'tardar unos minutos; el sitio sigue funcionando y puedes cerrar la '
-          'app.',
-      action: 'Renovar',
+      title: tr('¿Renovar el SSL de {0}?', [widget.site]),
+      body: tr(
+        'aaPanel pedirá uno nuevo a Let’s Encrypt y lo instalará. Puede tardar unos minutos; el sitio sigue funcionando y puedes cerrar la app.',
+      ),
+      action: tr('Renovar'),
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
@@ -152,9 +152,9 @@ class _RenewCertificateState extends State<RenewCertificate> {
     } else {
       _finish(
         c == null
-            ? 'El servidor ya no encuentra ese certificado.'
+            ? tr('El servidor ya no encuentra ese certificado.')
             : c.error.isEmpty
-            ? 'Se renovó el SSL de ${widget.site}.'
+            ? tr('Se renovó el SSL de {0}.', [widget.site])
             : c.error,
       );
     }
@@ -173,7 +173,7 @@ class _RenewCertificateState extends State<RenewCertificate> {
 
   @override
   Widget build(BuildContext context) => _busy
-      ? const Row(
+      ? Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox.square(
@@ -181,8 +181,8 @@ class _RenewCertificateState extends State<RenewCertificate> {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             SizedBox(width: 12),
-            Flexible(child: Text('Renovando. Puede tardar unos minutos.')),
+            Flexible(child: Text(tr('Renovando. Puede tardar unos minutos.'))),
           ],
         )
-      : FilledButton.tonal(onPressed: _start, child: const Text('Renovar SSL'));
+      : FilledButton.tonal(onPressed: _start, child: Text(tr('Renovar SSL')));
 }

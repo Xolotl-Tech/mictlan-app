@@ -1,0 +1,3 @@
+NSFaceIDUsageDescription = "确保只有你能打开你的服务器。";
+NSCameraUsageDescription = "用于扫描配对服务器的二维码。";
+NSLocalNetworkUsageDescription = "用于连接本地网络中的服务器。";

@@ -7,6 +7,7 @@ import '../panels/alerts.dart';
 import '../panels/history.dart';
 import 'line_chart.dart';
 import 'widgets.dart';
+import '../l10n.dart';
 
 /// Gráficas de lo que ha usado el servidor. Las guarda Mictlan en él.
 class HistoryPage extends StatefulWidget {
@@ -58,7 +59,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
   String _axisTime(DateTime t) => switch (_shown!) {
     HistoryRange.hour || HistoryRange.day => _clock(t),
-    _ => '${t.day}/${t.month}',
+    _ => formatDay(t),
   };
 
   static String _clock(DateTime t) =>
@@ -97,9 +98,9 @@ class _HistoryPageState extends State<HistoryPage> {
     final theme = Theme.of(context);
     final when = p == null
         ? latest
-              ? 'Última medición'
-              : 'Promedio de ${_shown!.detail}'
-        : '${p.time.day}/${p.time.month}, ${_clock(p.time)}';
+              ? tr('Última medición')
+              : tr('Promedio de {0}', [_shown!.detail])
+        : '${formatDay(p.time)}, ${_clock(p.time)}';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -165,9 +166,11 @@ class _HistoryPageState extends State<HistoryPage> {
               semanticLabel: [
                 '$title, ${_shown!.detail}',
                 for (final (n, s) in series.indexed)
-                  '${series.length > 1 ? '${s.name}: ' : ''}promedio '
-                      '${format(averages[n])}, máximo '
-                      '${format(s.values.reduce(math.max))}',
+                  tr('{0}promedio {1}, máximo {2}', [
+                    series.length > 1 ? '${s.name}: ' : '',
+                    format(averages[n]),
+                    format(s.values.reduce(math.max)),
+                  ]),
               ].join('. '),
             ),
           ],
@@ -180,7 +183,7 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget build(BuildContext context) {
     final h = _data;
     return Scaffold(
-      appBar: AppBar(title: const Text('Gráficas')),
+      appBar: AppBar(title: Text(tr('Gráficas'))),
       body: Column(
         children: [
           Padding(
@@ -205,16 +208,16 @@ class _HistoryPageState extends State<HistoryPage> {
                       : MessageView(
                           icon: Icons.show_chart,
                           text: describeError(_error!),
-                          actionLabel: 'Reintentar',
+                          actionLabel: tr('Reintentar'),
                           onAction: _load,
                         )
                 : h.points.length < 2
                 ? MessageView(
                     icon: Icons.show_chart,
-                    text:
-                        'Todavía no hay historial. Mictlan empezó a guardarlo '
-                        'hace un momento: vuelve en unos minutos.',
-                    actionLabel: 'Actualizar',
+                    text: tr(
+                      'Todavía no hay historial. Mictlan empezó a guardarlo hace un momento: vuelve en unos minutos.',
+                    ),
+                    actionLabel: tr('Actualizar'),
                     onAction: _load,
                   )
                 : RefreshIndicator(
@@ -231,29 +234,31 @@ class _HistoryPageState extends State<HistoryPage> {
                             h,
                             [('CPU', (p) => p.cpu)],
                             top: 100,
-                            extra: (p) => 'pico ${_percent(p.peak)}',
+                            extra: (p) => tr('pico {0}', [_percent(p.peak)]),
                           ),
                           const SizedBox(height: 12),
-                          _chart('Memoria', h, [
-                            ('Memoria', (p) => p.memory),
+                          _chart(tr('Memoria'), h, [
+                            (tr('Memoria'), (p) => p.memory),
                           ], top: 100),
                           const SizedBox(height: 12),
                           _chart(
-                            'Disco',
+                            tr('Disco'),
                             h,
-                            [('Disco', (p) => p.disk)],
+                            [(tr('Disco'), (p) => p.disk)],
                             top: 100,
                             latest: true,
                           ),
                           const SizedBox(height: 12),
-                          _chart('Red', h, [
-                            ('Bajada', (p) => p.down),
-                            ('Subida', (p) => p.up),
+                          _chart(tr('Red'), h, [
+                            (tr('Bajada'), (p) => p.down),
+                            (tr('Subida'), (p) => p.up),
                           ], format: speed),
                           Padding(
                             padding: const EdgeInsets.all(12),
                             child: Text(
-                              'Toca una gráfica para ver ese momento en todas.',
+                              tr(
+                                'Toca una gráfica para ver ese momento en todas.',
+                              ),
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodySmall,
                             ),

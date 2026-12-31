@@ -66,6 +66,62 @@ un mes en promedios de media hora, con el pico de CPU, en `history.json` (menos
 de 200 KB). Lo escribe cada 10 minutos: un corte de luz pierde esos últimos
 minutos. El historial empieza al instalar la 2.3.
 
+### Archivos
+
+En la app, en Más, Archivos. Solo se ven y se descargan, y solo con aaPanel, cuya
+API ya permite leerlos a un teléfono enlazado. No enseña `/proc`, `/sys`, `/dev`
+ni la carpeta de Mictlan.
+
+### Terminal
+
+Está apagada. En la app, abre Más, Terminal y toca Pedir permiso. Luego
+permítelo en el plugin de aaPanel o, sin él, en el servidor:
+
+```
+mictlan devices                                  # enseña el id y el código
+mictlan terminal -allow=ID -code=ABCDE-23456     # el mismo código que la app
+mictlan terminal -deny=ID                        # para quitarla
+```
+
+Abre una sesión de root aparte del servicio, por medio de systemd. Se cierra a
+los 5 minutos sin teclear nada, y cada vez que se abre llega un aviso.
+
+Cada vez que se abre, el teléfono pide Face ID o huella. Si no los tiene, o no
+le funcionan, la app permite pedirla con el código del teléfono: el plugin y
+`mictlan devices` lo avisan antes de que la permitas.
+
+### Copias en la nube
+
+En la app, en Más, Copias en la nube. Cada respaldo que haga aaPanel en el disco
+local se cifra y se sube a Pixqui Cloud, o a otro Nextcloud con https. Los sube
+uno o dos minutos después de que aaPanel los termina, y borra las copias que
+pasen de las que pediste guardar. Solo borra lo que subió Mictlan.
+
+Se entra con el usuario y la contraseña de la cuenta. El servidor la cambia en
+ese momento por una contraseña de aplicación llamada Mictlan, y solo guarda
+esa; la borra al desconectar. Con verificación en dos pasos hay que crear la de
+aplicación a mano y escribirla en lugar de la otra. La llave que
+abre las copias se enseña una vez y el servidor no la guarda. Sin Mictlan se
+abren con [age](https://age-encryption.org):
+
+```
+age -d -i llave.txt -o respaldo.sql.gz respaldo.sql.gz.XXXXXX.age
+```
+
+Traer una copia la deja en la carpeta de respaldos de aaPanel, o en
+`/var/lib/mictlan/recuperados` si ya hay una con ese nombre. No restaura nada
+por su cuenta.
+
+### Respaldos, tareas y errores
+
+- **Respaldos de aaPanel:** cada minuto lee lo nuevo en `/www/server/cron/*.log`
+  y avisa si una tarea de respaldo escribió un error. No detecta un respaldo que
+  no llegó a correr.
+- **Tareas programadas:** nombre, horario, última vez que corrió y registro. No
+  envía el contenido del script.
+- **Errores de un sitio:** las últimas 300 líneas del registro que Nginx o Apache
+  tienen configurado para él.
+
 ### Docker
 
 Si el servidor tiene Docker, un teléfono enlazado puede ver sus contenedores,

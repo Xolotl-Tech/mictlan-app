@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../panels/link.dart';
+import '../l10n.dart';
 
 /// Lee con la cámara el código de enlace y lo devuelve al cerrarse, o null.
 Future<String?> scanLink(BuildContext context) =>
@@ -35,7 +36,7 @@ class _ScanPageState extends State<ScanPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Escanear QR')),
+    appBar: AppBar(title: Text(tr('Escanear QR'))),
     body: Column(
       children: [
         Expanded(
@@ -50,9 +51,12 @@ class _ScanPageState extends State<ScanPage> {
             padding: const EdgeInsets.all(24),
             child: Text(
               _wrong
-                  ? 'Ese QR no es de Mictlan. Usa el que muestra el plugin en '
-                        'tu panel.'
-                  : 'Apunta al QR que muestra el plugin Mictlan en tu panel.',
+                  ? tr(
+                      'Ese QR no es de Mictlan. Usa el que muestra el plugin en tu panel.',
+                    )
+                  : tr(
+                      'Apunta al QR que muestra el plugin Mictlan en tu panel.',
+                    ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -72,9 +76,10 @@ class ScanError extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       child: Text(
         code == MobileScannerErrorCode.permissionDenied
-            ? 'Mictlan no tiene permiso para usar la cámara. Actívalo en los '
-                  'ajustes del teléfono, o vuelve y pega el código.'
-            : 'No se pudo abrir la cámara. Vuelve y pega el código.',
+            ? tr(
+                'Mictlan no tiene permiso para usar la cámara. Actívalo en los ajustes del teléfono, o vuelve y pega el código.',
+              )
+            : tr('No se pudo abrir la cámara. Vuelve y pega el código.'),
         textAlign: TextAlign.center,
       ),
     ),

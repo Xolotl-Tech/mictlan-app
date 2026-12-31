@@ -12,6 +12,7 @@ import 'package:mictlan/panels/docker.dart';
 import 'package:mictlan/panels/history.dart';
 import 'package:mictlan/panels/link.dart';
 import 'package:mictlan/panels/models.dart';
+import 'package:mictlan/panels/server_logs.dart';
 import 'package:mictlan/panels/panel_http.dart';
 import 'package:mictlan/ui/alerts_page.dart';
 import 'package:mictlan/ui/line_chart.dart';
@@ -489,7 +490,7 @@ void main() {
       );
       alerts.logs = [
         for (var i = 0; i < 60; i++)
-          DockerLogLine(
+          LogLine(
             i % 9 == 4
                 ? '[warn] upstream tardó 2.31 s en contestar'
                 : '172.18.0.1 "GET /producto/${100 + i} HTTP/1.1" 200 5316',
@@ -532,6 +533,57 @@ void main() {
       expect(find.textContaining('túnel de Cloudflare'), findsOneWidget);
       await tap(t, find.text('Cancelar'));
       expect(alerts.calls, hasLength(1));
+    });
+
+    testWidgets('tareas programadas y errores de un sitio', (t) async {
+      await loadFonts(t);
+      await open(t, alertState([]));
+      alerts
+        ..taskList = [
+          PanelTask(
+            id: 'x1',
+            name: 'Base tienda a Pixqui',
+            kind: 'database',
+            when: 'Todos los días a las 02:30',
+            last: DateTime(2026, 1, 2, 2, 30),
+          ),
+          const PanelTask(
+            id: 'x2',
+            name: 'Algo nuevo',
+            kind: '?',
+            active: false,
+          ),
+        ]
+        ..logs = const [LogLine('|-Backup completed')];
+      await tap(t, find.text('Más'));
+      await tap(t, find.text('Tareas programadas'));
+      expect(find.text('Respaldo de bases de datos'), findsOneWidget);
+      expect(find.text('Todos los días a las 02:30'), findsOneWidget);
+      expect(find.text('Apagada'), findsOneWidget);
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/19-tareas.png'),
+        );
+      }
+      await tap(t, find.text('Base tienda a Pixqui'));
+      expect(find.textContaining('Backup completed'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await t.pageBack();
+      await t.pumpAndSettle();
+
+      alerts.logs = const <LogLine>[];
+      await tap(t, find.text('Sitios'));
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/20-sitios.png'),
+        );
+      }
+      await tap(t, find.text('Ver errores').first);
+      expect(find.text('tienda.ejemplo.com'), findsOneWidget);
+      expect(find.textContaining('Sin errores'), findsOneWidget);
     });
 
     test('ejes redondos', () {

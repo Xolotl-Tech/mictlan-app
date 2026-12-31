@@ -7,6 +7,7 @@ import '../panels/alerts.dart';
 import '../panels/models.dart';
 import '../panels/panel_http.dart';
 import 'server_store.dart';
+import '../l10n.dart';
 
 /// Enseña una notificación. [server] es el id del servidor.
 typedef ShowNotification = Future<void> Function({
@@ -108,8 +109,8 @@ class AlertWatch {
       await show(
         server: s.id,
         id: _id(s, 0),
-        title: '${s.name}: ya responde',
-        body: 'Tu servidor volvió a estar en línea.',
+        title: tr('{0}: ya responde', [s.name]),
+        body: tr('Tu servidor volvió a estar en línea.'),
         urgent: false,
       );
     }
@@ -126,8 +127,8 @@ class AlertWatch {
       await show(
         server: s.id,
         id: _id(s, worst.id),
-        title: '${s.name}: ${fresh.length} alertas nuevas',
-        body: 'La más importante: ${worst.title}.',
+        title: tr('{0}: {1} alertas nuevas', [s.name, fresh.length]),
+        body: tr('La más importante: {0}.', [worst.title]),
         urgent: worst.level != AlertLevel.info,
       );
       return;
@@ -150,8 +151,8 @@ class AlertWatch {
     await show(
       server: s.id,
       id: _id(s, 0),
-      title: '${s.name} no responde',
-      body: 'Puede estar apagado o sin internet.',
+      title: tr('{0} no responde', [s.name]),
+      body: tr('Puede estar apagado o sin internet.'),
       urgent: true,
     );
   }

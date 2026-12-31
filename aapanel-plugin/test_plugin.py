@@ -89,6 +89,32 @@ class Api(unittest.TestCase):
         self.assertEqual(plugin.read(plugin.API), '{"open": tr')
 
 
+    def test_own_address(self):
+        state = self.dir
+
+        def choose(ip):
+            with open(state + '/source', 'w') as f:
+                f.write(ip)
+
+        choose('127.9.8.7')
+        # Sin permiso previo no se agrega nada.
+        for config in ({'open': False, 'token': 't', 'limit_addr': ['127.0.0.1']},
+                       {'open': True, 'token': 't', 'limit_addr': ['203.0.113.7']}):
+            self.saved(config)
+            plugin.api.allow_source(plugin.API, state)
+            self.assertEqual(plugin.read_json(plugin.API), config)
+        before = {'open': True, 'token': 't', 'limit_addr': ['127.0.0.1', '203.0.113.7'], 'binds': [1]}
+        self.saved(before)
+        for _ in range(2):
+            plugin.api.allow_source(plugin.API, state)
+            self.assertEqual(plugin.read_json(plugin.API), dict(before, limit_addr=before['limit_addr'] + ['127.9.8.7']))
+        plugin.api.drop_source(plugin.API, state)
+        self.assertEqual(plugin.read_json(plugin.API), before)
+        choose('8.8.8.8')
+        plugin.api.allow_source(plugin.API, state)
+        self.assertEqual(plugin.read_json(plugin.API), before)
+
+
 class Insert(unittest.TestCase):
     def test_only_adds_the_rule(self):
         for text in (CONFIG % ('x', ''), (CONFIG % ('x', '')).replace('\n', '\r\n'),

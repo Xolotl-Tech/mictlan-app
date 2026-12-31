@@ -3,6 +3,7 @@
 //	agent   junto al panel; recibe a la app por un Cloudflare Tunnel o la red local
 //	pair    crea un código de un solo uso para enlazar un teléfono
 //	devices lista los teléfonos enlazados, o quita uno con -revoke
+//	terminal permite o quita la terminal a un teléfono
 //	check   comprueba que el túnel llega hasta este servidor
 //	version dice qué versión es
 //	relay   punto de encuentro propio, si algún día no quieres usar Cloudflare
@@ -24,7 +25,7 @@ import (
 )
 
 // Se compara con la del plugin para saber si hay que actualizar.
-const version = "2.3.0"
+const version = "2.4.3"
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
@@ -59,7 +60,7 @@ func main() {
 		}
 		var st *Store
 		if st, err = OpenStore(*dir); err == nil {
-			cfg := AgentConfig{Store: st, Relay: *relay, RelayKey: key, Target: *target, LAN: *lan, Tunnel: *tunnel, Panel: "/www/server/panel"}
+			cfg := AgentConfig{Store: st, Relay: *relay, RelayKey: key, Target: *target, LAN: *lan, Tunnel: *tunnel, Panel: "/www/server/panel", Source: openSource(*dir)}
 			if cfg.Alerts, err = OpenAlerts(*dir); err != nil {
 				break
 			}
@@ -72,6 +73,10 @@ func main() {
 				break
 			}
 			go cfg.Rules.Run(ctx)
+			if cfg.Backups, err = OpenBackups(*dir, cfg.Alerts, backupRoot(aaPanelDir)); err != nil {
+				break
+			}
+			go cfg.Backups.Run(ctx)
 			cfg.History = OpenHistory(*dir)
 			measured := make(chan struct{})
 			go func() { cfg.History.Run(ctx); close(measured) }()
@@ -122,20 +127,27 @@ func main() {
 			if *revoke != "" {
 				err = st.Revoke(*revoke)
 			}
-			var list []Device
 			if err == nil {
-				list, err = st.Devices()
+				err = printDevices(st, *asJSON)
 			}
-			if err == nil && *asJSON {
-				out := []map[string]any{} // sin la huella del token
-				for _, d := range list {
-					out = append(out, map[string]any{"id": d.ID, "name": d.Name, "added": d.Added.Unix()})
-				}
-				printJSON(out)
-				break
+		}
+	case "terminal":
+		dir := state()
+		allow := fs.String("allow", "", "id del teléfono que podrá abrir la terminal")
+		code := fs.String("code", "", "código que enseña ese teléfono")
+		deny := fs.String("deny", "", "id del teléfono que ya no podrá")
+		asJSON := jsonFlag()
+		parse(fs)
+		var st *Store
+		if st, err = OpenStore(*dir); err == nil {
+			if *allow != "" {
+				need(*code, "-code")
+				err = st.AllowTerminal(*allow, strings.ToUpper(*code))
+			} else if *deny != "" {
+				err = st.DenyTerminal(*deny)
 			}
-			for _, d := range list {
-				fmt.Printf("%s  %s  %s\n", d.ID, d.Added.Format("2006-01-02 15:04"), d.Name)
+			if err == nil {
+				err = printDevices(st, *asJSON)
 			}
 		}
 	case "check":
@@ -167,6 +179,40 @@ func main() {
 
 const pairingTTL = 10 * time.Minute
 
+func printDevices(st *Store, asJSON bool) error {
+	list, err := st.Devices()
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		out := []map[string]any{} // sin la huella del token
+		for _, d := range list {
+			out = append(out, map[string]any{"id": d.ID, "name": d.Name, "added": d.Added.Unix(),
+				"terminal": d.Terminal != "", "terminal_passcode": d.TerminalPasscode,
+				"ask": keyCode(d.Ask), "ask_passcode": d.AskPasscode})
+		}
+		printJSON(out)
+		return nil
+	}
+	for _, d := range list {
+		terminal := ""
+		if d.Terminal != "" {
+			terminal = "  con terminal"
+			if d.TerminalPasscode {
+				terminal += " (la abre también con el código del teléfono)"
+			}
+		}
+		if d.Ask != "" {
+			terminal += "  pide la terminal, código " + keyCode(d.Ask)
+			if d.AskPasscode {
+				terminal += " (la abrirá también con el código del teléfono)"
+			}
+		}
+		fmt.Printf("%s  %s  %s%s\n", d.ID, d.Added.Format("2006-01-02 15:04"), d.Name, terminal)
+	}
+	return nil
+}
+
 func printJSON(v any) { _ = json.NewEncoder(os.Stdout).Encode(v) }
 
 func parse(fs *flag.FlagSet) { _ = fs.Parse(os.Args[2:]) }
@@ -187,7 +233,7 @@ func relayKey() []byte {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "uso: mictlan relay|agent|pair|devices|check|version [opciones]")
+	fmt.Fprintln(os.Stderr, "uso: mictlan relay|agent|pair|devices|terminal|check|version [opciones]")
 	os.Exit(2)
 }
 

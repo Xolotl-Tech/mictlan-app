@@ -12,6 +12,9 @@
 .mictlan .m-row input{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid #ccc;border-radius:3px}
 .mictlan .m-row select{flex:1;min-width:0;height:32px}
 .mictlan .m-device{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #eee}
+.mictlan .m-device .btn{margin-left:6px}
+.mictlan .m-ask{padding:10px 12px;margin-bottom:10px;border:1px solid #f0ad4e;border-radius:3px}
+.mictlan .m-code{font-family:monospace;font-size:18px;letter-spacing:1px;color:#222}
 .mictlan .m-qr{display:flex;gap:20px;align-items:center;margin:4px 0 12px;flex-wrap:wrap}
 .mictlan .m-qr svg{width:232px;height:232px;flex:none;background:#fff}
 .mictlan .m-qr div{flex:1;min-width:200px}
@@ -24,63 +27,63 @@
 </style>
 <div class="mictlan" id="mictlan">
   <p class="m-bad" id="m-error" role="alert" hidden></p>
-  <p id="m-loading">Cargando…</p>
+  <p id="m-loading" data-t>Cargando…</p>
   <div id="m-steps" hidden>
     <div class="m-step">
       <span class="m-mark" id="m-mark-service">1</span>
       <div class="m-body">
-        <h4>Servicio en este servidor</h4>
+        <h4 data-t>Servicio en este servidor</h4>
         <p id="m-service"></p>
-        <button class="btn btn-default btn-sm" id="m-repair" type="button">Reparar</button>
-        <button class="btn btn-default btn-sm" id="m-retarget" type="button">Usar con este aaPanel</button>
+        <button class="btn btn-default btn-sm" id="m-repair" type="button" data-t>Reparar</button>
+        <button class="btn btn-default btn-sm" id="m-retarget" type="button" data-t>Usar con este aaPanel</button>
       </div>
     </div>
     <div class="m-step">
       <span class="m-mark" id="m-mark-api">2</span>
       <div class="m-body">
-        <h4>API de aaPanel</h4>
+        <h4 data-t>API de aaPanel</h4>
         <p id="m-api"></p>
-        <button class="btn btn-success btn-sm" id="m-open-api" type="button">Encender la API</button>
+        <button class="btn btn-success btn-sm" id="m-open-api" type="button" data-t>Encender la API</button>
       </div>
     </div>
     <div class="m-step">
       <span class="m-mark" id="m-mark-tunnel">3</span>
       <div class="m-body">
-        <h4>Dirección del túnel</h4>
+        <h4 data-t>Dirección del túnel</h4>
         <p id="m-tunnel"></p>
         <div id="m-add" hidden>
           <div class="m-row">
             <select id="m-option" aria-label="Dirección de tu túnel"></select>
-            <button class="btn btn-success btn-sm" id="m-add-route" type="button">Agregar la ruta</button>
+            <button class="btn btn-success btn-sm" id="m-add-route" type="button" data-t>Agregar la ruta</button>
           </div>
-          <p>Tu sitio sigue igual: solo <b>/_mictlan/tunnel</b> de esa dirección llegará a Mictlan. Se guarda una copia del archivo, se reinicia cloudflared y tus sitios se cortan unos segundos. Si algo falla, queda como estaba.</p>
+          <p data-t>Tu sitio sigue igual: solo <b>/_mictlan/tunnel</b> de esa dirección llegará a Mictlan. Se guarda una copia del archivo, se reinicia cloudflared y tus sitios se cortan unos segundos. Si algo falla, queda como estaba.</p>
         </div>
         <details id="m-manual">
-          <summary id="m-manual-title">Escribirla a mano</summary>
+          <summary id="m-manual-title" data-t>Escribirla a mano</summary>
           <div id="m-help-create">
             <ol>
-              <li>Entra a dash.cloudflare.com con la cuenta de tu dominio y abre Networking &gt; Tunnels.</li>
-              <li>Crea un túnel de tipo cloudflared y ponle nombre.</li>
-              <li>Copia el comando que te da para Linux y ejecútalo en este servidor. Eso lo instala y lo deja funcionando.</li>
-              <li>Vuelve a abrir esta ventana.</li>
+              <li data-t>Entra a dash.cloudflare.com con la cuenta de tu dominio y abre Networking &gt; Tunnels.</li>
+              <li data-t>Crea un túnel de tipo cloudflared y ponle nombre.</li>
+              <li data-t>Copia el comando que te da para Linux y ejecútalo en este servidor. Eso lo instala y lo deja funcionando.</li>
+              <li data-t>Vuelve a abrir esta ventana.</li>
             </ol>
           </div>
           <div id="m-help-route">
             <ol>
-              <li>En dash.cloudflare.com abre Networking &gt; Tunnels, elige tu túnel y entra a Routes &gt; Add route &gt; Published application.</li>
-              <li>Escribe un nombre nuevo, por ejemplo <b>panel.tudominio.com</b>.</li>
-              <li>En Service URL pon <b class="m-origin"></b>.</li>
-              <li>No le pongas Cloudflare Access: la app no puede pasar por su página de entrada.</li>
-              <li>Vuelve a abrir esta ventana.</li>
+              <li data-t>En dash.cloudflare.com abre Networking &gt; Tunnels, elige tu túnel y entra a Routes &gt; Add route &gt; Published application.</li>
+              <li data-t>Escribe un nombre nuevo, por ejemplo <b>panel.tudominio.com</b>.</li>
+              <li data-t>En Service URL pon <b class="m-origin"></b>.</li>
+              <li data-t>No le pongas Cloudflare Access: la app no puede pasar por su página de entrada.</li>
+              <li data-t>Vuelve a abrir esta ventana.</li>
             </ol>
           </div>
           <div id="m-help-file">
-            <p>Tu túnel usa un archivo en este servidor. Agrega esto al principio de <b>ingress</b>, con una dirección que ya esté en tu túnel, y reinicia cloudflared:</p>
+            <p data-t>Tu túnel usa un archivo en este servidor. Agrega esto al principio de <b>ingress</b>, con una dirección que ya esté en tu túnel, y reinicia cloudflared:</p>
             <pre id="m-rule"></pre>
           </div>
           <div class="m-row">
             <input id="m-host" type="text" aria-label="Dirección del túnel" placeholder="panel.tudominio.com" autocomplete="off" spellcheck="false">
-            <button class="btn btn-default btn-sm" id="m-save" type="button">Guardar y comprobar</button>
+            <button class="btn btn-default btn-sm" id="m-save" type="button" data-t>Guardar y comprobar</button>
           </div>
         </details>
       </div>
@@ -88,21 +91,21 @@
     <div class="m-step">
       <span class="m-mark" id="m-mark-devices">4</span>
       <div class="m-body">
-        <h4>Teléfonos</h4>
+        <h4 data-t>Teléfonos</h4>
         <div class="m-qr" id="m-pairing" hidden>
           <span id="m-qr"></span>
           <div>
-            <p>En la app Mictlan: <b>Agregar servidor</b>, activa <b>Acceso remoto</b> y toca <b>Escanear QR</b>. Con eso queda listo.</p>
+            <p data-t>En la app Mictlan: <b>Agregar servidor</b>, activa <b>Acceso remoto</b> y toca <b>Escanear QR</b>. Con eso queda listo.</p>
             <p id="m-left"></p>
             <details>
-              <summary>No puedo escanearlo</summary>
-              <p>En la app toca <b>No puedo escanear</b> y pega este código:</p>
+              <summary data-t>No puedo escanearlo</summary>
+              <p data-t>En la app toca <b>No puedo escanear</b> y pega este código:</p>
               <textarea id="m-link" readonly aria-label="Código de enlace"></textarea>
             </details>
           </div>
         </div>
         <p id="m-paired" role="status" hidden></p>
-        <button class="btn btn-success btn-sm" id="m-pair" type="button">Enlazar un teléfono</button>
+        <button class="btn btn-success btn-sm" id="m-pair" type="button" data-t>Enlazar un teléfono</button>
         <div id="m-devices" style="margin-top:12px"></div>
       </div>
     </div>
@@ -113,6 +116,272 @@
 (function () {
   /*QRCODE*/
   var root = document.getElementById('mictlan');
+  // Cada texto en español, con su inglés y su chino. {0} es un dato.
+  var WORDS = {
+    "Cargando…": ["Loading…",
+      "正在加载…"],
+    "Servicio en este servidor": ["Service on this server",
+      "此服务器上的服务"],
+    "Reparar": ["Repair",
+      "修复"],
+    "Usar con este aaPanel": ["Use with this aaPanel",
+      "用于此 aaPanel"],
+    "API de aaPanel": ["aaPanel's API",
+      "aaPanel 的 API"],
+    "Encender la API": ["Turn on the API",
+      "开启 API"],
+    "Dirección del túnel": ["Tunnel address",
+      "隧道地址"],
+    "Agregar la ruta": ["Add the route",
+      "添加路由"],
+    "Tu sitio sigue igual: solo <b>/_mictlan/tunnel</b> de esa dirección llegará a Mictlan. Se guarda una copia del archivo, se reinicia cloudflared y tus sitios se cortan unos segundos. Si algo falla, queda como estaba.": ["Your site stays the same: only <b>/_mictlan/tunnel</b> on that address will reach Mictlan. A copy of the file is kept, cloudflared restarts and your sites drop for a few seconds. If something fails, it goes back to how it was.",
+      "你的网站保持不变：只有该地址的 <b>/_mictlan/tunnel</b> 会到达 Mictlan。系统会保存文件副本并重启 cloudflared，你的网站会中断几秒。如果出错，将恢复原状。"],
+    "Escribirla a mano": ["Type it by hand",
+      "手动输入"],
+    "Entra a dash.cloudflare.com con la cuenta de tu dominio y abre Networking &gt; Tunnels.": ["Go to dash.cloudflare.com with your domain's account and open Networking &gt; Tunnels.",
+      "用你域名的账户登录 dash.cloudflare.com，打开 Networking &gt; Tunnels。"],
+    "Crea un túnel de tipo cloudflared y ponle nombre.": ["Create a cloudflared tunnel and give it a name.",
+      "创建一个 cloudflared 类型的隧道并命名。"],
+    "Copia el comando que te da para Linux y ejecútalo en este servidor. Eso lo instala y lo deja funcionando.": ["Copy the command it gives you for Linux and run it on this server. That installs it and leaves it running.",
+      "复制它提供的 Linux 命令并在此服务器上运行。这会安装并启动它。"],
+    "Vuelve a abrir esta ventana.": ["Open this window again.",
+      "重新打开此窗口。"],
+    "En dash.cloudflare.com abre Networking &gt; Tunnels, elige tu túnel y entra a Routes &gt; Add route &gt; Published application.": ["In dash.cloudflare.com open Networking &gt; Tunnels, choose your tunnel and go to Routes &gt; Add route &gt; Published application.",
+      "在 dash.cloudflare.com 打开 Networking &gt; Tunnels，选择你的隧道，进入 Routes &gt; Add route &gt; Published application。"],
+    "Escribe un nombre nuevo, por ejemplo <b>panel.tudominio.com</b>.": ["Type a new name, for example <b>panel.yourdomain.com</b>.",
+      "输入一个新名称，例如 <b>panel.yourdomain.com</b>。"],
+    "En Service URL pon <b class=\"m-origin\"></b>.": ["In Service URL put <b class=\"m-origin\"></b>.",
+      "在 Service URL 中填写 <b class=\"m-origin\"></b>。"],
+    "No le pongas Cloudflare Access: la app no puede pasar por su página de entrada.": ["Do not add Cloudflare Access: the app cannot get past its sign-in page.",
+      "不要启用 Cloudflare Access：应用无法通过其登录页面。"],
+    "Tu túnel usa un archivo en este servidor. Agrega esto al principio de <b>ingress</b>, con una dirección que ya esté en tu túnel, y reinicia cloudflared:": ["Your tunnel uses a file on this server. Add this at the beginning of <b>ingress</b>, with an address already in your tunnel, and restart cloudflared:",
+      "你的隧道使用此服务器上的文件。请将以下内容添加到 <b>ingress</b> 开头，使用隧道中已有的地址，然后重启 cloudflared："],
+    "Guardar y comprobar": ["Save and check",
+      "保存并检查"],
+    "Teléfonos": ["Phones",
+      "手机"],
+    "En la app Mictlan: <b>Agregar servidor</b>, activa <b>Acceso remoto</b> y toca <b>Escanear QR</b>. Con eso queda listo.": ["In the Mictlan app: <b>Add server</b>, turn on <b>Remote access</b> and tap <b>Scan QR</b>. That is all.",
+      "在 Mictlan 应用中：<b>添加服务器</b>，开启<b>远程访问</b>，然后点按<b>扫描二维码</b>。这样就完成了。"],
+    "No puedo escanearlo": ["I can't scan it",
+      "无法扫描"],
+    "En la app toca <b>No puedo escanear</b> y pega este código:": ["In the app tap <b>I can't scan</b> and paste this code:",
+      "在应用中点按<b>无法扫描</b>并粘贴此代码："],
+    "Enlazar un teléfono": ["Link a phone",
+      "配对手机"],
+    "Dirección de tu túnel": ["Your tunnel's address",
+      "你的隧道地址"],
+    "Código de enlace": ["Link code",
+      "配对代码"],
+    "El panel no respondió como se esperaba.": ["The panel did not answer as expected.",
+      "面板的响应不符合预期。"],
+    "El panel no respondió. Revisa tu conexión y vuelve a intentar.": ["The panel did not answer. Check your connection and try again.",
+      "面板没有响应。请检查网络后重试。"],
+    "No está instalado.": ["It is not installed.",
+      "未安装。"],
+    "Está detenido.": ["It is stopped.",
+      "已停止。"],
+    "Funcionando, versión {0}.": ["Running, version {0}.",
+      "运行中，版本 {0}。"],
+    "Funcionando, pero abre {0} y este aaPanel está en {1}.": ["Running, but it opens {0} and this aaPanel is at {1}.",
+      "运行中，但它打开的是 {0}，而此 aaPanel 位于 {1}。"],
+    "Encendida. La app no te pedirá la clave: Mictlan la usa aquí y no sale de este servidor.": ["On. The app will not ask you for the key: Mictlan uses it here and it never leaves this server.",
+      "已开启。应用不会要求你输入密钥：Mictlan 在此处使用，密钥不会离开此服务器。"],
+    "Está apagada, y la app la necesita.": ["It is off, and the app needs it.",
+      "已关闭，而应用需要它。"],
+    "Está encendida, pero no deja entrar a Mictlan.": ["It is on, but it does not let Mictlan in.",
+      "已开启，但不允许 Mictlan 访问。"],
+    "Se agregarán a las IP permitidas dos direcciones de este mismo servidor, sin quitar las demás.": ["Two addresses of this same server will be added to the allowed IPs, without removing the others.",
+      "将把此服务器自身的两个地址添加到允许的 IP 中，不会移除其他地址。"],
+    "Se creará una clave nueva: la que hubiera antes deja de servir.": ["A new key will be created: any previous one stops working.",
+      "将创建新密钥：之前的密钥将失效。"],
+    "Tu clave se queda igual.": ["Your key stays the same.",
+      "你的密钥保持不变。"],
+    "Permitir a Mictlan": ["Allow Mictlan",
+      "允许 Mictlan"],
+    "Al desinstalar el plugin se borran el servicio y todos los accesos. Para actualizarlo, importa la versión nueva encima, sin desinstalar.": ["Uninstalling the plugin deletes the service and all access. To update it, import the new version on top, without uninstalling.",
+      "卸载插件会删除服务和所有访问权限。要更新，请直接导入新版本，无需卸载。"],
+    "Mictlan ya estaba instalado antes que el plugin. Si desinstalas el plugin, el servicio y los teléfonos se quedan.": ["Mictlan was already installed before the plugin. If you uninstall the plugin, the service and the phones stay.",
+      "Mictlan 在插件之前就已安装。如果卸载插件，服务和手机会保留。"],
+    "Usar otra dirección": ["Use another address",
+      "使用其他地址"],
+    "Cómo crear el túnel": ["How to create the tunnel",
+      "如何创建隧道"],
+    "Cómo agregar la ruta": ["How to add the route",
+      "如何添加路由"],
+    "Hacerlo a mano": ["Do it by hand",
+      "手动操作"],
+    "Este servidor no tiene un túnel de Cloudflare. La app entra por ahí, sin abrir puertos.": ["This server does not have a Cloudflare tunnel. The app comes in through it, without opening ports.",
+      "此服务器没有 Cloudflare 隧道。应用通过它连接，无需开放端口。"],
+    "cloudflared está instalado, pero no está funcionando. Arráncalo y vuelve a abrir esta ventana.": ["cloudflared is installed but not running. Start it and open this window again.",
+      "cloudflared 已安装但未运行。请启动后重新打开此窗口。"],
+    "cloudflared está funcionando, pero no pude ver sus direcciones. Si ya tienes una para Mictlan, escríbela.": ["cloudflared is running, but its addresses could not be read. If you already have one for Mictlan, type it.",
+      "cloudflared 正在运行，但无法读取其地址。如果你已有用于 Mictlan 的地址，请输入。"],
+    "Ya tienes un túnel. Solo falta la ruta que lleve a la app hasta Mictlan.": ["You already have a tunnel. Only the route that takes the app to Mictlan is missing.",
+      "你已有隧道。只缺少将应用连接到 Mictlan 的路由。"],
+    "Comprobando…": ["Checking…",
+      "正在检查…"],
+    "{0} funciona: la app puede llegar a este servidor.": ["{0} works: the app can reach this server.",
+      "{0} 可用：应用可以连接到此服务器。"],
+    "{0} no funciona, pero tu túnel tiene otra dirección para Mictlan: {1}. Úsala abajo.": ["{0} does not work, but your tunnel has another address for Mictlan: {1}. Use it below.",
+      "{0} 不可用，但你的隧道有另一个用于 Mictlan 的地址：{1}。请在下方使用。"],
+    "Esa dirección no responde. Si la acabas de crear, espera un minuto y comprueba de nuevo.": ["That address does not respond. If you just created it, wait a minute and check again.",
+      "该地址没有响应。如果刚刚创建，请等一分钟后再检查。"],
+    "La dirección existe, pero no llega a este servidor. Revisa que cloudflared esté funcionando y que Service URL sea http://{0}.": ["The address exists, but it does not reach this server. Check that cloudflared is running and that Service URL is http://{0}.",
+      "该地址存在，但无法到达此服务器。请检查 cloudflared 是否运行，以及 Service URL 是否为 http://{0}。"],
+    "La dirección lleva a otro sitio. Service URL debe ser http://{0}.": ["The address leads somewhere else. Service URL must be http://{0}.",
+      "该地址指向其他位置。Service URL 必须为 http://{0}。"],
+    "Cloudflare está bloqueando la conexión. Quita Access y la verificación de bots de esa dirección.": ["Cloudflare is blocking the connection. Remove Access and bot checks from that address.",
+      "Cloudflare 正在阻止连接。请取消该地址的 Access 和机器人验证。"],
+    "Esa dirección lleva a Mictlan en otro servidor.": ["That address leads to Mictlan on another server.",
+      "该地址指向另一台服务器上的 Mictlan。"],
+    "No se pudo comprobar.": ["It could not be checked.",
+      "无法检查。"],
+    "Todavía no hay ninguno.": ["There are none yet.",
+      "还没有手机。"],
+    "Teléfono": ["Phone",
+      "手机"],
+    "{0}, desde el {1}": ["{0}, since {1}",
+      "{0}，自 {1} 起"],
+    "{0}, desde el {1}. Puede abrir la terminal.": ["{0}, since {1}. It can open the terminal.",
+      "{0}，自 {1} 起。可以打开终端。"],
+    "{0} pide abrir la terminal: podrá hacer cualquier cosa en este servidor, como root. Permítelo solo si lo pediste tú y si en la app aparece este mismo código:": ["{0} asks to open the terminal: it will be able to do anything on this server, as root. Allow it only if you asked for it and the app shows this same code:",
+      "{0} 请求打开终端：它将能以 root 身份在此服务器上执行任何操作。仅当是你本人发起请求且应用显示相同代码时才允许："],
+    "{0}, desde el {1}. Puede abrir la terminal, también con el código del teléfono.": ["{0}, since {1}. It can open the terminal, also with the phone's passcode.",
+      "{0}，添加于 {1}。可以打开终端，也可以使用手机密码。"],
+    "Este teléfono la abrirá también con su código, no solo con Face ID o huella: quien lo tenga y sepa el código podrá entrar.": ["This phone will also open it with its passcode, not only with Face ID or a fingerprint: anyone who has it and knows the passcode will get in.",
+      "此手机也可以用密码打开终端，而不仅限于 Face ID 或指纹：任何拿到手机并知道密码的人都能进入。"],
+    "Quitar terminal": ["Remove terminal",
+      "移除终端"],
+    "¿Quitar la terminal?": ["Remove the terminal?",
+      "移除终端？"],
+    "Quitar": ["Remove",
+      "移除"],
+    "¿Quitar el acceso?": ["Remove access?",
+      "移除访问权限？"],
+    "Permitir": ["Allow",
+      "允许"],
+    "¿El código es igual?": ["Is the code the same?",
+      "代码相同吗？"],
+    "Permitiendo…": ["Allowing…",
+      "正在允许…"],
+    "Rechazar": ["Reject",
+      "拒绝"],
+    "¿Rechazar?": ["Reject?",
+      "拒绝？"],
+    "Rechazando…": ["Rejecting…",
+      "正在拒绝…"],
+    "Crear otro código": ["Create another code",
+      "重新生成代码"],
+    "Reparando…": ["Repairing…",
+      "正在修复…"],
+    "Cambiando…": ["Switching…",
+      "正在切换…"],
+    "Encendiendo…": ["Turning on…",
+      "正在开启…"],
+    "Agregando…": ["Adding…",
+      "正在添加…"],
+    "Guardando…": ["Saving…",
+      "正在保存…"],
+    "Creando…": ["Creating…",
+      "正在生成…"],
+    "Quitando…": ["Removing…",
+      "正在移除…"],
+    "¿Cambiar de panel?": ["Switch panel?",
+      "切换面板？"],
+    "¿Reiniciar cloudflared?": ["Restart cloudflared?",
+      "重启 cloudflared？"],
+    "Sirve una vez y vence en {0}.": ["It works once and expires in {0}.",
+      "仅可使用一次，{0} 后过期。"],
+    "Listo, se enlazó: {0}.": ["Done, linked: {0}.",
+      "完成，已配对：{0}。"],
+    "Abre Mictlan desde la tienda de aplicaciones del panel.": ["Open Mictlan from the panel's app store.",
+      "请从面板的应用商店打开 Mictlan。"],
+    "Inicia sesión en el panel para usar Mictlan.": ["Sign in to the panel to use Mictlan.",
+      "请登录面板以使用 Mictlan。"],
+    "Solo el administrador del panel puede usar Mictlan.": ["Only the panel administrator can use Mictlan.",
+      "只有面板管理员可以使用 Mictlan。"],
+    "No se pudo ejecutar {0}.": ["Could not run {0}.",
+      "无法运行 {0}。"],
+    "Mictlan no está instalado. Usa Reparar.": ["Mictlan is not installed. Use Repair.",
+      "Mictlan 未安装。请使用修复。"],
+    "Mictlan no respondió.": ["Mictlan did not answer.",
+      "Mictlan 没有响应。"],
+    "La instalación falló.": ["The installation failed.",
+      "安装失败。"],
+    "No se pudo leer la configuración de la API de aaPanel. Enciéndela en Settings > API interface.": ["Could not read aaPanel's API settings. Turn it on in Settings > API interface.",
+      "无法读取 aaPanel 的 API 设置。请在 Settings > API interface 中开启。"],
+    "Escribe el nombre completo, por ejemplo panel.tudominio.com.": ["Type the full name, for example panel.yourdomain.com.",
+      "请输入完整名称，例如 panel.yourdomain.com。"],
+    "Ese teléfono no existe.": ["That phone does not exist.",
+      "该手机不存在。"],
+    "Primero guarda la dirección del túnel.": ["First save the tunnel's address.",
+      "请先保存隧道地址。"],
+    "Ese teléfono ya no pide la terminal.": ["That phone is no longer asking for the terminal.",
+      "该手机已不再请求终端。"],
+    "ese teléfono ya no pide la terminal, o su código cambió": ["That phone is no longer asking for the terminal, or its code changed",
+      "该手机已不再请求终端，或其代码已更改"],
+    "no hay ningún teléfono con ese id": ["There is no phone with that id",
+      "没有该 ID 的手机"],
+    "No se puede agregar sola en este servidor.": ["It cannot be added automatically on this server.",
+      "无法在此服务器上自动添加。"],
+    "cloudflared no está conectado. Revísalo primero.": ["cloudflared is not connected. Check it first.",
+      "cloudflared 未连接。请先检查。"],
+    "El archivo de cloudflared tiene cambios que todavía no se aplican. Revísalos primero.": ["cloudflared's file has changes that are not applied yet. Review them first.",
+      "cloudflared 的文件有尚未应用的更改。请先检查。"],
+    "El archivo de cloudflared tiene un formato que no sé cambiar.": ["cloudflared's file has a format Mictlan cannot change.",
+      "cloudflared 文件的格式 Mictlan 无法修改。"],
+    "Esa dirección no está en tu túnel.": ["That address is not in your tunnel.",
+      "该地址不在你的隧道中。"],
+    "cloudflared no aceptó la ruta nueva. No se cambió nada.": ["cloudflared did not accept the new route. Nothing was changed.",
+      "cloudflared 未接受新路由。未做任何更改。"],
+    "Se quitó la ruta, pero {0} no volvió a arrancar. Revísalo ya: tus sitios dependen de él. La copia de tu archivo está en {1}.": ["The route was removed, but {0} did not start again. Check it now: your sites depend on it. The copy of your file is at {1}.",
+      "路由已移除，但 {0} 未能重新启动。请立即检查：你的网站依赖它。文件副本位于 {1}。"],
+    "La ruta no funcionó con {0}, así que se quitó y tu túnel quedó como estaba. Puede que esa dirección tenga Cloudflare Access o verificación de bots.": ["The route did not work with {0}, so it was removed and your tunnel is back to how it was. That address may have Cloudflare Access or bot checks.",
+      "路由在 {0} 上不可用，因此已移除，隧道恢复原状。该地址可能启用了 Cloudflare Access 或机器人验证。"],
+    "El plugin necesita permisos de root.": ["The plugin needs root permissions.",
+      "插件需要 root 权限。"],
+    "Este servidor no usa systemd, y Mictlan lo necesita para seguir funcionando cuando el panel se cae.": ["This server does not use systemd, and Mictlan needs it to keep running when the panel goes down.",
+      "此服务器未使用 systemd，而 Mictlan 需要它以便在面板宕机时继续运行。"],
+    "Mictlan no arrancó: {0}": ["Mictlan did not start: {0}",
+      "Mictlan 未能启动：{0}"],
+    "Procesador no compatible: {0}": ["Unsupported processor: {0}",
+      "不支持的处理器：{0}"],
+    "El paquete está incompleto: impórtalo de nuevo.": ["The package is incomplete: import it again.",
+      "安装包不完整：请重新导入。"],
+    "No se pudo copiar la instalación anterior de tezca-link; sigue funcionando.": ["The previous tezca-link installation could not be copied; it keeps working.",
+      "无法复制之前的 tezca-link 安装；它仍在运行。"],
+    "No se pudo copiar Mictlan a {0}.": ["Mictlan could not be copied to {0}.",
+      "无法将 Mictlan 复制到 {0}。"],
+    "No se pudo crear el servicio.": ["The service could not be created.",
+      "无法创建服务。"],
+    "Mictlan no está instalado.": ["Mictlan is not installed.",
+      "Mictlan 未安装。"]
+  };
+  var lang = /^(es|zh)/.exec(navigator.language || ''), column;
+  lang = lang ? lang[0] : 'en';
+  column = lang === 'zh' ? 1 : 0;
+
+  function t(words) {
+    var values = [].slice.call(arguments, 1), found = lang !== 'es' && WORDS.hasOwnProperty(words) && WORDS[words];
+    return (found ? found[column] : words).replace(/\{(\d)\}/g, function (all, n) { return values[n]; });
+  }
+
+  // Lo que contesta el servidor ya trae los datos puestos.
+  function said(message) {
+    if (typeof message !== 'string' || lang === 'es') return message;
+    if (WORDS.hasOwnProperty(message)) return t(message);
+    for (var words in WORDS) {
+      if (!/\{\d\}/.test(words)) continue;
+      var pattern = words.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}/g, '([\\s\\S]+)');
+      var m = new RegExp('^' + pattern + '$').exec(message);
+      if (m) return t.apply(null, [words].concat(m.slice(1)));
+    }
+    return message;
+  }
+
+  [].forEach.call(root.querySelectorAll('[data-t]'), function (e) { e.innerHTML = t(e.innerHTML); });
+  [].forEach.call(root.querySelectorAll('[aria-label]'), function (e) { e.setAttribute('aria-label', t(e.getAttribute('aria-label'))); });
+
   var state = null, tunnel = null, timer = null, opened = false;
   function el(id) { return document.getElementById('m-' + id); }
   function text(id, value) { el(id).textContent = value; }
@@ -126,9 +395,9 @@
         // Según la versión, aaPanel envuelve la respuesta en "message".
         if (r && r.message && typeof r.message === 'object') r = r.message;
         if (r && r.status === true) return done(r.data);
-        failed((r && (r.msg || r.message)) || 'El panel no respondió como se esperaba.');
+        failed((r && said(r.msg || r.message)) || t('El panel no respondió como se esperaba.'));
       },
-      error: function () { failed('El panel no respondió. Revisa tu conexión y vuelve a intentar.'); }
+      error: function () { failed(t('El panel no respondió. Revisa tu conexión y vuelve a intentar.')); }
     });
   }
 
@@ -159,19 +428,19 @@
     show('steps', true);
 
     mark('service', ready && s.target_ok);
-    text('service', !s.installed ? 'No está instalado. ' + s.error
-      : !s.active ? 'Está detenido. ' + s.error
-      : s.target_ok ? 'Funcionando, versión ' + s.version + '.'
-      : 'Funcionando, pero abre ' + s.target + ' y este aaPanel está en ' + s.panel + '.');
+    text('service', !s.installed ? t('No está instalado.') + ' ' + said(s.error)
+      : !s.active ? t('Está detenido.') + ' ' + said(s.error)
+      : s.target_ok ? t('Funcionando, versión {0}.', s.version)
+      : t('Funcionando, pero abre {0} y este aaPanel está en {1}.', s.target, s.panel));
     show('repair', !ready);
     show('retarget', ready && !s.target_ok);
 
     mark('api', s.api === 'on');
-    text('api', s.api === 'on' ? 'Encendida. La app no te pedirá la clave: Mictlan la usa aquí y no sale de este servidor.'
-      : (s.api === 'off' ? 'Está apagada, y la app la necesita. ' : 'Está encendida, pero no deja entrar a Mictlan. ')
-        + 'Se agregará 127.0.0.1 a las IP permitidas, sin quitar las demás. '
-        + (s.api === 'off' ? 'Se creará una clave nueva: la que hubiera antes deja de servir.' : 'Tu clave se queda igual.'));
-    text('open-api', s.api === 'off' ? 'Encender la API' : 'Permitir a Mictlan');
+    text('api', s.api === 'on' ? t('Encendida. La app no te pedirá la clave: Mictlan la usa aquí y no sale de este servidor.')
+      : [t(s.api === 'off' ? 'Está apagada, y la app la necesita.' : 'Está encendida, pero no deja entrar a Mictlan.'),
+        t('Se agregarán a las IP permitidas dos direcciones de este mismo servidor, sin quitar las demás.'),
+        t(s.api === 'off' ? 'Se creará una clave nueva: la que hubiera antes deja de servir.' : 'Tu clave se queda igual.')].join(' '));
+    text('open-api', t(s.api === 'off' ? 'Encender la API' : 'Permitir a Mictlan'));
     show('open-api', s.api !== 'on');
 
     renderTunnel();
@@ -180,8 +449,8 @@
     el('pair').disabled = !ready || !s.target_ok || !s.host || s.api !== 'on';
     renderDevices();
     text('foot', s.owned
-      ? 'Al desinstalar el plugin se borran el servicio y todos los accesos. Para actualizarlo, importa la versión nueva encima, sin desinstalar.'
-      : 'Mictlan ya estaba instalado antes que el plugin. Si desinstalas el plugin, el servicio y los teléfonos se quedan.');
+      ? t('Al desinstalar el plugin se borran el servicio y todos los accesos. Para actualizarlo, importa la versión nueva encima, sin desinstalar.')
+      : t('Mictlan ya estaba instalado antes que el plugin. Si desinstalas el plugin, el servicio y los teléfonos se quedan.'));
   }
 
   function renderTunnel() {
@@ -197,8 +466,8 @@
     }
     var help = working || !missing ? '' : f.kind === 'none' ? 'create' : f.kind === 'local' ? 'file' : f.kind === 'stopped' ? '' : 'route';
     ['create', 'route', 'file'].forEach(function (name) { show('help-' + name, name === help); });
-    text('manual-title', working ? 'Usar otra dirección' : help === 'create' ? 'Cómo crear el túnel'
-      : help && !f.options.length ? 'Cómo agregar la ruta' : 'Hacerlo a mano');
+    text('manual-title', t(working ? 'Usar otra dirección' : help === 'create' ? 'Cómo crear el túnel'
+      : help && !f.options.length ? 'Cómo agregar la ruta' : 'Hacerlo a mano'));
     if (!opened && !s.host && !f.options.length) { opened = true; el('manual').open = true; }
     text('rule', f.rule);
     [].forEach.call(root.querySelectorAll('.m-origin'), function (e) { e.textContent = 'http://' + s.tunnel; });
@@ -208,45 +477,77 @@
   function tunnelText() {
     var s = state, f = s.found;
     if (!s.host) return {
-      'none': 'Este servidor no tiene un túnel de Cloudflare. La app entra por ahí, sin abrir puertos.',
-      'stopped': 'cloudflared está instalado, pero no está funcionando. Arráncalo y vuelve a abrir esta ventana.',
-      'unknown': 'cloudflared está funcionando, pero no pude ver sus direcciones. Si ya tienes una para Mictlan, escríbela.'
-    }[f.kind] || 'Ya tienes un túnel. Solo falta la ruta que lleve a la app hasta Mictlan.';
-    if (!tunnel) return 'Comprobando…';
-    if (tunnel.ok) return s.host + ' funciona: la app puede llegar a este servidor.';
-    if (f.hosts.length && f.hosts.indexOf(s.host) < 0) return s.host + ' no funciona, pero tu túnel tiene otra dirección para Mictlan: ' + f.hosts[0] + '. Úsala abajo.';
+      'none': t('Este servidor no tiene un túnel de Cloudflare. La app entra por ahí, sin abrir puertos.'),
+      'stopped': t('cloudflared está instalado, pero no está funcionando. Arráncalo y vuelve a abrir esta ventana.'),
+      'unknown': t('cloudflared está funcionando, pero no pude ver sus direcciones. Si ya tienes una para Mictlan, escríbela.')
+    }[f.kind] || t('Ya tienes un túnel. Solo falta la ruta que lleve a la app hasta Mictlan.');
+    if (!tunnel) return t('Comprobando…');
+    if (tunnel.ok) return t('{0} funciona: la app puede llegar a este servidor.', s.host);
+    if (f.hosts.length && f.hosts.indexOf(s.host) < 0) return t('{0} no funciona, pero tu túnel tiene otra dirección para Mictlan: {1}. Úsala abajo.', s.host, f.hosts[0]);
     return {
-      'unreachable': 'Esa dirección no responde. Si la acabas de crear, espera un minuto y comprueba de nuevo.',
-      'offline': 'La dirección existe, pero no llega a este servidor. Revisa que cloudflared esté funcionando y que Service URL sea http://' + s.tunnel + '.',
-      'wrong-route': 'La dirección lleva a otro sitio. Service URL debe ser http://' + s.tunnel + '.',
-      'blocked': 'Cloudflare está bloqueando la conexión. Quita Access y la verificación de bots de esa dirección.',
-      'other-server': 'Esa dirección lleva a Mictlan en otro servidor.'
-    }[tunnel.reason] || 'No se pudo comprobar.';
+      'unreachable': t('Esa dirección no responde. Si la acabas de crear, espera un minuto y comprueba de nuevo.'),
+      'offline': t('La dirección existe, pero no llega a este servidor. Revisa que cloudflared esté funcionando y que Service URL sea http://{0}.', s.tunnel),
+      'wrong-route': t('La dirección lleva a otro sitio. Service URL debe ser http://{0}.', s.tunnel),
+      'blocked': t('Cloudflare está bloqueando la conexión. Quita Access y la verificación de bots de esa dirección.'),
+      'other-server': t('Esa dirección lleva a Mictlan en otro servidor.')
+    }[tunnel.reason] || t('No se pudo comprobar.');
   }
+
+  function make(tag, style, content) {
+    var e = document.createElement(tag);
+    if (style) e.className = style;
+    if (content) e.textContent = content;
+    return e;
+  }
+
+  // Un botón que pide un segundo clic antes de hacer algo.
+  function twice(label, question, working, method, data) {
+    var button = make('button', 'btn btn-default btn-xs', label);
+    button.type = 'button';
+    button.onclick = function () {
+      if (button.textContent === label) {
+        button.textContent = question;
+        setTimeout(function () { if (!button.disabled) button.textContent = label; }, 4000);
+        return;
+      }
+      work(button, working, method, data, function (left) { state.devices = left; render(); });
+    };
+    return button;
+  }
+
+  // Quien pide la terminal lo hace desde la app, con esta ventana abierta.
+  var watching = setInterval(function () {
+    if (!document.body.contains(root)) return clearInterval(watching);
+    if (!state || !state.active || !el('pairing').hidden) return;
+    if (el('devices').querySelector(':focus, :disabled')) return;
+    call('devices', null, function (list) {
+      if (JSON.stringify(list) === JSON.stringify(state.devices)) return;
+      state.devices = list;
+      render();
+    }, function () {});
+  }, 5000);
 
   function renderDevices() {
     var box = el('devices');
     box.textContent = '';
-    if (!state.devices.length) box.textContent = 'Todavía no hay ninguno.';
+    if (!state.devices.length) box.textContent = t('Todavía no hay ninguno.');
     state.devices.forEach(function (d) {
       // El nombre lo escribe el teléfono: siempre como texto, nunca como HTML.
-      var row = document.createElement('div'), name = document.createElement('span'), remove = document.createElement('button');
-      row.className = 'm-device';
-      name.textContent = (d.name || 'Teléfono') + ', desde el ' + new Date(d.added * 1000).toLocaleString('es');
-      remove.className = 'btn btn-default btn-xs';
-      remove.type = 'button';
-      remove.textContent = 'Quitar';
-      remove.onclick = function () {
-        if (remove.textContent === 'Quitar') {
-          remove.textContent = '¿Quitar el acceso?';
-          setTimeout(function () { if (!remove.disabled) remove.textContent = 'Quitar'; }, 4000);
-          return;
-        }
-        work(remove, 'Quitando…', 'revoke', { device: d.id }, function (left) { state.devices = left; render(); });
-      };
-      row.appendChild(name);
-      row.appendChild(remove);
+      var name = d.name || t('Teléfono'), row = make('div', 'm-device'), buttons = make('div');
+      row.appendChild(make('span', '', t(d.terminal_passcode ? '{0}, desde el {1}. Puede abrir la terminal, también con el código del teléfono.' : d.terminal ? '{0}, desde el {1}. Puede abrir la terminal.' : '{0}, desde el {1}', name, new Date(d.added * 1000).toLocaleString(lang))));
+      if (d.terminal) buttons.appendChild(twice(t('Quitar terminal'), t('¿Quitar la terminal?'), t('Quitando…'), 'terminal', { device: d.id }));
+      buttons.appendChild(twice(t('Quitar'), t('¿Quitar el acceso?'), t('Quitando…'), 'revoke', { device: d.id }));
+      row.appendChild(buttons);
       box.appendChild(row);
+      if (!d.ask) return;
+      var ask = make('div', 'm-ask');
+      ask.appendChild(make('p', '', t('{0} pide abrir la terminal: podrá hacer cualquier cosa en este servidor, como root. Permítelo solo si lo pediste tú y si en la app aparece este mismo código:', name)));
+      ask.appendChild(make('p', 'm-code', d.ask));
+      if (d.ask_passcode) ask.appendChild(make('p', '', t('Este teléfono la abrirá también con su código, no solo con Face ID o huella: quien lo tenga y sepa el código podrá entrar.')));
+      ask.appendChild(twice(t('Permitir'), t('¿El código es igual?'), t('Permitiendo…'), 'terminal', { device: d.id, allow: 1, code: d.ask }));
+      ask.appendChild(document.createTextNode(' '));
+      if (!d.terminal) ask.appendChild(twice(t('Rechazar'), t('¿Rechazar?'), t('Rechazando…'), 'terminal', { device: d.id }));
+      box.appendChild(ask);
     });
   }
 
@@ -269,7 +570,7 @@
     el('qr').textContent = '';
     el('link').value = '';
     show('pairing', false);
-    text('pair', 'Enlazar un teléfono');
+    text('pair', t('Enlazar un teléfono'));
   }
 
   function startPairing(code) {
@@ -281,14 +582,14 @@
     el('link').value = code.link;
     show('paired', false);
     show('pairing', true);
-    text('pair', 'Crear otro código');
+    text('pair', t('Crear otro código'));
     clearInterval(timer);
     function step() {
       // Al cerrar la ventana, aaPanel quita estos elementos.
       if (!document.body.contains(root)) return clearInterval(timer);
       var left = Math.max(0, Math.round((end - Date.now()) / 1000));
       if (!left) return stopPairing();
-      text('left', 'Sirve una vez y vence en ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + '.');
+      text('left', t('Sirve una vez y vence en {0}.', Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2)));
       if (tick++ % 3) return;
       call('devices', null, function (list) {
         var added = list.filter(function (d) { return !known[d.id]; })[0];
@@ -296,7 +597,7 @@
         stopPairing();
         state.devices = list;
         render();
-        text('paired', 'Listo, se enlazó: ' + (added.name || 'Teléfono') + '.');
+        text('paired', t('Listo, se enlazó: {0}.', added.name || t('Teléfono')));
         show('paired', true);
       }, function () {});
     }
@@ -304,23 +605,23 @@
     timer = setInterval(step, 1000);
   }
 
-  el('repair').onclick = function () { work(this, 'Reparando…', 'repair', null, function () { load(true); }); };
+  el('repair').onclick = function () { work(this, t('Reparando…'), 'repair', null, function () { load(true); }); };
   el('retarget').onclick = function () {
-    if (this.textContent !== '¿Cambiar de panel?') { this.textContent = '¿Cambiar de panel?'; return; }
-    work(this, 'Cambiando…', 'retarget', null, function () { text('retarget', 'Usar con este aaPanel'); load(true); });
+    if (this.textContent !== t('¿Cambiar de panel?')) { this.textContent = t('¿Cambiar de panel?'); return; }
+    work(this, t('Cambiando…'), 'retarget', null, function () { text('retarget', t('Usar con este aaPanel')); load(true); });
   };
-  el('open-api').onclick = function () { work(this, 'Encendiendo…', 'enable_api', null, function (api) { state.api = api; render(); }); };
-  el('option').onchange = function () { text('add-route', 'Agregar la ruta'); };
+  el('open-api').onclick = function () { work(this, t('Encendiendo…'), 'enable_api', null, function (api) { state.api = api; render(); }); };
+  el('option').onchange = function () { text('add-route', t('Agregar la ruta')); };
   el('add-route').onclick = function () {
-    if (this.textContent !== '¿Reiniciar cloudflared?') { this.textContent = '¿Reiniciar cloudflared?'; return; }
-    this.textContent = 'Agregar la ruta';
-    work(this, 'Agregando…', 'add_route', { host: el('option').value }, function () { load(true); }, 240000);
+    if (this.textContent !== t('¿Reiniciar cloudflared?')) { this.textContent = t('¿Reiniciar cloudflared?'); return; }
+    this.textContent = t('Agregar la ruta');
+    work(this, t('Agregando…'), 'add_route', { host: el('option').value }, function () { load(true); }, 240000);
   };
   el('save').onclick = function () {
-    work(this, 'Guardando…', 'set_host', { host: el('host').value }, function (host) { el('host').value = state.host = host; checkTunnel(); });
+    work(this, t('Guardando…'), 'set_host', { host: el('host').value }, function (host) { el('host').value = state.host = host; checkTunnel(); });
   };
   el('host').onkeydown = function (e) { if (e.keyCode === 13) el('save').click(); };
-  el('pair').onclick = function () { work(this, 'Creando…', 'pair', null, startPairing); };
+  el('pair').onclick = function () { work(this, t('Creando…'), 'pair', null, startPairing); };
   el('link').onclick = function () { this.select(); };
   load(true);
 })();

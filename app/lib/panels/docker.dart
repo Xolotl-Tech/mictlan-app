@@ -1,3 +1,5 @@
+import '../l10n.dart';
+
 /// Lo que hay en el Docker del servidor. [installed] es falso si no tiene.
 class DockerState {
   const DockerState({this.installed = true, this.containers = const []});
@@ -82,29 +84,33 @@ class DockerContainer {
       final s? => _ago(now.difference(s)),
       null => null,
     };
-    String running(String what) => ago == null ? what : '$what desde hace $ago';
-    String stopped(String what) => ago == null ? what : '$what hace $ago';
+    String running(String what) =>
+        ago == null ? what : tr('{0} desde hace {1}', [what, ago]);
+    String stopped(String what) =>
+        ago == null ? what : tr('{0} hace {1}', [what, ago]);
     return switch (state) {
       'running' => switch (health) {
-        'unhealthy' => running('Corriendo, pero falla su revisión'),
-        'starting' => 'Arrancando',
-        _ => running('Corriendo'),
+        'unhealthy' => running(tr('Corriendo, pero falla su revisión')),
+        'starting' => tr('Arrancando'),
+        _ => running(tr('Corriendo')),
       },
-      'restarting' => 'Se cae y vuelve a arrancar',
-      'paused' => 'En pausa',
-      'created' => 'Sin iniciar',
-      _ when exitCode != 0 => stopped('Detenido con código $exitCode'),
-      _ => stopped('Detenido'),
+      'restarting' => tr('Se cae y vuelve a arrancar'),
+      'paused' => tr('En pausa'),
+      'created' => tr('Sin iniciar'),
+      _ when exitCode != 0 => stopped(
+        tr('Detenido con código {0}', [exitCode]),
+      ),
+      _ => stopped(tr('Detenido')),
     };
   }
 
   static String _ago(Duration d) => d.inMinutes < 1
-      ? 'un momento'
+      ? tr('un momento')
       : d.inHours < 1
       ? '${d.inMinutes} min'
       : d.inDays < 2
       ? '${d.inHours} h'
-      : '${d.inDays} días';
+      : tr('{0} días', [d.inDays]);
 }
 
 class DockerPort {
@@ -124,7 +130,7 @@ class DockerPort {
 
   String get label =>
       '${public == private ? '$public' : '$public:$private'}'
-      '${local ? ' (solo local)' : ''}';
+      '${local ? ' (${tr('solo local')})' : ''}';
 }
 
 enum DockerAction {
@@ -132,21 +138,7 @@ enum DockerAction {
   stop('Detener'),
   restart('Reiniciar');
 
-  const DockerAction(this.label);
-  final String label;
-}
-
-class DockerLogLine {
-  const DockerLogLine(this.text, {this.time});
-
-  factory DockerLogLine.fromJson(Map<String, Object?> j) => DockerLogLine(
-    j['text']! as String,
-    time: switch (j['t']) {
-      final int t => DateTime.fromMillisecondsSinceEpoch(t * 1000),
-      _ => null,
-    },
-  );
-
-  final String text;
-  final DateTime? time;
+  const DockerAction(this._label);
+  final String _label;
+  String get label => tr(_label);
 }
