@@ -22,6 +22,7 @@ ServerAlert alert(
   String? ip,
   String? service,
   int? rule,
+  String? cert,
 }) => ServerAlert(
   id: id,
   time: time ?? DateTime(2026, 1, 2, 3, 4),
@@ -32,6 +33,7 @@ ServerAlert alert(
   ip: ip,
   service: service,
   rule: rule,
+  cert: cert,
 );
 
 /// Devuelve [replies] en orden (un AlertState, o algo que lanzar) y repite el
@@ -97,6 +99,22 @@ class FakeAlerts implements AlertsClient {
   Future<AlertState> rule(int id, String action) async {
     calls.add('$action $id');
     return state;
+  }
+
+  /// Lo que contesta sobre los certificados; se repite el último.
+  List<Object> ssl = [const <SiteCertificate>[]];
+
+  @override
+  Future<List<SiteCertificate>> certificates() async {
+    final r = ssl.length == 1 ? ssl.first : ssl.removeAt(0);
+    if (r is List<SiteCertificate>) return r;
+    throw r;
+  }
+
+  @override
+  Future<List<SiteCertificate>> renewCertificate(String site) {
+    calls.add('renew $site');
+    return certificates();
   }
 
   @override

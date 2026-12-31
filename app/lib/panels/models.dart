@@ -187,10 +187,14 @@ class Site {
     required this.path,
     required this.active,
     this.detail = '',
+    this.sslExpires,
   });
   final String id;
   final String name;
   final String path;
+
+  /// Cuándo vence su certificado, si el panel lo dice.
+  final DateTime? sslExpires;
   final bool active;
   final String detail;
 }

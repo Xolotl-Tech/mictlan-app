@@ -23,13 +23,14 @@ const (
 	kindCPU     = "cpu"
 	kindMemory  = "memory"
 	kindOutage  = "outage"
+	kindSSL     = "ssl"
 	// Estos no se pueden apagar.
 	kindRule    = "rule" // propuesta de Claude
 	kindExposed = "exposed"
 	kindTest    = "test"
 )
 
-var kinds = []string{kindOutage, kindAttack, kindLogin, kindService, kindDisk, kindCPU, kindMemory}
+var kinds = []string{kindOutage, kindAttack, kindLogin, kindService, kindDisk, kindCPU, kindMemory, kindSSL}
 
 const (
 	critical = "critical"
@@ -52,6 +53,7 @@ type Alert struct {
 	IP      string `json:"ip,omitempty"`
 	Service string `json:"service,omitempty"`
 	Rule    int64  `json:"rule,omitempty"`
+	Cert    string `json:"cert,omitempty"` // sitio cuyo certificado se puede renovar
 }
 
 type Settings struct {
@@ -77,13 +79,19 @@ func (s Settings) valid() bool {
 
 // alertState es lo que sobrevive a un reinicio.
 type alertState struct {
-	NextID    int64                `json:"nextId"`
-	Alerts    []Alert              `json:"alerts"`
-	Settings  Settings             `json:"settings"`
-	Services  map[string]bool      `json:"services"` // vistos alguna vez; true si están caídos
-	KnownIPs  map[string]time.Time `json:"knownIps"` // desde las que ya se entró por SSH
-	LastAlive time.Time            `json:"lastAlive"`
-	BootID    string               `json:"bootId"`
+	NextID    int64                 `json:"nextId"`
+	Alerts    []Alert               `json:"alerts"`
+	Settings  Settings              `json:"settings"`
+	Services  map[string]bool       `json:"services"` // vistos alguna vez; true si están caídos
+	KnownIPs  map[string]time.Time  `json:"knownIps"` // desde las que ya se entró por SSH
+	LastAlive time.Time             `json:"lastAlive"`
+	BootID    string                `json:"bootId"`
+	Certs     map[string]certNotice `json:"certs"` // de lo que ya se avisó, por sitio
+}
+
+type certNotice struct {
+	Expires int64 `json:"expires"`
+	Stage   int   `json:"stage"`
 }
 
 type Alerts struct {
@@ -110,6 +118,9 @@ func OpenAlerts(dir string) (*Alerts, error) {
 	}
 	if a.st.Services == nil {
 		a.st.Services = map[string]bool{}
+	}
+	if a.st.Certs == nil {
+		a.st.Certs = map[string]certNotice{}
 	}
 	if a.st.KnownIPs == nil {
 		a.st.KnownIPs = map[string]time.Time{}

@@ -299,6 +299,10 @@ class AaPanelClient implements PanelClient {
             'PHP ${s['php_version']}',
           if (s['ssl'] is Map) 'SSL' else 'Sin SSL',
         ].join(' · '),
+        sslExpires: switch (s['ssl']) {
+          {'notAfter': final String date} => DateTime.tryParse(date),
+          _ => null,
+        },
       ),
   ];
 

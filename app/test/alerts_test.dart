@@ -331,6 +331,76 @@ void main() {
     });
 
     final shots = Platform.environment['SHOTS'];
+    SiteCertificate ssl(
+      String site,
+      int days, {
+      CertificateProblem? problem,
+      bool busy = false,
+      String error = '',
+    }) => SiteCertificate(
+      site: site,
+      domains: [site],
+      expires: DateTime.now().add(Duration(days: days, hours: 1)),
+      problem: problem,
+      busy: busy,
+      error: error,
+    );
+
+    testWidgets('renovar un SSL desde Sitios', (t) async {
+      await loadFonts(t);
+      await open(t, alertState([]));
+      const site = 'tienda.ejemplo.com';
+      alerts.ssl = [
+        [ssl(site, 9), ssl('blog.ejemplo.com', 5, problem: .issuer)],
+        [ssl(site, 9, busy: true)],
+        const PanelException('sin red'),
+        [ssl(site, 9, busy: true)],
+        [ssl(site, 89, problem: .early)],
+      ];
+      await tap(t, find.text('Sitios'));
+      expect(find.text('El certificado vence en 9 días'), findsOneWidget);
+      expect(find.textContaining('donde lo sacaste'), findsOneWidget);
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/12-ssl.png'),
+        );
+      }
+      await tap(t, find.text('Renovar SSL'));
+      expect(alerts.calls, isEmpty);
+      await t.tap(find.text('Renovar'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(alerts.calls, ['renew $site']);
+      expect(find.textContaining('Renovando.'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await t.pump(const Duration(seconds: 4));
+      }
+      await t.pumpAndSettle();
+      expect(find.text('Se renovó el SSL de $site.'), findsOneWidget);
+      expect(find.text('El certificado vence en 89 días'), findsOneWidget);
+      expect(find.text('Renovar SSL'), findsNothing);
+    });
+
+    testWidgets('renovar desde la alerta, y por qué falló', (t) async {
+      await open(t, alertState([alert(1, kind: .ssl, cert: 'a.com')]));
+      alerts.ssl = [
+        [ssl('a.com', 9, error: 'No se pudo entrar al sitio.')],
+      ];
+      await tap(t, find.text('Renovar SSL'));
+      await tap(t, find.text('Renovar'));
+      expect(find.text('No se pudo entrar al sitio.'), findsOneWidget);
+      expect(find.text('Renovar SSL'), findsOneWidget);
+    });
+
+    testWidgets('un servidor anterior enseña los sitios igual', (t) async {
+      await open(t, alertState([]));
+      alerts.ssl = [const PanelException('viejo')];
+      await tap(t, find.text('Sitios'));
+      expect(find.text('tienda.ejemplo.com'), findsOneWidget);
+      expect(find.text('Renovar SSL'), findsNothing);
+    });
+
     testWidgets('capturas', (t) async {
       await loadFonts(t);
       debugDisableShadows = false;

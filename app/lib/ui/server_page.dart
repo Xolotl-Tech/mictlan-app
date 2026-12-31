@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_lock.dart';
+import '../data/guarded.dart';
 import '../data/phone_alerts.dart';
 import '../data/server_store.dart';
 import '../main.dart';
@@ -10,6 +12,7 @@ import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
 import 'alerts_page.dart';
+import 'certificates.dart';
 import 'server_form_page.dart';
 import 'widgets.dart';
 
@@ -21,6 +24,7 @@ class ServerPage extends StatefulWidget {
     required this.createClient,
     this.connectAlerts = AlertsClient.new,
     this.phone,
+    this.lock,
     this.showAlerts = false,
   });
   final ServerStore store;
@@ -28,6 +32,7 @@ class ServerPage extends StatefulWidget {
   final ClientFactory createClient;
   final AlertsClient Function(ServerConfig) connectAlerts;
   final PhoneAlerts? phone;
+  final AppLock? lock;
 
   /// Abre directo en las alertas, por ejemplo desde una notificación.
   final bool showAlerts;
@@ -38,12 +43,26 @@ class ServerPage extends StatefulWidget {
 
 class _ServerPageState extends State<ServerPage> {
   late ServerConfig _server = widget.server;
-  late PanelClient _client = widget.createClient(_server);
+  late PanelClient _client = _connect(_server);
   late AlertsClient? _alerts = _connectAlerts();
   late int _tab = widget.showAlerts ? 4 : 0;
 
-  AlertsClient? _connectAlerts() =>
-      _server.link == null ? null : widget.connectAlerts(_server);
+  PanelClient _connect(ServerConfig s) {
+    final client = widget.createClient(s);
+    return switch (widget.lock) {
+      final lock? => GuardedPanel(client, lock.verify),
+      null => client,
+    };
+  }
+
+  AlertsClient? _connectAlerts() {
+    if (_server.link == null) return null;
+    final alerts = widget.connectAlerts(_server);
+    return switch (widget.lock) {
+      final lock? => GuardedAlerts(alerts, lock.verify),
+      null => alerts,
+    };
+  }
 
   @override
   void dispose() {
@@ -57,7 +76,7 @@ class _ServerPageState extends State<ServerPage> {
     _alerts?.close();
     setState(() {
       _server = server;
-      _client = widget.createClient(server);
+      _client = _connect(server);
       _alerts = _connectAlerts();
     });
   }
@@ -110,6 +129,14 @@ class _ServerPageState extends State<ServerPage> {
         done: 'El servidor se está reiniciando.',
       );
     }
+  }
+
+  /// Los certificados son un extra: sin ellos, los sitios se ven igual.
+  Future<(List<Site>, List<SiteCertificate>)> _sites() async {
+    final certificates = _alerts?.certificates().catchError(
+      (_) => const <SiteCertificate>[],
+    );
+    return (await _client.sites(), await certificates ?? const []);
   }
 
   Future<void> _trust(UntrustedCertificate e) async {
@@ -195,11 +222,12 @@ class _ServerPageState extends State<ServerPage> {
           onUntrusted: _trust,
           builder: (_, list, reload) => _Services(_client, list, reload),
         ),
-        2 => Loader<List<Site>>(
+        2 => Loader<(List<Site>, List<SiteCertificate>)>(
           key: key,
-          load: () => _client.sites(),
+          load: _sites,
           onUntrusted: _trust,
-          builder: (_, list, reload) => _Sites(_client, list, reload),
+          builder: (_, data, reload) =>
+              _Sites(_client, data.$1, data.$2, _alerts, reload),
         ),
         4 when _alerts == null => MessageView(
           icon: Icons.notifications_off_outlined,
@@ -548,10 +576,28 @@ class _Services extends StatelessWidget {
 }
 
 class _Sites extends StatelessWidget {
-  const _Sites(this.client, this.list, this.reload);
+  const _Sites(
+    this.client,
+    this.list,
+    this.certificates,
+    this.alerts,
+    this.reload,
+  );
   final PanelClient client;
   final List<Site> list;
+  final List<SiteCertificate> certificates;
+  final AlertsClient? alerts;
   final Future<void> Function() reload;
+
+  SiteCertificate? _certificate(Site s) {
+    for (final c in certificates) {
+      if (c.site == s.name) return c;
+    }
+    for (final c in certificates) {
+      if (c.domains.contains(s.name)) return c;
+    }
+    return null;
+  }
 
   Future<void> _toggle(BuildContext context, Site s, bool active) async {
     if (!active) {
@@ -589,6 +635,10 @@ class _Sites extends StatelessWidget {
               Text(s.path, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
               StatusLabel(ok: s.active, text: s.active ? 'Activo' : 'En pausa'),
+              if (_certificate(s) case final c?)
+                CertificateStatus(c, client: alerts!, reload: reload)
+              else if (s.sslExpires case final date?)
+                ExpiryLabel(date),
             ],
           ),
           trailing: client.canToggleSites

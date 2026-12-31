@@ -55,7 +55,7 @@ Quitar todo: `sudo systemctl disable --now mictlan` y borra la ruta.
 ## Alertas
 
 Mictlan vigila el servidor y se lo cuenta a la app: servicios que se detienen,
-disco, CPU y memoria, cortes de internet, contraseñas fallidas y accesos nuevos
+disco, CPU y memoria, certificados por vencer, cortes de internet, contraseñas fallidas y accesos nuevos
 por SSH, contraseñas fallidas en aaPanel, bloqueos de fail2ban y tráfico raro en
 los sitios. No depende de que el panel funcione.
 
@@ -74,6 +74,20 @@ en el registro como `mictlan-…`.
 Un archivo expuesto es una alerta urgente aparte. Basta con que lo pidan una vez,
 y no se puede apagar. Solo se comprueba lo que un bot pide: no es una revisión
 completa del sitio.
+
+### Certificados SSL
+
+Cada hora lee los certificados que Nginx y Apache tienen configurados. Avisa a
+los 14 días de vencer, a los 3 y al vencer; antes en proporción si el
+certificado dura menos de tres meses. No cuenta los autofirmados.
+
+Los de Let's Encrypt que administra aaPanel se renuevan desde la app cuando
+faltan 30 días o menos. Mictlan se lo pide a aaPanel y comprueba que el sitio
+quede con el certificado nuevo. Cada intento fallido puede aplazar dos días la
+renovación automática de aaPanel 6.8. Los demás se renuevan donde se sacaron.
+
+Si el sitio pasa por Cloudflare, los visitantes ven el certificado de Cloudflare;
+el de aaPanel protege el tramo hasta tu servidor.
 
 ### Reglas de Cloudflare con Claude
 

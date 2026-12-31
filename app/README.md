@@ -14,6 +14,8 @@ Las claves se guardan en el llavero de iOS o cifradas con Android Keystore.
 | Reiniciar el servidor | Sí | No (el agente no lo permite) |
 | Alertas (con Mictlan en el servidor) | Sí | Sí |
 | Reglas de Cloudflare propuestas por Claude (con Mictlan en el servidor) | Sí | Sí |
+| Ver cuándo vence cada SSL (con Mictlan en el servidor) | Sí | Sí |
+| Renovar un SSL de Let's Encrypt (con Mictlan en el servidor) | Sí | No (lo hace certbot) |
 | Bloquear una IP | Sí | Sí, en SSH (con fail2ban activo) |
 
 ## Conectar aaPanel
@@ -39,6 +41,14 @@ Con [Mictlan en el servidor](../server/README.md), activa "Acceso remoto" al agr
 servidor y escanea el QR del [plugin Mictlan](../aapanel-plugin/README.md), o pega
 el código que da `mictlan pair`. Con aaPanel no hace falta la clave de API: la
 pone el servidor.
+
+## Protección
+
+La app pide Face ID, huella, rostro o el código del teléfono al abrirla, al
+volver tras más de un minuto y antes de cada cambio en un servidor. Consultar no
+lo pide otra vez, y los avisos llegan igual. Se apaga en Ajustes, en la pantalla
+de servidores. En el selector de apps no se ve el contenido; en Android 12 y
+anteriores puede verse la última pantalla.
 
 ## Alertas
 

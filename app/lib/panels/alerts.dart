@@ -10,6 +10,7 @@ enum AlertKind {
   disk('Disco', 'Se está llenando'),
   cpu('CPU', 'Pasa varios minutos muy alta'),
   memory('Memoria', 'Pasa varios minutos casi llena'),
+  ssl('SSL', 'El certificado de un sitio está por vencer'),
 
   /// Pruebas, y tipos que un servidor más nuevo conozca y esta app no.
   other('Otras', '');
@@ -40,6 +41,7 @@ class ServerAlert {
     this.ip,
     this.service,
     this.rule,
+    this.cert,
   });
 
   final int id;
@@ -56,6 +58,9 @@ class ServerAlert {
   /// Id de la [RuleProposal] de la que habla.
   final int? rule;
 
+  /// Sitio cuyo certificado se puede renovar.
+  final String? cert;
+
   factory ServerAlert.fromJson(Map<String, dynamic> j) => ServerAlert(
     id: j['id'] as int,
     time: DateTime.parse(j['time'] as String).toLocal(),
@@ -66,6 +71,7 @@ class ServerAlert {
     ip: j['ip'] as String?,
     service: j['service'] as String?,
     rule: j['rule'] as int?,
+    cert: j['cert'] as String?,
   );
 }
 
@@ -107,6 +113,51 @@ class AlertSettings {
     disk: j['disk'] as int,
     cpu: j['cpu'] as int,
     memory: j['memory'] as int,
+  );
+}
+
+/// Por qué un certificado no se renueva desde la app.
+enum CertificateProblem {
+  issuer('No es de Let’s Encrypt: se renueva donde lo sacaste.'),
+  panel('Lo renueva certbot en el servidor, no la app.'),
+  early('');
+
+  const CertificateProblem(this.text);
+  final String text;
+
+  static CertificateProblem? parse(Object? v) =>
+      v == null ? null : values.asNameMap()[v] ?? issuer;
+}
+
+/// Certificado SSL que sirve un sitio.
+class SiteCertificate {
+  const SiteCertificate({
+    required this.site,
+    required this.domains,
+    required this.expires,
+    this.problem,
+    this.busy = false,
+    this.error = '',
+  });
+
+  final String site;
+  final List<String> domains;
+  final DateTime expires;
+
+  /// Nulo si se puede renovar.
+  final CertificateProblem? problem;
+  final bool busy;
+
+  /// Por qué falló la última renovación.
+  final String error;
+
+  factory SiteCertificate.fromJson(Map<String, dynamic> j) => SiteCertificate(
+    site: j['site'] as String,
+    domains: (j['domains'] as List).cast(),
+    expires: DateTime.parse(j['notAfter'] as String),
+    problem: CertificateProblem.parse(j['problem']),
+    busy: j['busy'] == true,
+    error: j['error'] as String? ?? '',
   );
 }
 
@@ -245,10 +296,12 @@ class AlertsClient {
   AlertsClient(ServerConfig config)
     : assert(config.link != null),
       _http = PanelHttp(config),
-      _base = config.link!.path('alerts/');
+      _base = config.link!.path('alerts/'),
+      _sslBase = config.link!.path('ssl/');
 
   final PanelHttp _http;
   final String _base;
+  final String _sslBase;
 
   void close() => _http.close();
 
@@ -291,6 +344,33 @@ class AlertsClient {
   /// [action] es `apply`, `undo` o `dismiss`.
   Future<AlertState> rule(int id, String action) =>
       _call('POST', 'rules/$id/$action', timeout: const Duration(seconds: 70));
+
+  Future<List<SiteCertificate>> certificates() => _ssl('GET', '');
+
+  /// Solo la empieza: tarda minutos y sigue aunque se cierre la app. Cómo va
+  /// se ve en [certificates].
+  Future<List<SiteCertificate>> renewCertificate(String site) =>
+      _ssl('POST', 'renew', json: {'site': site});
+
+  Future<List<SiteCertificate>> _ssl(
+    String method,
+    String path, {
+    Object? json,
+  }) async {
+    final body = (await _http.send(method, '$_sslBase$path', json: json)).json;
+    if (body is Map) {
+      if (body['certificates'] case final List list) {
+        return [
+          for (final c in list) SiteCertificate.fromJson((c as Map).cast()),
+        ];
+      }
+      if (body['error'] case final String error) throw PanelException(error);
+    }
+    throw const PanelException(
+      'Este servidor todavía no revisa los certificados. Actualiza Mictlan '
+      'en él.',
+    );
+  }
 
   Future<AlertState> _call(
     String method,

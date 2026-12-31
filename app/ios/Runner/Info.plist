@@ -57,6 +57,8 @@
 	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Para que solo tú puedas abrir tus servidores.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Para escanear el código QR que enlaza tu servidor.</string>
 	<key>UILaunchStoryboardName</key>

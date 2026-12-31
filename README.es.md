@@ -22,6 +22,10 @@ encontró algo.
   certificado. Cloudflare transporta el tráfico, pero no puede leerlo. Sí ve
   direcciones IP, horarios y volumen.
 - Las alertas siguen funcionando aunque el panel se caiga.
+- La app pide Face ID, huella, rostro o el código del teléfono al abrirla y
+  antes de cada cambio en el servidor.
+- Avisa antes de que venza el SSL de un sitio y, si es de Let's Encrypt en
+  aaPanel, lo renueva con un botón.
 
 ## Qué necesitas
 

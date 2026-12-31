@@ -68,6 +68,7 @@ func RunMonitor(ctx context.Context, a *Alerts, scanned func(scanReport)) {
 		}
 	}()
 	go followAaPanel(ctx, events)
+	go watchCertificates(ctx, events)
 	samples := make(chan sample)
 	go func() {
 		var prev cpuTimes

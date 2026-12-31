@@ -2,7 +2,7 @@
   "title": "Mictlan",
   "name": "mictlan",
   "ps": "Administra este panel desde el teléfono con la app Mictlan, sin IP pública ni terminal.",
-  "versions": "2.1.1",
+  "versions": "2.2.0",
   "checks": "/www/server/panel/plugin/mictlan",
   "author": "Xolotl Tech",
   "home": "https://xolotl.tech"

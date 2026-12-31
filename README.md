@@ -22,6 +22,10 @@ found anything.
   accepts only that certificate. Cloudflare carries the traffic but cannot read
   it. It does see IP addresses, times and volume.
 - Alerts keep working when the panel is down.
+- The app asks for Face ID, a fingerprint, face or the phone's passcode when it
+  opens and before every change to the server.
+- It warns you before a site's SSL certificate expires. If aaPanel got it from
+  Let's Encrypt, a button renews it.
 
 ## What you need
 

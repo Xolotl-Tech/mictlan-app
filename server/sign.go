@@ -65,6 +65,12 @@ func (dir aaPanel) token() (token, problem string) {
 	return c.Token, ""
 }
 
+func signature(token string) string {
+	now := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	sum := md5.Sum([]byte(now + token))
+	return fmt.Sprintf("&request_time=%s&request_token=%s", now, hex.EncodeToString(sum[:]))
+}
+
 // signed agrega la firma al final del formulario. Va ahí y no en la dirección
 // porque aaPanel guarda las direcciones en su registro y una firma no caduca.
 func signed(dir aaPanel, target *url.URL, h http.Handler) http.Handler {
@@ -88,9 +94,7 @@ func signed(dir aaPanel, target *url.URL, h http.Handler) http.Handler {
 			linkError(w, http.StatusConflict, problem)
 			return
 		}
-		now := strconv.FormatInt(time.Now().UnixMilli(), 10)
-		sum := md5.Sum([]byte(now + token))
-		tail := fmt.Sprintf("&request_time=%s&request_token=%s", now, hex.EncodeToString(sum[:]))
+		tail := signature(token)
 		body := r.Body
 		r.Body = struct {
 			io.Reader

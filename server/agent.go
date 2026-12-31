@@ -265,6 +265,7 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 	if cfg.Alerts != nil {
 		mux.Handle("/_mictlan/alerts/", paired(alertsHandler(cfg.Alerts, cfg.Notifier, cfg.Rules)))
 	}
+	mux.Handle("/_mictlan/ssl/", paired(newRenewer(cfg.Panel, u, transport, cfg.Alerts).handler()))
 	mux.Handle("/", paired(signed(cfg.Panel, u, proxy)))
 	return oldNames(mux), nil
 }

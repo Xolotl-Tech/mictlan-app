@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_lock.dart';
 import '../data/phone_alerts.dart';
 import '../data/server_store.dart';
 import '../main.dart';
@@ -8,6 +9,7 @@ import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
 import 'server_form_page.dart';
 import 'server_page.dart';
+import 'settings_page.dart';
 import 'widgets.dart';
 
 class HomePage extends StatefulWidget {
@@ -16,10 +18,12 @@ class HomePage extends StatefulWidget {
     required this.store,
     required this.createClient,
     this.phone,
+    this.lock,
   });
   final ServerStore store;
   final ClientFactory createClient;
   final PhoneAlerts? phone;
+  final AppLock? lock;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -92,6 +96,7 @@ class _HomePageState extends State<HomePage> {
           server: server,
           createClient: widget.createClient,
           phone: widget.phone,
+          lock: widget.lock,
           showAlerts: showAlerts,
         ),
       ),
@@ -109,10 +114,13 @@ class _HomePageState extends State<HomePage> {
           title: const Text('Servidores'),
           actions: [
             IconButton(
-              tooltip: 'Licencias',
-              icon: const Icon(Icons.info_outline),
-              onPressed: () =>
-                  showLicensePage(context: context, applicationName: 'Mictlan'),
+              tooltip: 'Ajustes',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SettingsPage(lock: widget.lock),
+                ),
+              ),
             ),
           ],
         ),

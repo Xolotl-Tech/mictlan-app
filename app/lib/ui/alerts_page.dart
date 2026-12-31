@@ -5,6 +5,7 @@ import '../panels/alerts.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
+import 'certificates.dart';
 import 'rules_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -74,6 +75,8 @@ class AlertsList extends StatelessWidget {
           child: _AlertCard(
             a,
             client,
+            alerts: alerts,
+            reload: reload,
             extra: switch (_proposal(a.rule)) {
               final p? => RuleDetails(p, alerts, reload),
               null => null,
@@ -99,8 +102,16 @@ Future<void> enablePhoneAlerts(BuildContext context, PhoneAlerts phone) async {
 }
 
 class _AlertCard extends StatelessWidget {
-  const _AlertCard(this.alert, this.client, {this.extra});
+  const _AlertCard(
+    this.alert,
+    this.client, {
+    required this.alerts,
+    required this.reload,
+    this.extra,
+  });
   final ServerAlert alert;
+  final AlertsClient alerts;
+  final Future<void> Function() reload;
   final PanelClient client;
 
   /// Sustituye al texto de la alerta.
@@ -188,6 +199,15 @@ class _AlertCard extends StatelessWidget {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  if (alert.cert case final site?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: RenewCertificate(
+                        client: alerts,
+                        site: site,
+                        onDone: reload,
+                      ),
+                    ),
                   if (alert.service != null || alert.ip != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
