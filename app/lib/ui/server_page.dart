@@ -13,6 +13,7 @@ import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
 import 'alerts_page.dart';
 import 'certificates.dart';
+import 'docker_page.dart';
 import 'history_page.dart';
 import 'server_form_page.dart';
 import 'widgets.dart';
@@ -135,15 +136,20 @@ class _ServerPageState extends State<ServerPage> {
   Future<void> _push(Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-  void _openHistory() => _push(
+  /// [page] vive en Mictlan: sin él en el servidor, explica qué falta.
+  void _openExtra(
+    String title,
+    String need,
+    Widget Function(AlertsClient) page,
+  ) => _push(
     _alerts == null
         ? Scaffold(
-            appBar: AppBar(title: const Text('Gráficas')),
+            appBar: AppBar(title: Text(title)),
             body: MessageView(
-              icon: Icons.show_chart,
+              icon: Icons.dns_outlined,
               text:
-                  'Las gráficas necesitan Mictlan en el servidor. Instálalo y '
-                  'activa Acceso remoto en esta conexión.',
+                  '$need Mictlan en el servidor. Instálalo y activa Acceso '
+                  'remoto en esta conexión.',
               actionLabel: 'Editar conexión',
               onAction: () {
                 Navigator.of(context).pop();
@@ -151,18 +157,32 @@ class _ServerPageState extends State<ServerPage> {
               },
             ),
           )
-        : HistoryPage(client: _alerts!),
+        : page(_alerts!),
   );
+
+  void _openHistory() => _openExtra(
+    'Gráficas',
+    'Las gráficas necesitan',
+    (client) => HistoryPage(client: client),
+  );
+
+  void _openDocker() => _openExtra(
+    'Docker',
+    'Para ver Docker hace falta',
+    (client) => DockerPage(client: client, onUntrusted: _trustAndLeave),
+  );
+
+  Future<void> _trustAndLeave(UntrustedCertificate e) async {
+    Navigator.of(context).popUntil((r) => r == ModalRoute.of(context));
+    await _trust(e);
+  }
 
   void _openDatabases() => _push(
     Scaffold(
       appBar: AppBar(title: const Text('Bases de datos')),
       body: Loader<List<PanelDatabase>>(
         load: () => _client.databases(),
-        onUntrusted: (e) async {
-          Navigator.of(context).pop();
-          await _trust(e);
-        },
+        onUntrusted: _trustAndLeave,
         builder: (_, list, reload) => _Databases(_client, list, reload),
       ),
     ),
@@ -288,7 +308,11 @@ class _ServerPageState extends State<ServerPage> {
             reload: reload,
           ),
         ),
-        _ => _More(history: _openHistory, databases: _openDatabases),
+        _ => _More(
+          history: _openHistory,
+          docker: _openDocker,
+          databases: _openDatabases,
+        ),
       },
     );
   }
@@ -698,8 +722,13 @@ class _Sites extends StatelessWidget {
 
 /// Lo que no cabe en la barra de abajo.
 class _More extends StatelessWidget {
-  const _More({required this.history, required this.databases});
+  const _More({
+    required this.history,
+    required this.docker,
+    required this.databases,
+  });
   final VoidCallback history;
+  final VoidCallback docker;
   final VoidCallback databases;
 
   @override
@@ -708,6 +737,12 @@ class _More extends StatelessWidget {
     children: [
       for (final (icon, title, detail, open) in [
         (Icons.show_chart, 'Gráficas', 'CPU, memoria, disco y red', history),
+        (
+          Icons.widgets_outlined,
+          'Docker',
+          'Contenedores y sus registros',
+          docker,
+        ),
         (Icons.storage, 'Bases de datos', 'Verlas y respaldarlas', databases),
       ])
         Padding(

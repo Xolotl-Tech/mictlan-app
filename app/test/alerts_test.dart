@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mictlan/data/alert_watch.dart';
 import 'package:mictlan/data/server_store.dart';
 import 'package:mictlan/panels/alerts.dart';
+import 'package:mictlan/panels/docker.dart';
 import 'package:mictlan/panels/history.dart';
 import 'package:mictlan/panels/link.dart';
 import 'package:mictlan/panels/models.dart';
@@ -437,6 +438,100 @@ void main() {
       await tap(t, find.text('Bases de datos'));
       await tap(t, find.text('Respaldar'));
       expect(panel.calls, ['backup 1']);
+    });
+
+    testWidgets('contenedores: ver, reiniciar y leer registros', (t) async {
+      await loadFonts(t);
+      await open(t, alertState([]));
+      await tap(t, find.text('Más'));
+      await tap(t, find.text('Docker'));
+      expect(find.text('Este servidor no tiene Docker.'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      final now = DateTime.now();
+      alerts.containers = DockerState(
+        containers: [
+          DockerContainer(
+            id: 'a',
+            name: 'respaldo',
+            image: 'alpine:3',
+            state: 'exited',
+            since: now.subtract(const Duration(hours: 5)),
+          ),
+          DockerContainer(
+            id: 'd',
+            name: 'tunel',
+            image: 'cloudflare/cloudflared:latest',
+            state: 'running',
+            since: now.subtract(const Duration(days: 12)),
+          ),
+          DockerContainer(
+            id: 'b',
+            name: 'tienda-web-1',
+            image: 'nginx:1.29@sha256:abc',
+            state: 'running',
+            health: 'healthy',
+            project: 'tienda',
+            since: now.subtract(const Duration(hours: 3, minutes: 5)),
+            ports: const [
+              DockerPort(8080, 80),
+              DockerPort(9000, 9000, local: true),
+            ],
+          ),
+          const DockerContainer(
+            id: 'c',
+            name: 'tienda-worker-1',
+            image: 'tienda/worker:2.4',
+            state: 'restarting',
+            project: 'tienda',
+          ),
+        ],
+      );
+      alerts.logs = [
+        for (var i = 0; i < 60; i++)
+          DockerLogLine(
+            i % 9 == 4
+                ? '[warn] upstream tardó 2.31 s en contestar'
+                : '172.18.0.1 "GET /producto/${100 + i} HTTP/1.1" 200 5316',
+            time: DateTime(2026, 1, 2, 17, 58, i),
+          ),
+      ];
+      await tap(t, find.text('Docker'));
+      expect(find.text('Corriendo desde hace 3 h'), findsOneWidget);
+      expect(find.text('Detenido hace 5 h'), findsOneWidget);
+      expect(find.text('Se cae y vuelve a arrancar'), findsOneWidget);
+      expect(find.text('nginx:1.29'), findsOneWidget);
+      expect(find.text('Puertos 8080:80, 9000 (solo local)'), findsOneWidget);
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/17-docker.png'),
+        );
+      }
+      await tap(t, find.text('tienda-web-1'));
+      expect(find.textContaining('/producto/159'), findsOneWidget);
+      expect(find.text('Iniciar'), findsNothing);
+      if (shots != null) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('$shots/18-contenedor.png'),
+        );
+      }
+      await tap(t, find.text('Reiniciar'));
+      expect(alerts.calls, isEmpty);
+      await tap(t, find.widgetWithText(FilledButton, 'Reiniciar').last);
+      expect(alerts.calls, ['docker restart b']);
+      await t.pageBack();
+      await t.pumpAndSettle();
+
+      // Un túnel en Docker avisa de que la app se queda fuera.
+      alerts.logs = const PanelException('Docker no los puede leer.');
+      await tap(t, find.text('tunel'));
+      expect(find.text('Docker no los puede leer.'), findsOneWidget);
+      await tap(t, find.text('Detener'));
+      expect(find.textContaining('túnel de Cloudflare'), findsOneWidget);
+      await tap(t, find.text('Cancelar'));
+      expect(alerts.calls, hasLength(1));
     });
 
     test('ejes redondos', () {

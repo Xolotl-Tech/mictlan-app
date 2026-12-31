@@ -10,6 +10,7 @@ import 'package:mictlan/data/guarded.dart';
 import 'package:mictlan/data/server_store.dart';
 import 'package:mictlan/main.dart';
 import 'package:mictlan/panels/alerts.dart';
+import 'package:mictlan/panels/docker.dart';
 import 'package:mictlan/panels/models.dart';
 
 import 'support/fake_alerts.dart';
@@ -289,6 +290,8 @@ void main() {
     await alerts.fetch();
     await alerts.certificates();
     await alerts.test('app');
+    await alerts.docker();
+    await alerts.dockerLogs('x');
     expect(asked, 0);
     for (final change in [
       () => panel.controlService(service, ServiceAction.stop),
@@ -301,6 +304,7 @@ void main() {
       () => alerts.saveRuleKeys(claude: '', cloudflare: ''),
       () => alerts.rule(1, 'apply'),
       () => alerts.renewCertificate('x'),
+      () => alerts.dockerControl('x', DockerAction.stop),
     ]) {
       final before = asked;
       await change();

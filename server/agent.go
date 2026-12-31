@@ -270,6 +270,7 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 	if cfg.History != nil {
 		mux.Handle("/_mictlan/metrics/", paired(cfg.History.handler()))
 	}
+	mux.Handle("/_mictlan/docker/", paired(newDocker("/var/run/docker.sock").handler()))
 	mux.Handle("/", paired(signed(cfg.Panel, u, proxy)))
 	return oldNames(mux), nil
 }

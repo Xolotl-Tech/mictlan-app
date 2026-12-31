@@ -1,4 +1,5 @@
 import '../panels/alerts.dart';
+import '../panels/docker.dart';
 import '../panels/history.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
@@ -56,6 +57,10 @@ class GuardedAlerts implements AlertsClient {
   @override
   Future<History> history(HistoryRange range) => _alerts.history(range);
   @override
+  Future<DockerState> docker() => _alerts.docker();
+  @override
+  Future<List<DockerLogLine>> dockerLogs(String id) => _alerts.dockerLogs(id);
+  @override
   Future<List<SiteCertificate>> certificates() => _alerts.certificates();
 
   /// No cambia nada: manda un aviso de prueba a los canales ya guardados.
@@ -80,6 +85,9 @@ class GuardedAlerts implements AlertsClient {
   @override
   Future<AlertState> rule(int id, String action) =>
       _verify(() => _alerts.rule(id, action));
+  @override
+  Future<DockerState> dockerControl(String id, DockerAction action) =>
+      _verify(() => _alerts.dockerControl(id, action));
   @override
   Future<List<SiteCertificate>> renewCertificate(String site) =>
       _verify(() => _alerts.renewCertificate(site));

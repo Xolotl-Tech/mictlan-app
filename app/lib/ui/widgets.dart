@@ -72,17 +72,27 @@ class UsageBar extends StatelessWidget {
 /// Punto de color con texto: el estado nunca depende solo del color.
 class StatusLabel extends StatelessWidget {
   const StatusLabel({super.key, required this.ok, required this.text});
-  final bool ok;
+
+  /// Nulo: ni bien ni mal, por ejemplo algo que ya terminó.
+  final bool? ok;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     final colors = StatusColors.of(context);
-    final color = ok ? colors.ok : colors.bad;
+    final color = switch (ok) {
+      true => colors.ok,
+      false => colors.bad,
+      null => Theme.of(context).colorScheme.onSurfaceVariant,
+    };
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(ok ? Icons.circle : Icons.circle_outlined, size: 10, color: color),
+        Icon(
+          ok == true ? Icons.circle : Icons.circle_outlined,
+          size: 10,
+          color: color,
+        ),
         const SizedBox(width: 6),
         Text(
           text,

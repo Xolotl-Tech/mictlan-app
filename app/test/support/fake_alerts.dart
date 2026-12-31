@@ -1,4 +1,5 @@
 import 'package:mictlan/panels/alerts.dart';
+import 'package:mictlan/panels/docker.dart';
 import 'package:mictlan/panels/history.dart';
 
 AlertState alertState(
@@ -111,6 +112,26 @@ class FakeAlerts implements AlertsClient {
     final r = onHistory!(range);
     if (r is History) return r;
     throw r;
+  }
+
+  DockerState containers = const DockerState(installed: false);
+
+  /// Una lista de líneas, o algo que lanzar.
+  Object logs = const <DockerLogLine>[];
+
+  @override
+  Future<DockerState> docker() async => containers;
+
+  @override
+  Future<List<DockerLogLine>> dockerLogs(String id) async {
+    if (logs case final List<DockerLogLine> l) return l;
+    throw logs;
+  }
+
+  @override
+  Future<DockerState> dockerControl(String id, DockerAction action) async {
+    calls.add('docker ${action.name} $id');
+    return containers;
   }
 
   /// Lo que contesta sobre los certificados; se repite el último.

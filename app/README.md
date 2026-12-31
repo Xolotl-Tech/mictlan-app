@@ -8,6 +8,7 @@ Las claves se guardan en el llavero de iOS o cifradas con Android Keystore.
 |---|---|---|
 | CPU, memoria, disco | Sí | Sí |
 | Gráficas de hasta 30 días (con Mictlan en el servidor) | Sí | Sí |
+| Docker: ver contenedores, iniciarlos, detenerlos y leer registros (con Mictlan en el servidor) | Sí | Sí |
 | Iniciar, detener y reiniciar servicios | Sí | Sí |
 | Ver sitios | Sí | Sí |
 | Pausar y activar sitios | Sí | No (el panel no lo aplica en Nginx) |

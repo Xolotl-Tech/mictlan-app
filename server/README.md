@@ -66,6 +66,14 @@ un mes en promedios de media hora, con el pico de CPU, en `history.json` (menos
 de 200 KB). Lo escribe cada 10 minutos: un corte de luz pierde esos últimos
 minutos. El historial empieza al instalar la 2.3.
 
+### Docker
+
+Si el servidor tiene Docker, un teléfono enlazado puede ver sus contenedores,
+iniciarlos, detenerlos, reiniciarlos y leer las últimas 300 líneas de sus
+registros. El agente habla con `/var/run/docker.sock`. Crear, borrar o ejecutar
+algo dentro de un contenedor no está expuesto. Los registros pueden traer datos
+privados de tus programas: los ve cualquier teléfono enlazado.
+
 ### Escaneos
 
 Muchos bots prueban direcciones como `/.env` en busca de claves. La alerta llega
