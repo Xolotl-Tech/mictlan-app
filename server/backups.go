@@ -49,6 +49,7 @@ type Backups struct {
 
 type backupState struct {
 	URL, Login, Password, User string
+	Made                       bool // Mictlan creó la contraseña, y la borra al terminar
 
 	On        bool
 	Recipient string // parte pública de la llave
@@ -289,7 +290,9 @@ func (s backupState) has(f panelBackup) bool {
 func cloudReason(err error) string {
 	switch {
 	case errors.Is(err, errCloudLogin):
-		return "La nube no aceptó el usuario o la contraseña de aplicación."
+		return "La nube no aceptó el usuario o la contraseña."
+	case errors.Is(err, errCloudMint):
+		return "Esa nube no dejó crear una contraseña de aplicación. Créala tú en Configuración, Seguridad, y escríbela aquí en lugar de la de tu cuenta."
 	case errors.Is(err, errCloudFull):
 		return "No cabe en el espacio que te queda. Guarda menos copias, quita algo de la lista o amplía tu plan."
 	}
@@ -495,7 +498,8 @@ func (b *Backups) reply(w http.ResponseWriter, r *http.Request, key string) {
 	busy, done, back := b.busy, b.done, b.back
 	b.mu.Unlock()
 	out := map[string]any{"on": st.On, "url": st.URL, "login": st.Login, "recipient": st.Recipient, "keep": st.Keep,
-		"used": st.Used, "total": st.Total, "error": st.Error, "busy": busy, "done": done, "items": items, "copies": copies}
+		"used": st.Used, "total": st.Total, "error": st.Error, "busy": busy, "done": done, "items": items, "copies": copies,
+		"exchange": true} // se puede escribir la contraseña de la cuenta
 	if back.Copy != "" {
 		out["restore"] = back
 	}
@@ -537,14 +541,21 @@ func (b *Backups) handler() http.Handler {
 		}
 		base, err := cleanCloudURL(in.URL)
 		if err != nil || in.Login == "" || in.Password == "" {
-			jsonError(w, http.StatusBadRequest, "Revisa los datos: la dirección debe empezar con https://, y hacen falta el usuario y la contraseña de aplicación.")
+			jsonError(w, http.StatusBadRequest, "Revisa los datos: la dirección debe empezar con https://, y hacen falta el usuario y la contraseña.")
 			return
 		}
 		next := backupState{URL: base, Login: strings.TrimSpace(in.Login), Password: strings.TrimSpace(in.Password)}
-		user, used, total, err := b.connect(next).account(r.Context())
+		c := b.connect(next)
+		user, used, total, err := c.account(r.Context())
+		made := false
+		if err == nil {
+			made, err = c.exchange(r.Context(), user)
+		}
 		if err != nil {
 			text := cloudReason(err)
-			if !errors.Is(err, errCloudLogin) {
+			if errors.Is(err, errCloudLogin) {
+				text += " Si usas verificación en dos pasos, crea una contraseña de aplicación en la nube y escríbela aquí."
+			} else if !errors.Is(err, errCloudMint) {
 				text = "No se pudo entrar a " + base + ". Revisa la dirección: tiene que ser la de Pixqui Cloud u otro Nextcloud."
 			}
 			jsonError(w, http.StatusBadGateway, text)
@@ -565,10 +576,13 @@ func (b *Backups) handler() http.Handler {
 			if s.URL != base || s.User != user {
 				s.Copies = nil // siguen en la otra cuenta, fuera de nuestro alcance
 			}
-			s.URL, s.Login, s.Password, s.User = base, next.Login, next.Password, user
+			s.URL, s.Login, s.Password, s.User, s.Made = base, c.login, c.pass, user, made
 			s.Used, s.Total, s.Error, s.Recipient = used, total, "", public
 			s.On = secret == ""
 		})
+		if old.Made && b.snapshot().Password != old.Password {
+			go b.connect(old).revoke(context.Background())
+		}
 		b.wake()
 	})
 	mux.HandleFunc("POST /_mictlan/backups/start", func(w http.ResponseWriter, r *http.Request) {
@@ -603,6 +617,10 @@ func (b *Backups) handler() http.Handler {
 		b.reply(w, r, "")
 	})
 	mux.HandleFunc("POST /_mictlan/backups/stop", func(w http.ResponseWriter, r *http.Request) {
+		old := b.snapshot()
+		if old.Made {
+			go b.connect(old).revoke(context.Background())
+		}
 		save(w, r, "", func(s *backupState) {
 			// Las copias se quedan anotadas por si se vuelve a conectar la cuenta.
 			*s = backupState{Keep: s.Keep, Skip: s.Skip, Copies: s.Copies, URL: s.URL, User: s.User}

@@ -81,6 +81,7 @@ class CloudBackups {
     this.copies = const [],
     this.restore,
     this.key,
+    this.exchange = false,
   });
 
   final bool on;
@@ -104,6 +105,10 @@ class CloudBackups {
   /// La llave para abrir las copias. Solo llega al crearla: el servidor no la
   /// guarda.
   final String? key;
+
+  /// El servidor cambia la contraseña de la cuenta por una de aplicación. Uno
+  /// anterior la guardaría tal cual: a ese no se le debe dar.
+  final bool exchange;
 
   static DateTime _time(Object? v) =>
       DateTime.fromMillisecondsSinceEpoch((v! as int) * 1000);
@@ -151,6 +156,7 @@ class CloudBackups {
       _ => null,
     },
     key: j['key'] as String?,
+    exchange: j['exchange'] == true,
   );
 }
 
@@ -170,7 +176,8 @@ class BackupsClient {
   Future<CloudBackups> fetch() => _call('GET', '');
 
   /// Comprueba la cuenta y, si hace falta, crea la llave. No sube nada hasta
-  /// [start]. [password] es una contraseña de aplicación.
+  /// [start]. [password] puede ser la de la cuenta solo si
+  /// [CloudBackups.exchange]; si no, una de aplicación.
   Future<CloudBackups> connect({
     required String url,
     required String login,

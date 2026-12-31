@@ -97,7 +97,10 @@ local se cifra y se sube a Pixqui Cloud, o a otro Nextcloud con https. Los sube
 uno o dos minutos después de que aaPanel los termina, y borra las copias que
 pasen de las que pediste guardar. Solo borra lo que subió Mictlan.
 
-Se entra con una contraseña de aplicación, no con la de la cuenta. La llave que
+Se entra con el usuario y la contraseña de la cuenta. El servidor la cambia en
+ese momento por una contraseña de aplicación llamada Mictlan, y solo guarda
+esa; la borra al desconectar. Con verificación en dos pasos hay que crear la de
+aplicación a mano y escribirla en lugar de la otra. La llave que
 abre las copias se enseña una vez y el servidor no la guarda. Sin Mictlan se
 abren con [age](https://age-encryption.org):
 

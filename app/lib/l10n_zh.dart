@@ -232,7 +232,6 @@ const chinese = <String, String>{
   'No es la de tu cuenta. En Pixqui Cloud entra a Configuración, Seguridad, y al final crea una contraseña de aplicación que se llame Mictlan.':
       '这不是你的账户密码。请在 Pixqui Cloud 的设置、安全页面底部创建一个名为 Mictlan 的应用密码。',
   'Dirección': '地址',
-  'También sirve la de tu propio Nextcloud.': '也可以使用你自己的 Nextcloud 地址。',
   'Comprobando…': '正在检查…',
   'Conectar': '连接',
   'Guarda esta llave': '保存此密钥',
@@ -594,8 +593,6 @@ const chinese = <String, String>{
   'No se subió {0}.': '{0}未上传。',
   'No se subió el respaldo de {0}': '{0}的备份未上传',
   'Míralo en Más, Copias en la nube.': '请在更多、云端备份中查看。',
-  'La nube no aceptó el usuario o la contraseña de aplicación.':
-      '云端未接受用户名或应用密码。',
   'No cabe en el espacio que te queda. Guarda menos copias, quita algo de la lista o amplía tu plan.':
       '剩余空间不足。请减少保留份数、从列表中移除内容或升级套餐。',
   'La nube respondió con el error {0}.': '云端返回错误 {0}。',
@@ -605,8 +602,6 @@ const chinese = <String, String>{
   'Tu nube está casi llena': '你的云端空间即将用满',
   'Lleva {0} % usado. Cuando se llene, los respaldos nuevos dejarán de subirse.':
       '已使用 {0} %。用满后将停止上传新备份。',
-  'Revisa los datos: la dirección debe empezar con https://, y hacen falta el usuario y la contraseña de aplicación.':
-      '请检查信息：地址必须以 https:// 开头，并需要用户名和应用密码。',
   'No se pudo entrar a {0}. Revisa la dirección: tiene que ser la de Pixqui Cloud u otro Nextcloud.':
       '无法登录 {0}。请检查地址：必须是 Pixqui Cloud 或其他 Nextcloud 的地址。',
   'El servidor no pudo crear la llave.': '服务器无法创建密钥。',
@@ -853,4 +848,17 @@ const chinese = <String, String>{
   'Con Face ID, huella o código': '使用 Face ID、指纹或密码',
   'Cambiaron el rostro, las huellas o el código de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.':
       '此手机的面容、指纹或密码已更改，终端密钥已失效。请重新申请权限。',
+  'Tu servidor la cambia por una que solo sirve para Mictlan, y no guarda la tuya.':
+      '你的服务器会将其换成仅供 Mictlan 使用的密码，不会保存你的密码。',
+  'La de tu propio Nextcloud, con https://': '你自己的 Nextcloud 地址，以 https:// 开头',
+  'Usar Pixqui Cloud': '使用 Pixqui Cloud',
+  'Usar otro Nextcloud': '使用其他 Nextcloud',
+  'La nube no aceptó el usuario o la contraseña.': '云端不接受该用户名或密码。',
+  'Si usas verificación en dos pasos, crea una contraseña de aplicación en la nube y escríbela aquí.':
+      '如果你使用两步验证，请在云端创建应用密码并在此输入。',
+  'Esa nube no dejó crear una contraseña de aplicación.': '该云端不允许创建应用密码。',
+  'Créala tú en Configuración, Seguridad, y escríbela aquí en lugar de la de tu cuenta.':
+      '请在设置、安全中自行创建，并在此输入以代替你的账户密码。',
+  'Revisa los datos: la dirección debe empezar con https://, y hacen falta el usuario y la contraseña.':
+      '请检查信息：地址必须以 https:// 开头，并且需要用户名和密码。',
 };

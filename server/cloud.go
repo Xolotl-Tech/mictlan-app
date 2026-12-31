@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -17,7 +19,7 @@ import (
 
 // cloud guarda archivos en Pixqui Cloud, o en otro Nextcloud, por WebDAV.
 type cloud struct {
-	base  string // https://pixqui.cloud
+	base  string // https://app.pixqui.cloud
 	login string
 	pass  string // contraseña de aplicación
 	user  string // el id con que guarda sus carpetas; puede no ser login
@@ -29,6 +31,7 @@ type cloud struct {
 var (
 	errCloudLogin = errors.New("no aceptó el usuario o la contraseña de aplicación")
 	errCloudFull  = errors.New("no queda espacio")
+	errCloudMint  = errors.New("no dejó crear una contraseña de aplicación")
 	errCloudGone  = errors.New("el archivo ya no está en la nube")
 )
 
@@ -157,6 +160,67 @@ func (c *cloud) account(ctx context.Context) (user string, used, total int64, er
 		total = limit
 	}
 	return out.OCS.Data.ID, used, total, nil
+}
+
+// Las contraseñas de aplicación que crea Nextcloud: a mano, o para una app.
+var appPassword = regexp.MustCompile(`^([A-Za-z0-9]{5}(-[A-Za-z0-9]{5}){4}|[A-Za-z0-9]{72})$`)
+
+// exchange cambia la contraseña de la cuenta por una de aplicación, que solo
+// sirve para Mictlan y se puede quitar en la nube. user es el id de la cuenta. made dice si la creó, o si
+// lo que había ya era una. La de la cuenta no debe guardarse nunca.
+func (c *cloud) exchange(ctx context.Context, user string) (made bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", c.base+"/ocs/v2.php/core/getapppassword?format=json", nil)
+	if err != nil {
+		return false, err
+	}
+	req.SetBasicAuth(c.login, c.pass)
+	req.Header.Set("User-Agent", "Mictlan") // con este nombre sale en la nube
+	req.Header.Set("OCS-APIRequest", "true")
+	res, err := c.hc.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer drain(res)
+	switch {
+	case res.StatusCode == http.StatusUnauthorized:
+		return false, errCloudLogin
+	case res.StatusCode == http.StatusForbidden && appPassword.MatchString(c.pass):
+		return false, nil // con una de aplicación no se puede pedir otra
+	case res.StatusCode == http.StatusForbidden:
+		return false, errCloudMint
+	case res.StatusCode != http.StatusOK:
+		return false, cloudStatus(res.StatusCode)
+	}
+	var out struct {
+		OCS struct{ Data struct{ AppPassword string } }
+	}
+	if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&out) != nil || out.OCS.Data.AppPassword == "" {
+		return false, errors.New("esa dirección no es un Nextcloud")
+	}
+	c.pass = out.OCS.Data.AppPassword
+	if _, _, _, err = c.account(ctx); errors.Is(err, errCloudLogin) && user != c.login {
+		// Quien entró con su correo recibe una que solo sirve con el id.
+		c.login = user
+		_, _, _, err = c.account(ctx)
+	}
+	if err != nil {
+		return true, errCloudMint
+	}
+	return true, nil
+}
+
+// revoke borra en la nube la contraseña de aplicación con que entra.
+func (c *cloud) revoke(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	res, err := c.do(ctx, "DELETE", c.base+"/ocs/v2.php/core/apppassword?format=json", nil, 0, nil)
+	if err != nil {
+		log.Printf("nube: no se borró la contraseña de aplicación: %v", err)
+		return
+	}
+	drain(res)
 }
 
 func (c *cloud) mkdirs(ctx context.Context, dir string) error {

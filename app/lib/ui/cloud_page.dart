@@ -120,9 +120,11 @@ class _Account extends StatefulWidget {
 }
 
 class _AccountState extends State<_Account> {
+  static const _pixqui = 'https://app.pixqui.cloud';
   late final _url = TextEditingController(
-    text: widget.state.url.isEmpty ? 'https://pixqui.cloud' : widget.state.url,
+    text: widget.state.url.isEmpty ? _pixqui : widget.state.url,
   );
+  late bool _other = _url.text != _pixqui;
   late final _login = TextEditingController(text: widget.state.login);
   final _password = TextEditingController();
   bool _busy = false;
@@ -182,22 +184,31 @@ class _AccountState extends State<_Account> {
           enableSuggestions: false,
           onSubmitted: (_) => _connect(),
           decoration: InputDecoration(
-            labelText: tr('Contraseña de aplicación'),
-            helperText: tr(
-              'No es la de tu cuenta. En Pixqui Cloud entra a Configuración, Seguridad, y al final crea una contraseña de aplicación que se llame Mictlan.',
+            labelText: widget.state.exchange
+                ? tr('Contraseña')
+                : tr('Contraseña de aplicación'),
+            helperMaxLines: 6,
+            helperText: widget.state.exchange
+                ? tr(
+                    'Tu servidor la cambia por una que solo sirve para Mictlan, y no guarda la tuya.',
+                  )
+                : tr(
+                    'No es la de tu cuenta. En Pixqui Cloud entra a Configuración, Seguridad, y al final crea una contraseña de aplicación que se llame Mictlan.',
+                  ),
+          ),
+        ),
+        if (_other) ...[
+          const SizedBox(height: 16),
+          TextField(
+            controller: _url,
+            autocorrect: false,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: tr('Dirección'),
+              helperText: tr('La de tu propio Nextcloud, con https://'),
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _url,
-          autocorrect: false,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(
-            labelText: tr('Dirección'),
-            helperText: tr('También sirve la de tu propio Nextcloud.'),
-          ),
-        ),
+        ],
         const SizedBox(height: 20),
         if (_problem != null) ...[
           Text(_problem!, style: TextStyle(color: theme.colorScheme.error)),
@@ -206,6 +217,18 @@ class _AccountState extends State<_Account> {
         FilledButton(
           onPressed: _busy ? null : _connect,
           child: Text(_busy ? tr('Comprobando…') : tr('Conectar')),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  _other = !_other;
+                  _url.text = _other ? '' : _pixqui;
+                }),
+          child: Text(
+            _other ? tr('Usar Pixqui Cloud') : tr('Usar otro Nextcloud'),
+          ),
         ),
       ],
     );

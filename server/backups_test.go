@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"io"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -55,7 +56,7 @@ func TestNewestSkipsEmptyDump(t *testing.T) {
 
 func TestCleanCloudURL(t *testing.T) {
 	for in, want := range map[string]string{
-		"pixqui.cloud": "https://pixqui.cloud", " https://pixqui.cloud/index.php/apps/files/ ": "https://pixqui.cloud",
+		"app.pixqui.cloud": "https://app.pixqui.cloud", " https://app.pixqui.cloud/index.php/apps/files/ ": "https://app.pixqui.cloud",
 		"https://a.mx/nube/apps/dashboard/": "https://a.mx/nube", "http://a.mx": "", "https://u:p@a.mx": "",
 	} {
 		if got, _ := cleanCloudURL(in); got != want {
@@ -129,8 +130,8 @@ func TestBackupsNextcloud(t *testing.T) {
 	write("database/db_tienda_20260101_023000.sql.gz", []byte("uno"), 1)
 	write("database/db_nada_20260101_023000.sql.gz", []byte("no"), 1)
 
-	account := map[string]any{"url": "https://pixqui.cloud", "login": login, "password": "mala"}
-	if out := call("PUT", "account", account); !strings.Contains(out["error"].(string), "contraseña de aplicación") {
+	account := map[string]any{"url": "https://app.pixqui.cloud", "login": login, "password": "mala"}
+	if out := call("PUT", "account", account); !strings.Contains(out["error"].(string), "no aceptó") {
 		t.Fatal(out)
 	}
 	account["password"] = pass
@@ -203,5 +204,98 @@ func TestBackupsNextcloud(t *testing.T) {
 	}
 	if call("POST", "stop", nil)["login"] != "" || strings.Contains(readFile(b.path), pass) {
 		t.Fatal("la contraseña se quedó")
+	}
+}
+
+// La contraseña de la cuenta se cambia por una de aplicación y no se guarda.
+// La nube de mentira se porta como AppPasswordController y Session de Nextcloud.
+func TestCloudExchange(t *testing.T) {
+	minted, forbid := strings.Repeat("Ab1", 24), false
+	manual := "aaaaa-BBBBB-ccccc-DDDDD-12345"
+	gone := make(chan string, 4)
+	mux := http.NewServeMux()
+	auth := func(w http.ResponseWriter, r *http.Request) string {
+		user, pass, _ := r.BasicAuth()
+		mail := user == "ana@ejemplo.com"
+		if pass == "secreta" && (mail || user == "ana") || pass == minted && user == "ana" || pass == manual && user == "ana" {
+			return pass
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+		return ""
+	}
+	mux.HandleFunc("GET /ocs/v2.php/cloud/user", func(w http.ResponseWriter, r *http.Request) {
+		if auth(w, r) != "" {
+			io.WriteString(w, `{"ocs":{"data":{"id":"ana","quota":{"used":5,"quota":100}}}}`)
+		}
+	})
+	mux.HandleFunc("GET /ocs/v2.php/core/getapppassword", func(w http.ResponseWriter, r *http.Request) {
+		switch p := auth(w, r); {
+		case p == "":
+		case p != "secreta" || forbid:
+			w.WriteHeader(http.StatusForbidden)
+		default:
+			io.WriteString(w, `{"ocs":{"data":{"apppassword":"`+minted+`"}}}`)
+		}
+	})
+	mux.HandleFunc("DELETE /ocs/v2.php/core/apppassword", func(w http.ResponseWriter, r *http.Request) {
+		if p := auth(w, r); p != "" {
+			gone <- p
+		}
+	})
+	nube := httptest.NewServer(mux)
+	defer nube.Close()
+	state := t.TempDir()
+	alerts, _ := OpenAlerts(state)
+	b, err := OpenBackups(state, alerts, func(context.Context) string { return state })
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.connect = func(s backupState) *cloud { return newCloud(nube.URL, s.Login, s.Password, s.User) }
+	srv := httptest.NewServer(b.handler())
+	defer srv.Close()
+	call := func(method, path, login, pass string) string {
+		body, _ := json.Marshal(map[string]string{"url": "app.pixqui.cloud", "login": login, "password": pass})
+		req, _ := http.NewRequest(method, srv.URL+"/_mictlan/backups/"+path, bytes.NewReader(body))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		out := map[string]any{}
+		json.NewDecoder(res.Body).Decode(&out)
+		text, _ := out["error"].(string)
+		return text
+	}
+	if e := call("PUT", "account", "ana", "mala"); !strings.Contains(e, "dos pasos") {
+		t.Fatal(e)
+	}
+	forbid = true
+	if e := call("PUT", "account", "ana", "secreta"); !strings.Contains(e, "no dejó crear") || b.snapshot().Password != "" {
+		t.Fatal(e)
+	}
+	forbid = false
+	for _, login := range []string{"ana", "ana@ejemplo.com"} {
+		if e := call("PUT", "account", login, "secreta"); e != "" {
+			t.Fatal(e)
+		}
+		if st := b.snapshot(); st.Password != minted || st.Login != "ana" || !st.Made || strings.Contains(readFile(b.path), "secreta") {
+			t.Fatalf("%+v", st)
+		}
+	}
+	// La que creó Mictlan se borra al dejar de usarla; la de la persona, no.
+	if e := call("PUT", "account", "ana", manual); e != "" {
+		t.Fatal(e)
+	}
+	if p := <-gone; p != minted {
+		t.Fatal(p)
+	}
+	if st := b.snapshot(); st.Password != manual || st.Made {
+		t.Fatalf("%+v", st)
+	}
+	call("POST", "stop", "", "")
+	call("PUT", "account", "ana", "secreta")
+	call("POST", "stop", "", "")
+	if p := <-gone; p != minted || len(gone) != 0 {
+		t.Fatal(p)
 	}
 }

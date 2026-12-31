@@ -231,8 +231,6 @@ const english = <String, String>{
   'Contraseña de aplicación': 'App password',
   'No es la de tu cuenta. En Pixqui Cloud entra a Configuración, Seguridad, y al final crea una contraseña de aplicación que se llame Mictlan.': 'It is not your account\'s password. In Pixqui Cloud go to Settings, Security, and at the bottom create an app password named Mictlan.',
   'Dirección': 'Address',
-  'También sirve la de tu propio Nextcloud.':
-      'Your own Nextcloud\'s address works too.',
   'Comprobando…': 'Checking…',
   'Conectar': 'Connect',
   'Guarda esta llave': 'Save this key',
@@ -603,8 +601,6 @@ const english = <String, String>{
   'No se subió {0}.': '{0} was not uploaded.',
   'No se subió el respaldo de {0}': 'The backup of {0} was not uploaded',
   'Míralo en Más, Copias en la nube.': 'See it in More, Cloud copies.',
-  'La nube no aceptó el usuario o la contraseña de aplicación.':
-      'The cloud did not accept the username or the app password.',
   'No cabe en el espacio que te queda. Guarda menos copias, quita algo de la lista o amplía tu plan.': 'It does not fit in the space you have left. Keep fewer copies, remove something from the list or upgrade your plan.',
   'La nube respondió con el error {0}.': 'The cloud answered with error {0}.',
   'El archivo cambió mientras se subía.':
@@ -614,7 +610,6 @@ const english = <String, String>{
   'Tu nube está casi llena': 'Your cloud is almost full',
   'Lleva {0} % usado. Cuando se llene, los respaldos nuevos dejarán de subirse.':
       'It is {0} % used. When it fills up, new backups will stop uploading.',
-  'Revisa los datos: la dirección debe empezar con https://, y hacen falta el usuario y la contraseña de aplicación.': 'Check the details: the address must start with https://, and the username and app password are needed.',
   'No se pudo entrar a {0}. Revisa la dirección: tiene que ser la de Pixqui Cloud u otro Nextcloud.': 'Could not sign in to {0}. Check the address: it has to be Pixqui Cloud\'s or another Nextcloud\'s.',
   'El servidor no pudo crear la llave.': 'The server could not create the key.',
   'Cambió a dónde van tus respaldos': 'Where your backups go has changed',
@@ -882,4 +877,16 @@ const english = <String, String>{
       'This phone cannot open the terminal with its passcode.',
   'Con Face ID, huella o código': 'With Face ID, fingerprint or passcode',
   'Cambiaron el rostro, las huellas o el código de este teléfono, así que la llave de la terminal dejó de servir. Pide permiso de nuevo.': 'The face, fingerprints or passcode of this phone changed, so the terminal\'s key no longer works. Ask for permission again.',
+  'Tu servidor la cambia por una que solo sirve para Mictlan, y no guarda la tuya.': 'Your server swaps it for one that only works for Mictlan, and does not keep yours.',
+  'La de tu propio Nextcloud, con https://':
+      'Your own Nextcloud\'s, with https://',
+  'Usar Pixqui Cloud': 'Use Pixqui Cloud',
+  'Usar otro Nextcloud': 'Use another Nextcloud',
+  'La nube no aceptó el usuario o la contraseña.':
+      'The cloud did not accept the username or password.',
+  'Si usas verificación en dos pasos, crea una contraseña de aplicación en la nube y escríbela aquí.': 'If you use two-step verification, create an app password in the cloud and type it here.',
+  'Esa nube no dejó crear una contraseña de aplicación.':
+      'That cloud did not allow creating an app password.',
+  'Créala tú en Configuración, Seguridad, y escríbela aquí en lugar de la de tu cuenta.': 'Create it yourself in Settings, Security, and type it here instead of your account\'s.',
+  'Revisa los datos: la dirección debe empezar con https://, y hacen falta el usuario y la contraseña.': 'Check the details: the address must start with https://, and the username and password are needed.',
 };

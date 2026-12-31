@@ -102,6 +102,7 @@ void main() {
       item('site/blog.ejemplo.com', 1900 << 20, skip: true),
     ],
     'copies': <Object>[],
+    'exchange': true,
   };
 
   late FakeBackups server;
@@ -134,7 +135,13 @@ void main() {
   testWidgets('conectar, guardar la llave y empezar', (t) async {
     server = FakeBackups(state());
     await open(t);
+    expect(find.byType(TextField), findsNWidgets(2));
     await shot('24-nube-cuenta');
+    await t.tap(find.text('Usar otro Nextcloud'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsNWidgets(3));
+    await t.tap(find.text('Usar Pixqui Cloud'));
+    await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).at(0), 'chris');
     await t.enterText(find.byType(TextField).at(1), 'mala');
     await t.tap(find.text('Conectar'));
@@ -143,7 +150,7 @@ void main() {
     await t.enterText(find.byType(TextField).at(1), 'buena');
     await t.tap(find.text('Conectar'));
     await t.pumpAndSettle();
-    expect(server.calls, [('https://pixqui.cloud', 'chris', 'buena')]);
+    expect(server.calls, [('https://app.pixqui.cloud', 'chris', 'buena')]);
     expect(find.text('AGE-SECRET-KEY-1NUEVA'), findsOneWidget);
     await shot('25-nube-llave');
     // Sin confirmar que se guardó, no empieza.
@@ -159,6 +166,13 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a un servidor anterior no se le da la de la cuenta', (t) async {
+    server = FakeBackups({...state(), 'exchange': false});
+    await open(t);
+    expect(find.text('Contraseña de aplicación'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('elegir qué se sube y traer una copia', (t) async {
     FlutterSecureStorage.setMockInitialValues({
       'backup_keys': '{"age1nueva":"AGE-SECRET-KEY-1NUEVA"}',
@@ -166,7 +180,7 @@ void main() {
     server = FakeBackups({
       ...state(),
       'on': true,
-      'url': 'https://pixqui.cloud',
+      'url': 'https://app.pixqui.cloud',
       'login': 'chris',
       'recipient': 'age1nueva',
       'copies': [

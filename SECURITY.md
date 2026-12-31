@@ -52,9 +52,10 @@ bounty. Only the latest version gets fixes.
 - Cloud backups are encrypted on the server with age before they are uploaded.
   The server keeps only the public half of the key, so neither the cloud
   provider nor someone who later breaks into the server can read old copies.
-  The cloud account's app password is stored on the server, readable by root:
-  with it someone could delete the copies. File names, sizes and dates are not
-  hidden. Bringing a copy back sends the key to the server for that moment. If
+  Your cloud password passes through the server once, over the pinned link, to be
+  exchanged for an app password, and is not stored. The app password is stored,
+  readable by root: with it someone could delete the copies. File names, sizes
+  and dates are not hidden. Bringing a copy back sends the key to the server for that moment. If
   you lose the key, the copies cannot be opened.
 - aaPanel's IP list is not a strong barrier. Versions 7.65 and 8.3 trust the
   `X-Real-Ip` header, so anyone who can reach the panel's port can pretend to be
@@ -104,9 +105,10 @@ teléfono enlazado a la API de aaPanel ya alcanza para cambiar el servidor.
 
 Las copias en la nube se cifran con age en el servidor antes de subirse. El
 servidor solo guarda la parte pública de la llave: ni la nube ni quien entre
-después al servidor pueden leer las copias anteriores. La contraseña de
-aplicación sí queda en el servidor, y con ella se podrían borrar. Los nombres,
-tamaños y fechas no se ocultan. Al traer una copia, la llave llega al servidor
+después al servidor pueden leer las copias anteriores. La contraseña de tu
+cuenta pasa una vez por el servidor, que la cambia por una de aplicación y no la
+guarda. La de aplicación sí queda en el servidor, y con ella se podrían borrar.
+Los nombres, tamaños y fechas no se ocultan. Al traer una copia, la llave llega al servidor
 en ese momento. Si la pierdes, las copias no se pueden abrir.
 
 La lista de IP de aaPanel no es una barrera fuerte: las versiones 7.65 y 8.3
