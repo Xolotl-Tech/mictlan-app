@@ -135,18 +135,3 @@ enum DockerAction {
   const DockerAction(this.label);
   final String label;
 }
-
-class DockerLogLine {
-  const DockerLogLine(this.text, {this.time});
-
-  factory DockerLogLine.fromJson(Map<String, Object?> j) => DockerLogLine(
-    j['text']! as String,
-    time: switch (j['t']) {
-      final int t => DateTime.fromMillisecondsSinceEpoch(t * 1000),
-      _ => null,
-    },
-  );
-
-  final String text;
-  final DateTime? time;
-}

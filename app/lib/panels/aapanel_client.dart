@@ -91,7 +91,7 @@ class AaPanelClient implements PanelClient {
     final text = plainText(raw);
     // Con el enlace, quien llega al panel es el propio servidor. En la 8.x el
     // texto es otro, pero también termina con la dirección.
-    if (text.endsWith('[127.0.0.1]')) {
+    if (RegExp(r'\[127(\.\d+){3}\]$').hasMatch(text)) {
       return 'aaPanel no deja entrar a Mictlan. En tu panel abre el plugin '
           'Mictlan y toca Permitir a Mictlan, o agrega 127.0.0.1 en Settings, '
           'API interface, IP whitelist.';

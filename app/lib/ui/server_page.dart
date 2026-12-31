@@ -15,7 +15,9 @@ import 'alerts_page.dart';
 import 'certificates.dart';
 import 'docker_page.dart';
 import 'history_page.dart';
+import 'log_view.dart';
 import 'server_form_page.dart';
+import 'tasks_page.dart';
 import 'widgets.dart';
 
 class ServerPage extends StatefulWidget {
@@ -172,6 +174,22 @@ class _ServerPageState extends State<ServerPage> {
     (client) => DockerPage(client: client, onUntrusted: _trustAndLeave),
   );
 
+  void _openTasks() => _openExtra(
+    'Tareas programadas',
+    'Para ver las tareas hace falta',
+    (client) => TasksPage(client: client, onUntrusted: _trustAndLeave),
+  );
+
+  void _openErrors(Site s) => _push(
+    LogPage(
+      title: 'Errores',
+      name: s.name,
+      load: () => _alerts!.siteErrors(s.name),
+      onUntrusted: _trustAndLeave,
+      empty: 'Sin errores en el registro de este sitio.',
+    ),
+  );
+
   Future<void> _trustAndLeave(UntrustedCertificate e) async {
     Navigator.of(context).popUntil((r) => r == ModalRoute.of(context));
     await _trust(e);
@@ -285,7 +303,7 @@ class _ServerPageState extends State<ServerPage> {
           load: _sites,
           onUntrusted: _trust,
           builder: (_, data, reload) =>
-              _Sites(_client, data.$1, data.$2, _alerts, reload),
+              _Sites(_client, data.$1, data.$2, _alerts, reload, _openErrors),
         ),
         3 when _alerts == null => MessageView(
           icon: Icons.notifications_off_outlined,
@@ -311,6 +329,7 @@ class _ServerPageState extends State<ServerPage> {
         _ => _More(
           history: _openHistory,
           docker: _openDocker,
+          tasks: _openTasks,
           databases: _openDatabases,
         ),
       },
@@ -650,12 +669,14 @@ class _Sites extends StatelessWidget {
     this.certificates,
     this.alerts,
     this.reload,
+    this.openErrors,
   );
   final PanelClient client;
   final List<Site> list;
   final List<SiteCertificate> certificates;
   final AlertsClient? alerts;
   final Future<void> Function() reload;
+  final void Function(Site) openErrors;
 
   SiteCertificate? _certificate(Site s) {
     for (final c in certificates) {
@@ -707,6 +728,12 @@ class _Sites extends StatelessWidget {
                 CertificateStatus(c, client: alerts!, reload: reload)
               else if (s.sslExpires case final date?)
                 ExpiryLabel(date),
+              if (alerts != null)
+                TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () => openErrors(s),
+                  child: const Text('Ver errores'),
+                ),
             ],
           ),
           trailing: client.canToggleSites
@@ -725,10 +752,12 @@ class _More extends StatelessWidget {
   const _More({
     required this.history,
     required this.docker,
+    required this.tasks,
     required this.databases,
   });
   final VoidCallback history;
   final VoidCallback docker;
+  final VoidCallback tasks;
   final VoidCallback databases;
 
   @override
@@ -742,6 +771,12 @@ class _More extends StatelessWidget {
           'Docker',
           'Contenedores y sus registros',
           docker,
+        ),
+        (
+          Icons.schedule,
+          'Tareas programadas',
+          'Cuándo corren y su registro',
+          tasks,
         ),
         (Icons.storage, 'Bases de datos', 'Verlas y respaldarlas', databases),
       ])

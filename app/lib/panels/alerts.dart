@@ -1,7 +1,9 @@
 import 'docker.dart';
 import 'history.dart';
+import 'link.dart';
 import 'models.dart';
 import 'panel_http.dart';
+import 'server_logs.dart';
 
 /// Alertas que detecta Mictlan junto al panel.
 enum AlertKind {
@@ -13,6 +15,7 @@ enum AlertKind {
   cpu('CPU', 'Pasa varios minutos muy alta'),
   memory('Memoria', 'Pasa varios minutos casi llena'),
   ssl('SSL', 'El certificado de un sitio está por vencer'),
+  backup('Respaldos', 'Falla uno programado en aaPanel'),
 
   /// Pruebas, y tipos que un servidor más nuevo conozca y esta app no.
   other('Otras', '');
@@ -301,13 +304,13 @@ class AlertsClient {
       _base = config.link!.path('alerts/'),
       _sslBase = config.link!.path('ssl/'),
       _historyPath = config.link!.path('metrics/'),
-      _dockerBase = config.link!.path('docker/');
+      _link = config.link!;
 
   final PanelHttp _http;
   final String _base;
   final String _sslBase;
   final String _historyPath;
-  final String _dockerBase;
+  final PanelLink _link;
 
   void close() => _http.close();
 
@@ -366,34 +369,55 @@ class AlertsClient {
   }
 
   Future<DockerState> docker() async =>
-      DockerState.fromJson(await _docker('GET', '', 'containers'));
+      DockerState.fromJson(await _extra('GET', 'docker/', 'containers'));
 
   /// Detener puede tardar: Docker le da tiempo al programa para cerrar.
   Future<DockerState> dockerControl(String id, DockerAction action) async =>
       DockerState.fromJson(
-        await _docker(
+        await _extra(
           'POST',
-          '$id/${action.name}',
+          'docker/$id/${action.name}',
           'containers',
           timeout: const Duration(seconds: 70),
         ),
       );
 
-  Future<List<DockerLogLine>> dockerLogs(String id) async => [
-    for (final l
-        in (await _docker('GET', '$id/logs', 'lines'))['lines'] as List)
-      DockerLogLine.fromJson((l as Map).cast()),
+  Future<List<LogLine>> dockerLogs(String id) => _lines('docker/$id/logs');
+
+  Future<List<PanelTask>> tasks() async => [
+    for (final t in (await _extra('GET', 'tasks/', 'tasks'))['tasks']! as List)
+      PanelTask.fromJson((t as Map).cast()),
   ];
 
-  Future<Map<String, Object?>> _docker(
+  Future<List<LogLine>> taskLog(String id) =>
+      _lines('tasks/${Uri.encodeComponent(id)}/log');
+
+  /// Lo último que Nginx o Apache anotaron como error de un sitio.
+  Future<List<LogLine>> siteErrors(String site) =>
+      _lines('errors/', query: {'site': site});
+
+  Future<List<LogLine>> _lines(
+    String path, {
+    Map<String, String>? query,
+  }) async => [
+    for (final l
+        in (await _extra('GET', path, 'lines', query: query))['lines']! as List)
+      LogLine.fromJson((l as Map).cast()),
+  ];
+
+  /// Lo que atiende Mictlan además de las alertas. [field] es la lista que
+  /// debe traer: un servidor anterior le pasa la petición al panel.
+  Future<Map<String, Object?>> _extra(
     String method,
     String path,
     String field, {
+    Map<String, String>? query,
     Duration timeout = const Duration(seconds: 25),
   }) async {
     final body = (await _http.send(
       method,
-      '$_dockerBase$path',
+      _link.path(path),
+      query: query,
       timeout: timeout,
     )).json;
     if (body is Map) {
@@ -401,7 +425,8 @@ class AlertsClient {
       if (body['error'] case final String error) throw PanelException(error);
     }
     throw const PanelException(
-      'Este servidor todavía no enseña Docker. Actualiza Mictlan en él.',
+      'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin '
+      'para ver esto.',
     );
   }
 

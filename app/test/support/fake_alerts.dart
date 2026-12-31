@@ -1,6 +1,7 @@
 import 'package:mictlan/panels/alerts.dart';
 import 'package:mictlan/panels/docker.dart';
 import 'package:mictlan/panels/history.dart';
+import 'package:mictlan/panels/server_logs.dart';
 
 AlertState alertState(
   List<ServerAlert> alerts, {
@@ -117,16 +118,25 @@ class FakeAlerts implements AlertsClient {
   DockerState containers = const DockerState(installed: false);
 
   /// Una lista de líneas, o algo que lanzar.
-  Object logs = const <DockerLogLine>[];
+  Object logs = const <LogLine>[];
 
   @override
   Future<DockerState> docker() async => containers;
 
   @override
-  Future<List<DockerLogLine>> dockerLogs(String id) async {
-    if (logs case final List<DockerLogLine> l) return l;
+  Future<List<LogLine>> dockerLogs(String id) async {
+    if (logs case final List<LogLine> l) return l;
     throw logs;
   }
+
+  List<PanelTask> taskList = const [];
+
+  @override
+  Future<List<PanelTask>> tasks() async => taskList;
+  @override
+  Future<List<LogLine>> taskLog(String id) => dockerLogs(id);
+  @override
+  Future<List<LogLine>> siteErrors(String site) => dockerLogs(site);
 
   @override
   Future<DockerState> dockerControl(String id, DockerAction action) async {

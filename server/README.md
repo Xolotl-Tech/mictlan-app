@@ -66,6 +66,16 @@ un mes en promedios de media hora, con el pico de CPU, en `history.json` (menos
 de 200 KB). Lo escribe cada 10 minutos: un corte de luz pierde esos últimos
 minutos. El historial empieza al instalar la 2.3.
 
+### Respaldos, tareas y errores
+
+- **Respaldos de aaPanel:** cada minuto lee lo nuevo en `/www/server/cron/*.log`
+  y avisa si una tarea de respaldo escribió un error. No detecta un respaldo que
+  no llegó a correr.
+- **Tareas programadas:** nombre, horario, última vez que corrió y registro. No
+  envía el contenido del script.
+- **Errores de un sitio:** las últimas 300 líneas del registro que Nginx o Apache
+  tienen configurado para él.
+
 ### Docker
 
 Si el servidor tiene Docker, un teléfono enlazado puede ver sus contenedores,

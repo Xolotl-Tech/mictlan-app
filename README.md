@@ -26,6 +26,7 @@ found anything.
   opens and before every change to the server.
 - Charts of CPU, memory, disk and network for up to 30 days.
 - Docker containers: view, start, stop and restart them, and read their logs.
+- Each site's error log, scheduled tasks, and an alert when an aaPanel backup fails.
 - It warns you before a site's SSL certificate expires. If aaPanel got it from
   Let's Encrypt, a button renews it.
 

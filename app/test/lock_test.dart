@@ -292,6 +292,9 @@ void main() {
     await alerts.test('app');
     await alerts.docker();
     await alerts.dockerLogs('x');
+    await alerts.tasks();
+    await alerts.taskLog('x');
+    await alerts.siteErrors('x');
     expect(asked, 0);
     for (final change in [
       () => panel.controlService(service, ServiceAction.stop),
