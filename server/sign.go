@@ -40,22 +40,28 @@ func (dir aaPanel) serves(target *url.URL) bool {
 	return err == nil && target.Port() == strings.TrimSpace(string(port))
 }
 
+type apiConfig struct {
+	Open  bool
+	Token string
+	IPs   []string `json:"limit_addr"`
+}
+
+func (dir aaPanel) config() apiConfig {
+	var c apiConfig
+	if json.Unmarshal([]byte(readFile(filepath.Join(string(dir), "config/api.json"))), &c) != nil {
+		return apiConfig{}
+	}
+	return c
+}
+
 // token lee lo que aaPanel compara al recibir una petición: md5(clave). Se lee
 // cada vez, porque la clave y el interruptor se cambian desde el panel.
 //
 // Si no se puede usar devuelve el motivo, sin preguntarle a aaPanel: con 20
 // rechazos bloquea a 127.0.0.1 una hora, aunque después se corrija.
 func (dir aaPanel) token() (token, problem string) {
-	raw, err := os.ReadFile(filepath.Join(string(dir), "config/api.json"))
-	if err != nil {
-		return "", "api-off"
-	}
-	var c struct {
-		Open  bool
-		Token string
-		IPs   []string `json:"limit_addr"`
-	}
-	if json.Unmarshal(raw, &c) != nil || !c.Open || c.Token == "" {
+	c := dir.config()
+	if !c.Open || c.Token == "" {
 		return "", "api-off"
 	}
 	// Literal: aaPanel 6.8 no entiende comodines.

@@ -6,14 +6,11 @@ solo tiene los métodos públicos, todos con @admin_only. Lo demás son funcione
 del módulo.
 """
 import functools
-import hashlib
 import importlib.util
 import json
 import os
 import re
-import secrets
 import shlex
-import string
 import subprocess
 
 import public
@@ -37,6 +34,7 @@ def load(name):
 
 
 tunel = load('tunel')
+api = load('api')
 
 
 class Problem(Exception):
@@ -147,45 +145,14 @@ def same_panel(target):
 
 
 def api_state():
-    config = read_json(API)
-    if not config.get('open'):
-        return 'off'
-    # Literal: aaPanel 6.8 no entiende comodines.
-    return 'on' if '127.0.0.1' in allowed_ips(config) else 'not-allowed'
-
-
-def allowed_ips(config):
-    ips = config.get('limit_addr') or []
-    ips = ips.split('\n') if isinstance(ips, str) else ips
-    return [ip.strip() for ip in ips if ip.strip()]
+    return api.state_of(API)
 
 
 def open_api():
-    """Enciende la API y permite 127.0.0.1, sin quitar las demás IP.
-
-    Si estaba apagada crea una clave: la anterior pudo filtrarse, y quizá por
-    eso la apagaron. Si estaba encendida, la conserva.
-
-    Equivale a hacerlo en Settings > API interface, con el mismo formato en
-    todas las versiones de aaPanel.
-    """
-    config = read_json(API)
-    if read(API) and not config:
+    try:
+        api.turn_on(API, unit_options()['state'])
+    except api.Unreadable:
         raise Problem('No se pudo leer la configuración de la API de aaPanel. Enciéndela en Settings > API interface.')
-    ips = allowed_ips(config)
-    config['limit_addr'] = ips if '127.0.0.1' in ips else ips + ['127.0.0.1']
-    if not config.get('open') or not config.get('token'):
-        key = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(32))
-        config['token'] = hashlib.md5(key.encode()).hexdigest()
-        # aaPanel la guarda así, y de aquí la toma su página de ajustes.
-        config['token_crypt'] = key
-    config['open'] = True
-    # De una sola vez: si el panel lo lee a medias, borra el archivo.
-    temporary = API + '.mictlan'
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, 'w') as f:
-        json.dump(config, f)
-    os.replace(temporary, API)
 
 
 def saved_host():
@@ -265,7 +232,7 @@ class mictlan_main:
     @admin_only
     def enable_api(self, args):
         open_api()
-        public.WriteLog('Mictlan', 'Se encendió la API de aaPanel para 127.0.0.1')
+        public.WriteLog('Mictlan', 'Se encendió la API de aaPanel para Mictlan')
         return api_state()
 
     @admin_only

@@ -38,8 +38,11 @@ bounty. Only the latest version gets fixes.
   the plugin.
 - aaPanel's IP list is not a strong barrier. Versions 7.65 and 8.3 trust the
   `X-Real-Ip` header, so anyone who can reach the panel's port can pretend to be
-  127.0.0.1. They still need the API key, but with repeated failures they can
-  block the app for an hour. Do not expose the panel's port to the internet.
+  127.0.0.1. They still need the API key, but repeated failures block that
+  address for an hour. So that this does not lock you out, Mictlan talks to the
+  panel from a random local address that only root can read. This works once
+  the plugin has added that address to the API's allowed IPs; if you remove it,
+  the app goes back to 127.0.0.1. Do not expose the panel's port anyway.
 - Unpaired connections are limited in number and time. A large distributed
   attack can still make remote access unavailable, but does not let anyone in.
 - Cloudflare sees IP addresses, times and traffic volume, not content.
@@ -69,5 +72,8 @@ teléfono, quítalo en el plugin.
 
 La lista de IP de aaPanel no es una barrera fuerte: las versiones 7.65 y 8.3
 confían en la cabecera `X-Real-Ip`. Quien alcance el puerto del panel aún
-necesita la clave, pero puede bloquear la app una hora con intentos fallidos. No
-expongas ese puerto a internet.
+necesita la clave, pero con intentos fallidos puede bloquear 127.0.0.1 una hora.
+Para que eso no te deje fuera, Mictlan le habla al panel desde una dirección
+local elegida al azar que solo puede leer root. Funciona cuando el plugin ya la
+agregó a las IP permitidas de la API; si la quitas, la app vuelve a usar
+127.0.0.1. Aun así, no expongas ese puerto a internet.
