@@ -342,3 +342,61 @@ func TestRelayReleasesEverything(t *testing.T) {
 	}
 	t.Fatalf("fuga: %d conexiones", r.total)
 }
+
+// lateEnd tarda en confirmar que ya no hay más que leer, como cuando el panel
+// contesta antes de que el proxy se entere de que terminó de mandar.
+type lateEnd struct {
+	io.ReadCloser
+	left int64
+}
+
+func (l *lateEnd) Read(p []byte) (int, error) {
+	if l.left == 0 {
+		time.Sleep(100 * time.Millisecond)
+	}
+	n, err := l.ReadCloser.Read(p)
+	if l.left -= int64(n); n > 0 {
+		err = nil
+	}
+	return n, err
+}
+
+func TestAnswerSurvivesLateEnd(t *testing.T) {
+	big := strings.Repeat("x", 8<<20)
+	panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.ReadAll(r.Body)
+		io.WriteString(w, big[:4<<20])
+		http.NewResponseController(w).Flush()
+		time.Sleep(200 * time.Millisecond)
+		io.WriteString(w, big[4<<20:])
+	}))
+	defer panel.Close()
+	st, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _ := st.NewPairing(time.Minute)
+	token, err := st.Pair(code, "iPhone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := newHandler(AgentConfig{Store: st, Target: panel.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = &lateEnd{r.Body, r.ContentLength}
+		h.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	req, _ := http.NewRequest("POST", srv.URL+"/system", strings.NewReader("a=1"))
+	req.Header.Set(deviceHeader, token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if got, err := io.ReadAll(res.Body); err != nil || len(got) != len(big) {
+		t.Fatalf("llegaron %d bytes de %d: %v", len(got), len(big), err)
+	}
+}

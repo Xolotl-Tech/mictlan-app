@@ -285,7 +285,14 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 		files.ServeHTTP(w, r)
 	})))
 	mux.Handle("/_mictlan/terminal/", paired(newTerminals(st, cfg.Alerts).handler()))
-	mux.Handle("/", paired(signed(cfg.Panel, u, proxy)))
+	forward := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Al empezar a responder, el servidor de Go cierra lo que se está
+		// recibiendo. Si el panel contesta en cuanto llega el último byte, el
+		// proxy lo toma por un error y corta la respuesta a la mitad.
+		_ = http.NewResponseController(w).EnableFullDuplex()
+		proxy.ServeHTTP(w, r)
+	})
+	mux.Handle("/", paired(signed(cfg.Panel, u, forward)))
 	return oldNames(mux), nil
 }
 
