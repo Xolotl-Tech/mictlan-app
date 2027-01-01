@@ -25,7 +25,7 @@ import (
 )
 
 // Se compara con la del plugin para saber si hay que actualizar.
-const version = "2.4.3"
+const version = "2.6.0"
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
