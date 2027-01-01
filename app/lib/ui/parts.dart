@@ -252,7 +252,8 @@ class FloatingBar extends StatelessWidget {
     final scheme = theme.colorScheme;
     final colors = StatusColors.of(context);
     const radius = BorderRadius.all(Radius.circular(32));
-    return SafeArea(
+    final back = theme.scaffoldBackgroundColor;
+    final bar = SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -333,6 +334,28 @@ class FloatingBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+    // La lista se desvanece al llegar a la barra, en vez de asomarse cortada.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          top: -28,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0, .6],
+                  colors: [back.withValues(alpha: 0), back],
+                ),
+              ),
+            ),
+          ),
+        ),
+        bar,
+      ],
     );
   }
 }
