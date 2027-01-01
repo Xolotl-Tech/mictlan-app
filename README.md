@@ -12,6 +12,8 @@ IP. It watches the server and tells you what happened: a service that stopped,
 a full disk, an SSH attack, or a bot scanning your sites, and whether that bot
 found anything.
 
+![Summary, alerts, charts and Docker in the app, with sample data](docs/capturas.png)
+
 > **Beta.** The server program runs as root. It has had an internal review, not
 > an external security audit. Try it on a server you can afford to break.
 
@@ -46,7 +48,9 @@ found anything.
 - A Linux server with systemd and aaPanel. x86_64, or arm64 as an
   experiment: we have not tested it.
 - A domain on Cloudflare and a tunnel (`cloudflared`) running on the server.
-- Android 7 or later. On iPhone you build the app yourself with Xcode for now.
+- Android 7 or later. On iPhone, the file in Releases is unsigned: sign it with
+  your own Apple account, with a tool such as Sideloadly or AltStore, or build the
+  app with Xcode. With a free account you have to sign it again every 7 days.
 
 ## Install
 
@@ -109,8 +113,11 @@ endorsed by Anthropic, aaPanel or Cloudflare.
 - `server/`: the Go program that runs next to the panel.
 - `aapanel-plugin/`: the plugin. `sh aapanel-plugin/construir.sh` builds its zip.
 
+The app, the plugin and the server program share one version number.
+
 Run the tests with `go test ./...` in `server/` and `flutter test` in `app/`.
-Each folder has its own README, in Spanish. The keys in `app/test/fixtures`
+Each folder has its own README, in Spanish. To help, see
+[CONTRIBUTING.md](CONTRIBUTING.md). The keys in `app/test/fixtures`
 belong to a made-up certificate for the tests and protect nothing.
 
 ## Security
