@@ -49,6 +49,13 @@ servidor y escanea el QR del [plugin Mictlan](../aapanel-plugin/README.md), o pe
 el código que da `mictlan pair`. Con aaPanel no hace falta la clave de API: la
 pone el servidor.
 
+## Grupos
+
+Con varios clientes o proyectos, los servidores se pueden juntar en grupos: el
+botón de agregar crea uno con el nombre que quieras. Son opcionales, y borrar un
+grupo no borra sus servidores. Un servidor está en un solo grupo; se mueve desde
+su menú, en "Mover a un grupo". Se guardan en el teléfono, como los servidores.
+
 ## Protección
 
 La app pide Face ID, huella, rostro o el código del teléfono al abrirla, al

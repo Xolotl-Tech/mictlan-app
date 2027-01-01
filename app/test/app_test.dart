@@ -241,7 +241,8 @@ void main() {
     debugDisableShadows = false;
     await open(t, servers: [prod, tezca]);
     await shot('1-servidores');
-    await tap(t, find.byTooltip('Agregar servidor'));
+    await tap(t, find.byTooltip('Agregar'));
+    await tap(t, find.text('Servidor'));
     await shot('2-agregar');
     await tap(t, find.text('Acceso remoto'));
     await shot('6-remoto');

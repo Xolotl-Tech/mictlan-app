@@ -21,6 +21,7 @@ class ServerFormPage extends StatefulWidget {
     this.scan = scanLink,
     this.forget = _forget,
     this.server,
+    this.group,
   });
   final ServerStore store;
   final ClientFactory createClient;
@@ -44,6 +45,9 @@ class ServerFormPage extends StatefulWidget {
 
   /// Null al agregar uno nuevo.
   final ServerConfig? server;
+
+  /// Grupo en que se agrega uno nuevo; se puede cambiar aquí mismo.
+  final String? group;
 
   @override
   State<ServerFormPage> createState() => _ServerFormPageState();
@@ -69,6 +73,7 @@ class _ServerFormPageState extends State<ServerFormPage> {
       widget.server?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
   late final _user = TextEditingController(text: widget.server?.user);
   late final _secret = TextEditingController(text: widget.server?.secret);
+  late String? _group = widget.group;
   bool _showSecret = false;
 
   /// Abierto "No puedo escanear": código y clave a mano.
@@ -106,6 +111,14 @@ class _ServerFormPageState extends State<ServerFormPage> {
       _error = null;
     });
     if (_isAa) await _submit();
+  }
+
+  Future<void> _save(ServerConfig config) async {
+    await widget.store.save(config);
+    // Los que ya existen cambian de grupo sin pasar por aquí.
+    if (widget.server == null && _group != null) {
+      await widget.store.assign(config.id, _group);
+    }
   }
 
   Future<void> _submit() async {
@@ -154,7 +167,7 @@ class _ServerFormPageState extends State<ServerFormPage> {
         // El código ya se gastó y el servidor ya muestra este teléfono: se
         // guarda aunque el panel falle ahora, para no tener que repetirlo.
         if (!again && (old != null || _link!.signs)) {
-          await widget.store.save(build(_link));
+          await _save(build(_link));
           if (previous != null && previous.id == link.id) {
             await widget.forget(_link!, previous);
           }
@@ -190,7 +203,7 @@ class _ServerFormPageState extends State<ServerFormPage> {
     }
     if (error != null || !mounted) return;
     try {
-      await widget.store.save(config);
+      await _save(config);
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       if (mounted) {
@@ -262,6 +275,25 @@ class _ServerFormPageState extends State<ServerFormPage> {
                   hintText: tr('Producción'),
                 ),
               ),
+              if (widget.server == null &&
+                  widget.store.groups.value.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String?>(
+                  initialValue: _group,
+                  isExpanded: true,
+                  icon: const Icon(Ic.chevronDown, size: 18),
+                  decoration: InputDecoration(labelText: tr('Grupo')),
+                  items: [
+                    DropdownMenuItem(child: Text(tr('Sin grupo'))),
+                    for (final g in widget.store.groups.value)
+                      DropdownMenuItem(
+                        value: g.id,
+                        child: Text(g.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: _busy ? null : (v) => setState(() => _group = v),
+                ),
+              ],
               const SizedBox(height: 16),
               Group(
                 children: [

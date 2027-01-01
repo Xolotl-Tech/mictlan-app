@@ -21,6 +21,7 @@ import 'docker_page.dart';
 import 'files_page.dart';
 import 'history_page.dart';
 import 'log_view.dart';
+import 'group_page.dart';
 import 'server_form_page.dart';
 import 'tasks_page.dart';
 import 'terminal_page.dart';
@@ -109,6 +110,11 @@ class _ServerPageState extends State<ServerPage> {
     for (final s in widget.store.servers) {
       if (s.id == _server.id && !identical(s, _server)) _use(s);
     }
+  }
+
+  Future<void> _move() async {
+    await chooseGroup(context, widget.store, _server);
+    if (mounted) setState(() {});
   }
 
   Future<void> _remove() async {
@@ -276,7 +282,7 @@ class _ServerPageState extends State<ServerPage> {
     ];
     return BigPage(
       title: _tab == 0 ? _server.name : tabs[_tab].label,
-      over: _tab == 0 ? null : _server.name,
+      over: _tab == 0 ? widget.store.groupOf(_server.id)?.name : _server.name,
       actions: [
         if (_tab == 3 && _alerts != null)
           RoundButton(
@@ -296,6 +302,7 @@ class _ServerPageState extends State<ServerPage> {
             onSelected: (f) => f(),
             itemBuilder: (_) => [
               PopupMenuItem(value: _edit, child: Text(tr('Editar conexión'))),
+              PopupMenuItem(value: _move, child: Text(tr('Mover a un grupo'))),
               if (_client.canReboot)
                 PopupMenuItem(
                   value: _reboot,

@@ -10,6 +10,7 @@ import '../main.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
+import 'group_page.dart';
 import 'server_form_page.dart';
 import 'server_page.dart';
 import 'settings_page.dart';
@@ -87,15 +88,113 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _edit([ServerConfig? server]) => Navigator.of(context).push(
+  /// Vuelve a leer lo guardado y a preguntarle a cada servidor.
+  Future<void> _reload() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.store.load();
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(tr('No se pudo leer el almacén seguro del teléfono.')),
+        ),
+      );
+    }
+    if (mounted) setState(() => _refresh++);
+  }
+
+  Future<void> _add([ServerGroup? group]) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => ServerFormPage(
         store: widget.store,
         createClient: widget.createClient,
-        server: server,
+        group: group?.id,
       ),
     ),
   );
+
+  Future<void> _editGroup([ServerGroup? group]) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => GroupPage(store: widget.store, group: group),
+    ),
+  );
+
+  Widget _rows(Iterable<ServerConfig> servers) => Group(
+    inset: stateInset,
+    children: [
+      for (final s in servers)
+        _ServerRow(
+          key: ValueKey((s, _refresh)),
+          server: s,
+          createClient: widget.createClient,
+          onTap: () => _open(s),
+        ),
+    ],
+  );
+
+  Widget _groupMenu(ServerGroup g, int index, int count) =>
+      PopupMenuButton<VoidCallback>(
+        tooltip: tr('Acciones de {0}', [g.name]),
+        icon: const Icon(Ic.ellipsis, size: 20),
+        onSelected: (f) => f(),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: () => _editGroup(g),
+            child: Text(tr('Editar grupo')),
+          ),
+          PopupMenuItem(
+            value: () => _add(g),
+            child: Text(tr('Agregar servidor')),
+          ),
+          if (index > 0)
+            PopupMenuItem(
+              value: () => widget.store.moveGroup(g.id, up: true),
+              child: Text(tr('Mover arriba')),
+            ),
+          if (index < count - 1)
+            PopupMenuItem(
+              value: () => widget.store.moveGroup(g.id, up: false),
+              child: Text(tr('Mover abajo')),
+            ),
+          PopupMenuItem(
+            value: () => confirmRemoveGroup(context, widget.store, g),
+            child: Text(tr('Borrar grupo')),
+          ),
+        ],
+      );
+
+  /// Cada grupo con sus servidores, y al final los que no tienen. Sin grupos,
+  /// la lista sola.
+  List<Widget> _sections() {
+    final servers = widget.store.servers;
+    final groups = widget.store.groups.value;
+    if (groups.isEmpty) return [_rows(servers)];
+    final loose = servers.where((s) => widget.store.groupOf(s.id) == null);
+    return [
+      for (final (i, g) in groups.indexed) ...[
+        Section(
+          g.name,
+          first: i == 0,
+          trailing: _groupMenu(g, i, groups.length),
+        ),
+        if (servers.any((s) => g.servers.contains(s.id)))
+          _rows(servers.where((s) => g.servers.contains(s.id)))
+        else
+          Group(
+            children: [
+              LinkRow(
+                title: tr('Todavía no tiene servidores'),
+                detail: servers.isEmpty
+                    ? tr('Toca para agregar uno.')
+                    : tr('Toca para elegirlos.'),
+                onTap: () => servers.isEmpty ? _add(g) : _editGroup(g),
+              ),
+            ],
+          ),
+      ],
+      if (loose.isNotEmpty) ...[Section(tr('Sin grupo')), _rows(loose)],
+    ];
+  }
 
   Future<void> _open(ServerConfig server, {bool showAlerts = false}) async {
     await Navigator.of(context).push(
@@ -115,26 +214,42 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.store,
+    listenable: Listenable.merge([widget.store, widget.store.groups]),
     builder: (context, _) {
       final servers = widget.store.servers;
       return BigPage(
         title: tr('Servidores'),
         leading: Padding(
           padding: const EdgeInsets.only(left: 4),
-          child: Text(
-            'Mictlan',
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontSize: 20),
+          // Comparte la barra con tres botones: con letra muy grande no cabría.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2,
+            child: Text(
+              'Mictlan',
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontSize: 20),
+            ),
           ),
         ),
         actions: [
-          if (!_loading && !_failed && servers.isNotEmpty)
+          if (!_loading && !_failed) ...[
             RoundButton(
-              icon: Ic.plus,
-              tooltip: tr('Agregar servidor'),
-              onPressed: _edit,
+              icon: Ic.refreshCw,
+              tooltip: tr('Actualizar'),
+              onPressed: _reload,
             ),
+            RoundButton.of(
+              PopupMenuButton<VoidCallback>(
+                tooltip: tr('Agregar'),
+                icon: const Icon(Ic.plus, size: 20),
+                onSelected: (f) => f(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: _add, child: Text(tr('Servidor'))),
+                  PopupMenuItem(value: _editGroup, child: Text(tr('Grupo'))),
+                ],
+              ),
+            ),
+          ],
           RoundButton(
             icon: Ic.settings2,
             tooltip: tr('Ajustes'),
@@ -155,34 +270,21 @@ class _HomePageState extends State<HomePage> {
                 actionLabel: tr('Reintentar'),
                 onAction: _load,
               )
-            : servers.isEmpty
+            : servers.isEmpty && widget.store.groups.value.isEmpty
             ? MessageView(
                 icon: Ic.server,
                 text: tr(
                   'Agrega tu servidor con aaPanel o Tezcapanel para verlo y administrarlo desde aquí.',
                 ),
                 actionLabel: tr('Agregar servidor'),
-                onAction: _edit,
+                onAction: _add,
               )
             : RefreshIndicator(
-                onRefresh: () async => setState(() => _refresh++),
+                onRefresh: _reload,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: listPadding(context),
-                  children: [
-                    Group(
-                      inset: stateInset,
-                      children: [
-                        for (final s in servers)
-                          _ServerRow(
-                            key: ValueKey((s, _refresh)),
-                            server: s,
-                            createClient: widget.createClient,
-                            onTap: () => _open(s),
-                          ),
-                      ],
-                    ),
-                  ],
+                  children: _sections(),
                 ),
               ),
       );
