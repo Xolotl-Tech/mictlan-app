@@ -116,6 +116,11 @@ class ServerStore extends ChangeNotifier {
     );
   });
 
+  /// Cambia solo cómo lo llama la app. Todo lo demás queda como estaba.
+  Future<void> rename(String id, String name) => _queue(
+    () => _write([for (final e in _servers) e.id == id ? e.withName(name) : e]),
+  );
+
   Future<void> remove(String id) => _queue(() async {
     await _write([
       for (final e in _servers)

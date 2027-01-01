@@ -50,14 +50,18 @@ class ServerConfig {
 
   String get place => link == null ? origin.host : tr('Enlace remoto');
 
-  ServerConfig withCert(String fingerprint) => ServerConfig(
+  ServerConfig withCert(String fingerprint) => _with(pinnedCert: fingerprint);
+
+  ServerConfig withName(String name) => _with(name: name);
+
+  ServerConfig _with({String? name, String? pinnedCert}) => ServerConfig(
     id: id,
-    name: name,
+    name: name ?? this.name,
     kind: kind,
     origin: origin,
     user: user,
     secret: secret,
-    pinnedCert: fingerprint,
+    pinnedCert: pinnedCert ?? this.pinnedCert,
     link: link,
   );
 

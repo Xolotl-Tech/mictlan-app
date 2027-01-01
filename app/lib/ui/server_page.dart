@@ -22,6 +22,7 @@ import 'files_page.dart';
 import 'history_page.dart';
 import 'log_view.dart';
 import 'group_page.dart';
+import 'rename_server.dart';
 import 'server_form_page.dart';
 import 'tasks_page.dart';
 import 'terminal_page.dart';
@@ -109,6 +110,15 @@ class _ServerPageState extends State<ServerPage> {
     if (!mounted) return;
     for (final s in widget.store.servers) {
       if (s.id == _server.id && !identical(s, _server)) _use(s);
+    }
+  }
+
+  Future<void> _rename() async {
+    await renameServer(context, widget.store, _server);
+    if (!mounted) return;
+    for (final s in widget.store.servers) {
+      // La conexión es la misma: no hay que abrir otra.
+      if (s.id == _server.id) setState(() => _server = s);
     }
   }
 
@@ -301,6 +311,7 @@ class _ServerPageState extends State<ServerPage> {
             icon: const Icon(Ic.ellipsis, size: 20),
             onSelected: (f) => f(),
             itemBuilder: (_) => [
+              PopupMenuItem(value: _rename, child: Text(tr('Cambiar nombre'))),
               PopupMenuItem(value: _edit, child: Text(tr('Editar conexión'))),
               PopupMenuItem(value: _move, child: Text(tr('Mover a un grupo'))),
               if (_client.canReboot)

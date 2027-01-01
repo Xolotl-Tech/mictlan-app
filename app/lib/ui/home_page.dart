@@ -11,6 +11,7 @@ import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/panel_http.dart';
 import 'group_page.dart';
+import 'rename_server.dart';
 import 'server_form_page.dart';
 import 'server_page.dart';
 import 'settings_page.dart';
@@ -128,6 +129,8 @@ class _HomePageState extends State<HomePage> {
           server: s,
           createClient: widget.createClient,
           onTap: () => _open(s),
+          onRename: () => renameServer(context, widget.store, s),
+          onMove: () => chooseGroup(context, widget.store, s),
         ),
     ],
   );
@@ -298,10 +301,14 @@ class _ServerRow extends StatefulWidget {
     required this.server,
     required this.createClient,
     required this.onTap,
+    required this.onRename,
+    required this.onMove,
   });
   final ServerConfig server;
   final ClientFactory createClient;
   final VoidCallback onTap;
+  final VoidCallback onRename;
+  final VoidCallback onMove;
 
   @override
   State<_ServerRow> createState() => _ServerRowState();
@@ -348,7 +355,33 @@ class _ServerRowState extends State<_ServerRow> {
       icon: _icon(context, snap),
       over: '${widget.server.kind.label} · ${widget.server.place}',
       title: widget.server.name,
-      trailing: const Chevron(),
+      trailing: PopupMenuButton<VoidCallback>(
+        tooltip: tr('Acciones de {0}', [widget.server.name]),
+        onSelected: (f) => f(),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: widget.onRename,
+            child: Text(tr('Cambiar nombre')),
+          ),
+          PopupMenuItem(
+            value: widget.onMove,
+            child: Text(tr('Mover a un grupo')),
+          ),
+        ],
+        // Sin el margen del botón de siempre, que haría más alta la fila.
+        child: SizedBox(
+          width: 44,
+          height: 40,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Icon(
+              Ic.ellipsis,
+              size: 20,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
       onTap: widget.onTap,
       children: [
         if (snap.hasError)
