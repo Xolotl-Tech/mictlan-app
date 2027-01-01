@@ -66,6 +66,8 @@ void main() {
   }
 
   Future<void> tap(WidgetTester t, Finder f) async {
+    await t.ensureVisible(f);
+    await t.pumpAndSettle();
     await t.tap(f);
     await t.pumpAndSettle();
   }
@@ -95,7 +97,7 @@ void main() {
     await tap(t, find.text('Confiar'));
     expect(store.servers.single.pinnedCert, 'ab12');
     expect('${store.servers.single.origin}', 'https://203.0.113.10:8888');
-    expect(find.text('En línea'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('En línea')), findsOneWidget);
 
     final reloaded = ServerStore();
     await reloaded.load();
@@ -190,7 +192,8 @@ void main() {
     var wrongPassword = true;
     await t.pumpWidget(
       MaterialApp(
-        theme: buildTheme(Brightness.light),
+        theme: buildTheme(shotLook),
+        debugShowCheckedModeBanner: false,
         home: ServerFormPage(
           store: store,
           forget: (_, _) async {},
@@ -238,7 +241,7 @@ void main() {
     debugDisableShadows = false;
     await open(t, servers: [prod, tezca]);
     await shot('1-servidores');
-    await tap(t, find.text('Agregar'));
+    await tap(t, find.byTooltip('Agregar servidor'));
     await shot('2-agregar');
     await tap(t, find.text('Acceso remoto'));
     await shot('6-remoto');
@@ -247,10 +250,8 @@ void main() {
     await shot('3-resumen');
     await tap(t, find.text('Servicios'));
     await shot('4-servicios');
-    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(t.platformDispatcher.clearAllTestValues);
     await tap(t, find.text('Sitios'));
-    await shot('5-sitios-oscuro');
+    await shot('5-sitios');
     debugDisableShadows = true;
   }, skip: shots == null);
 }

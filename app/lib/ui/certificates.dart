@@ -184,5 +184,5 @@ class _RenewCertificateState extends State<RenewCertificate> {
             Flexible(child: Text(tr('Renovando. Puede tardar unos minutos.'))),
           ],
         )
-      : FilledButton.tonal(onPressed: _start, child: Text(tr('Renovar SSL')));
+      : OutlinedButton(onPressed: _start, child: Text(tr('Renovar SSL')));
 }

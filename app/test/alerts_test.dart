@@ -169,13 +169,17 @@ void main() {
       alerts = FakeAlerts([state]);
       await t.pumpWidget(
         MaterialApp(
-          theme: buildTheme(Brightness.light),
-          home: ServerPage(
-            store: store,
-            server: server,
-            createClient: (c) => panel = FakeClient(c),
-            connectAlerts: (_) => alerts,
-            showAlerts: true,
+          theme: buildTheme(shotLook),
+          debugShowCheckedModeBanner: false,
+          onGenerateRoute: (_) => null,
+          onGenerateInitialRoutes: above(
+            ServerPage(
+              store: store,
+              server: server,
+              createClient: (c) => panel = FakeClient(c),
+              connectAlerts: (_) => alerts,
+              showAlerts: true,
+            ),
           ),
         ),
       );
@@ -309,6 +313,8 @@ void main() {
       expect(alerts.calls, ['apply 7']);
       expect(alerts.fetches.length, before + 1);
       await tap(t, find.text('Descartar'));
+      // El aviso de abajo tapa el botón unos segundos.
+      await t.pump(const Duration(seconds: 5));
       await tap(t, find.text('Deshacer'));
       expect(alerts.calls, ['apply 7', 'dismiss 7', 'undo 6']);
     });
@@ -557,7 +563,7 @@ void main() {
         ..logs = const [LogLine('|-Backup completed')];
       await tap(t, find.text('Más'));
       await tap(t, find.text('Tareas programadas'));
-      expect(find.text('Respaldo de bases de datos'), findsOneWidget);
+      expect(find.textContaining('Respaldo de bases de datos'), findsOneWidget);
       expect(find.text('Todos los días a las 02:30'), findsOneWidget);
       expect(find.text('Apagada'), findsOneWidget);
       if (shots != null) {
@@ -658,6 +664,7 @@ void main() {
             4,
             time: now,
             level: AlertLevel.critical,
+            kind: AlertKind.service,
             title: 'Se detuvo MySQL',
             body: 'El servicio estaba en marcha y ya no lo está.',
             service: 'mysql',
@@ -673,6 +680,7 @@ void main() {
           alert(
             2,
             time: now.subtract(const Duration(days: 1)),
+            kind: AlertKind.disk,
             title: 'El disco / está al 91 %',
             body: 'Libera espacio antes de que se llene.',
           ),
@@ -680,6 +688,7 @@ void main() {
             1,
             time: now.subtract(const Duration(days: 2)),
             level: AlertLevel.info,
+            kind: AlertKind.outage,
             title: 'Volvió internet',
             body: 'El servidor estuvo 4 minutos sin conexión.',
           ),

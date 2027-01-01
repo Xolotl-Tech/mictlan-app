@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_lock.dart';
@@ -11,8 +13,11 @@ import '../panels/panel_http.dart';
 import 'server_form_page.dart';
 import 'server_page.dart';
 import 'settings_page.dart';
+import 'theme.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -113,41 +118,46 @@ class _HomePageState extends State<HomePage> {
     listenable: widget.store,
     builder: (context, _) {
       final servers = widget.store.servers;
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(tr('Servidores')),
-          actions: [
-            IconButton(
-              tooltip: tr('Ajustes'),
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      SettingsPage(lock: widget.lock, look: widget.look),
-                ),
+      return BigPage(
+        title: tr('Servidores'),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text(
+            'Mictlan',
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontSize: 20),
+          ),
+        ),
+        actions: [
+          if (!_loading && !_failed && servers.isNotEmpty)
+            RoundButton(
+              icon: Ic.plus,
+              tooltip: tr('Agregar servidor'),
+              onPressed: _edit,
+            ),
+          RoundButton(
+            icon: Ic.settings2,
+            tooltip: tr('Ajustes'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    SettingsPage(lock: widget.lock, look: widget.look),
               ),
             ),
-          ],
-        ),
-        floatingActionButton: _loading || _failed || servers.isEmpty
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: _edit,
-                icon: const Icon(Icons.add),
-                label: Text(tr('Agregar')),
-              ),
+          ),
+        ],
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _failed
             ? MessageView(
-                icon: Icons.lock_outline,
+                icon: Ic.lock,
                 text: tr('No se pudo leer el almacén seguro del teléfono.'),
                 actionLabel: tr('Reintentar'),
                 onAction: _load,
               )
             : servers.isEmpty
             ? MessageView(
-                icon: Icons.dns_outlined,
+                icon: Ic.server,
                 text: tr(
                   'Agrega tu servidor con aaPanel o Tezcapanel para verlo y administrarlo desde aquí.',
                 ),
@@ -156,17 +166,23 @@ class _HomePageState extends State<HomePage> {
               )
             : RefreshIndicator(
                 onRefresh: () async => setState(() => _refresh++),
-                child: ListView.separated(
+                child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  itemCount: servers.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => _ServerCard(
-                    key: ValueKey((servers[i], _refresh)),
-                    server: servers[i],
-                    createClient: widget.createClient,
-                    onTap: () => _open(servers[i]),
-                  ),
+                  padding: listPadding(context),
+                  children: [
+                    Group(
+                      inset: stateInset,
+                      children: [
+                        for (final s in servers)
+                          _ServerRow(
+                            key: ValueKey((s, _refresh)),
+                            server: s,
+                            createClient: widget.createClient,
+                            onTap: () => _open(s),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
       );
@@ -174,8 +190,8 @@ class _HomePageState extends State<HomePage> {
   );
 }
 
-class _ServerCard extends StatefulWidget {
-  const _ServerCard({
+class _ServerRow extends StatefulWidget {
+  const _ServerRow({
     super.key,
     required this.server,
     required this.createClient,
@@ -186,10 +202,10 @@ class _ServerCard extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_ServerCard> createState() => _ServerCardState();
+  State<_ServerRow> createState() => _ServerRowState();
 }
 
-class _ServerCardState extends State<_ServerCard> {
+class _ServerRowState extends State<_ServerRow> {
   late final PanelClient _client = widget.createClient(widget.server);
   late final Future<Metrics> _metrics = _client.metrics();
 
@@ -199,75 +215,111 @@ class _ServerCardState extends State<_ServerCard> {
     super.dispose();
   }
 
+  Widget _icon(BuildContext context, AsyncSnapshot<Metrics> snap) {
+    final colors = StatusColors.of(context);
+    if (snap.hasError) {
+      return snap.error is UntrustedCertificate
+          ? StateIcon(Ic.shieldAlert, colors.warn, tr('Por verificar'))
+          : StateIcon.of(context, false, tr('Sin conexión'));
+    }
+    final m = snap.data;
+    if (m == null) {
+      return const Padding(
+        padding: EdgeInsets.all(2),
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    }
+    final top = [
+      m.cpuPercent,
+      m.memPercent,
+      for (final d in m.disks) d.percent,
+    ].reduce(math.max);
+    return top >= 90
+        ? StateIcon(Ic.triangleAlert, colors.bad, tr('En línea, casi lleno'))
+        : StateIcon.of(context, true, tr('En línea'));
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Metrics>(
+    future: _metrics,
+    builder: (context, snap) => StateRow(
+      icon: _icon(context, snap),
+      over: '${widget.server.kind.label} · ${widget.server.place}',
+      title: widget.server.name,
+      trailing: const Chevron(),
+      onTap: widget.onTap,
+      children: [
+        if (snap.hasError)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              describeError(snap.error!),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
+        else ...[
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              _Use('CPU', snap.data?.cpuPercent),
+              const SizedBox(width: 16),
+              _Use('RAM', snap.data?.memPercent),
+              const SizedBox(width: 16),
+              _Use(
+                tr('Disco'),
+                snap.hasData ? snap.data!.rootDisk?.percent ?? 0 : null,
+              ),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Un porcentaje en pequeño; vacío mientras llega, para que nada se mueva.
+class _Use extends StatelessWidget {
+  const _Use(this.label, this.percent);
+  final String label;
+  final double? percent;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FutureBuilder<Metrics>(
-            future: _metrics,
-            builder: (context, snap) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final small = Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12);
+    final p = percent;
+    return Expanded(
+      // Tres en una fila: con letra muy grande no cabrían los nombres.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.server.name,
-                        style: theme.textTheme.titleMedium,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: small,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (p != null)
+                  Text(
+                    '${p.round()} %',
+                    style: small?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color:
+                          StatusColors.of(context).levelOf(p) ??
+                          Theme.of(context).colorScheme.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    if (snap.hasData)
-                      StatusLabel(ok: true, text: tr('En línea')),
-                    if (snap.hasError)
-                      StatusLabel(
-                        ok: false,
-                        text: snap.error is UntrustedCertificate
-                            ? tr('Por verificar')
-                            : tr('Sin conexión'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${widget.server.kind.label} · ${widget.server.place}',
-                  style: muted,
-                ),
-                const SizedBox(height: 16),
-                if (snap.hasError)
-                  Text(describeError(snap.error!))
-                else if (snap.data case final m?)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: UsageBar(label: 'CPU', percent: m.cpuPercent),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: UsageBar(label: 'RAM', percent: m.memPercent),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: UsageBar(
-                          label: tr('Disco'),
-                          percent: m.rootDisk?.percent ?? 0,
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  const LinearProgressIndicator(),
+                  ),
               ],
             ),
-          ),
+            const SizedBox(height: 5),
+            Meter(p ?? 0, label: label, height: 3),
+          ],
         ),
       ),
     );

@@ -65,14 +65,17 @@ void main() {
     String? shared;
     await t.pumpWidget(
       MaterialApp(
-        theme: buildTheme(Brightness.dark),
+        theme: buildTheme(shotLook),
         debugShowCheckedModeBanner: false,
-        home: FilesPage(
-          client: client,
-          ownClient: true,
-          onUntrusted: (_) async {},
-          share: (f, _) async =>
-              shared = '${f.uri.pathSegments.last}: ${f.readAsStringSync()}',
+        onGenerateRoute: (_) => null,
+        onGenerateInitialRoutes: above(
+          FilesPage(
+            client: client,
+            ownClient: true,
+            onUntrusted: (_) async {},
+            share: (f, _) async =>
+                shared = '${f.uri.pathSegments.last}: ${f.readAsStringSync()}',
+          ),
         ),
       ),
     );
@@ -110,16 +113,26 @@ void main() {
   testWidgets('elegir tema e idioma se recuerda', (t) async {
     FlutterSecureStorage.setMockInitialValues({'language': 'es'});
     addTearDown(() => language = 'es');
+    await loadFonts(t);
+    t.view
+      ..physicalSize = const Size(1170, 2532)
+      ..devicePixelRatio = 3;
     final look = Look();
     await look.load();
     await t.pumpWidget(MictlanApp(store: ServerStore(), look: look));
     await t.pumpAndSettle();
     Future<void> settings() async {
-      await t.tap(find.byIcon(Icons.settings_outlined));
+      await t.tap(find.byTooltip(RegExp('Ajustes|Settings')));
       await t.pumpAndSettle();
     }
 
     await settings();
+    if (Platform.environment['SHOTS'] case final dir?) {
+      await expectLater(
+        find.byType(MictlanApp),
+        matchesGoldenFile('$dir/28-ajustes-app.png'),
+      );
+    }
     await t.tap(find.text('El del teléfono').first);
     await t.pumpAndSettle();
     await t.tap(find.text('Oscuro').last);

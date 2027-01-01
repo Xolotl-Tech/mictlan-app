@@ -1,0 +1,65 @@
+import 'package:flutter/widgets.dart';
+
+/// Íconos de Lucide (licencia ISC). La fuente solo trae estos: para usar otro
+/// hay que volver a recortarla desde el paquete lucide-static.
+abstract final class Ic {
+  static const server = IconData(0xe153, fontFamily: 'Lucide');
+  static const activity = IconData(0xe038, fontFamily: 'Lucide');
+  static const layers = IconData(0xe529, fontFamily: 'Lucide');
+  static const globe = IconData(0xe0e8, fontFamily: 'Lucide');
+  static const bell = IconData(0xe059, fontFamily: 'Lucide');
+  static const bellOff = IconData(0xe05a, fontFamily: 'Lucide');
+  static const ellipsis = IconData(0xe0b6, fontFamily: 'Lucide');
+  static const arrowLeft = IconData(0xe048, fontFamily: 'Lucide');
+  static const chevronRight = IconData(0xe06f, fontFamily: 'Lucide');
+  static const plus = IconData(0xe13d, fontFamily: 'Lucide');
+  static const settings2 = IconData(0xe245, fontFamily: 'Lucide');
+  static const circleCheck = IconData(0xe226, fontFamily: 'Lucide');
+  static const circleX = IconData(0xe084, fontFamily: 'Lucide');
+  static const circleAlert = IconData(0xe077, fontFamily: 'Lucide');
+  static const triangleAlert = IconData(0xe193, fontFamily: 'Lucide');
+  static const circleMinus = IconData(0xe07e, fontFamily: 'Lucide');
+  static const info = IconData(0xe0f9, fontFamily: 'Lucide');
+  static const cpu = IconData(0xe0a9, fontFamily: 'Lucide');
+  static const memoryStick = IconData(0xe445, fontFamily: 'Lucide');
+  static const hardDrive = IconData(0xe0ed, fontFamily: 'Lucide');
+  static const chartLine = IconData(0xe2a5, fontFamily: 'Lucide');
+  static const container = IconData(0xe4d5, fontFamily: 'Lucide');
+  static const clock = IconData(0xe087, fontFamily: 'Lucide');
+  static const database = IconData(0xe0ad, fontFamily: 'Lucide');
+  static const folder = IconData(0xe0d7, fontFamily: 'Lucide');
+  static const cloudUpload = IconData(0xe091, fontFamily: 'Lucide');
+  static const terminal = IconData(0xe181, fontFamily: 'Lucide');
+  static const shieldAlert = IconData(0xe1fe, fontFamily: 'Lucide');
+  static const file = IconData(0xe0c0, fontFamily: 'Lucide');
+  static const eye = IconData(0xe0ba, fontFamily: 'Lucide');
+  static const eyeOff = IconData(0xe0bb, fontFamily: 'Lucide');
+  static const copy = IconData(0xe09e, fontFamily: 'Lucide');
+  static const refreshCw = IconData(0xe145, fontFamily: 'Lucide');
+  static const arrowUp = IconData(0xe04a, fontFamily: 'Lucide');
+  static const download = IconData(0xe0b2, fontFamily: 'Lucide');
+  static const lock = IconData(0xe10b, fontFamily: 'Lucide');
+  static const contrast = IconData(0xe09d, fontFamily: 'Lucide');
+  static const languages = IconData(0xe0fe, fontFamily: 'Lucide');
+  static const fileText = IconData(0xe0cc, fontFamily: 'Lucide');
+  static const qrCode = IconData(0xe1df, fontFamily: 'Lucide');
+  static const inbox = IconData(0xe0f7, fontFamily: 'Lucide');
+  static const cloudOff = IconData(0xe08d, fontFamily: 'Lucide');
+  static const clipboardPaste = IconData(0xe3e8, fontFamily: 'Lucide');
+  static const aArrowDown = IconData(0xe585, fontFamily: 'Lucide');
+  static const aArrowUp = IconData(0xe586, fontFamily: 'Lucide');
+  static const chevronUp = IconData(0xe070, fontFamily: 'Lucide');
+  static const chevronDown = IconData(0xe06d, fontFamily: 'Lucide');
+  static const chevronLeft = IconData(0xe06e, fontFamily: 'Lucide');
+  static const send = IconData(0xe152, fontFamily: 'Lucide');
+  static const messageCircle = IconData(0xe116, fontFamily: 'Lucide');
+  static const bot = IconData(0xe1bb, fontFamily: 'Lucide');
+  static const hash = IconData(0xe0ef, fontFamily: 'Lucide');
+  static const share2 = IconData(0xe156, fontFamily: 'Lucide');
+  static const loaderCircle = IconData(0xe10a, fontFamily: 'Lucide');
+  static const power = IconData(0xe140, fontFamily: 'Lucide');
+  static const shieldCheck = IconData(0xe1ff, fontFamily: 'Lucide');
+  static const archive = IconData(0xe041, fontFamily: 'Lucide');
+  static const image = IconData(0xe0f6, fontFamily: 'Lucide');
+  static const key = IconData(0xe0fd, fontFamily: 'Lucide');
+}

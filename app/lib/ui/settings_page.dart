@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_lock.dart';
 import '../data/look.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
+import 'theme.dart';
 
 /// Ajustes de la app, no de un servidor.
 class SettingsPage extends StatelessWidget {
@@ -18,37 +21,49 @@ class SettingsPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Ajustes'))),
+  Widget build(BuildContext context) => BigPage(
+    title: tr('Ajustes'),
     body: ListView(
+      padding: listPadding(context),
       children: [
-        if (lock case final lock?)
+        if (lock case final lock?) ...[
+          Section(tr('Seguridad'), first: true),
           ListenableBuilder(
             listenable: lock,
-            builder: (context, _) => SwitchListTile(
-              secondary: const Icon(Icons.lock_outline),
-              title: Text(tr('Proteger la app')),
-              subtitle: Text(
-                lock.supported
-                    ? tr(
-                        'Pide {0} al abrirla, al volver tras más de un minuto y antes de cada cambio en un servidor. Los avisos siguen llegando.',
-                        [lock.method],
-                      )
-                    : tr('Primero ponle un código de bloqueo a tu teléfono.'),
-              ),
-              value: lock.enabled,
-              onChanged: lock.supported && !lock.busy
-                  ? (on) => _toggle(context, lock, on)
-                  : null,
+            builder: (context, _) => Group(
+              children: [
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.fromLTRB(14, 4, 12, 4),
+                  secondary: const IconTile(Ic.lock, Tint.green),
+                  title: Text(tr('Proteger la app')),
+                  subtitle: Text(
+                    lock.supported
+                        ? tr(
+                            'Pide {0} al abrirla, al volver tras más de un minuto y antes de cada cambio en un servidor. Los avisos siguen llegando.',
+                            [lock.method],
+                          )
+                        : tr(
+                            'Primero ponle un código de bloqueo a tu teléfono.',
+                          ),
+                  ),
+                  value: lock.enabled,
+                  onChanged: lock.supported && !lock.busy
+                      ? (on) => _toggle(context, lock, on)
+                      : null,
+                ),
+              ],
             ),
           ),
-        if (look case final look?)
+        ],
+        if (look case final look?) ...[
+          Section(tr('Apariencia'), first: lock == null),
           ListenableBuilder(
             listenable: look,
-            builder: (context, _) => Column(
+            builder: (context, _) => Group(
+              inset: tileInset,
               children: [
                 _Choice(
-                  icon: Icons.contrast,
+                  icon: const IconTile(Ic.contrast, Tint.slate),
                   title: tr('Tema'),
                   value: look.theme,
                   options: {
@@ -59,7 +74,7 @@ class SettingsPage extends StatelessWidget {
                   onChanged: look.chooseTheme,
                 ),
                 _Choice<String?>(
-                  icon: Icons.language,
+                  icon: const IconTile(Ic.languages, Tint.blue),
                   title: tr('Idioma'),
                   value: look.chosen,
                   options: {null: tr('El del teléfono'), ...languages},
@@ -68,11 +83,17 @@ class SettingsPage extends StatelessWidget {
               ],
             ),
           ),
-        ListTile(
-          leading: const Icon(Icons.info_outline),
-          title: Text(tr('Licencias')),
-          onTap: () =>
-              showLicensePage(context: context, applicationName: 'Mictlan'),
+        ],
+        Section(tr('Acerca de')),
+        Group(
+          children: [
+            LinkRow(
+              leading: const IconTile(Ic.fileText, Tint.teal),
+              title: tr('Licencias'),
+              onTap: () =>
+                  showLicensePage(context: context, applicationName: 'Mictlan'),
+            ),
+          ],
         ),
       ],
     ),
@@ -87,7 +108,7 @@ class _Choice<T> extends StatelessWidget {
     required this.options,
     required this.onChanged,
   });
-  final IconData icon;
+  final Widget icon;
   final String title;
   final T value;
   final Map<T, String> options;
@@ -95,16 +116,29 @@ class _Choice<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon),
+    contentPadding: const EdgeInsets.only(left: 14, right: 12),
+    minTileHeight: 52,
+    minLeadingWidth: 30,
+    horizontalTitleGap: 16,
+    leading: icon,
     title: Text(title),
-    trailing: DropdownButton<T>(
-      value: value,
-      underline: const SizedBox.shrink(),
-      onChanged: (v) => onChanged(v as T),
-      items: [
-        for (final e in options.entries)
-          DropdownMenuItem(value: e.key, child: Text(e.value)),
-      ],
+    trailing: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: DropdownButton<T>(
+        icon: const Padding(
+          padding: EdgeInsets.only(left: 6),
+          child: Icon(Ic.chevronDown, size: 16),
+        ),
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        value: value,
+        underline: const SizedBox.shrink(),
+        onChanged: (v) => onChanged(v as T),
+        items: [
+          for (final e in options.entries)
+            DropdownMenuItem(value: e.key, child: Text(e.value)),
+        ],
+      ),
     ),
   );
 }

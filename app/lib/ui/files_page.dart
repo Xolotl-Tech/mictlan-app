@@ -11,6 +11,9 @@ import 'alerts_page.dart' show formatWhen;
 import 'server_page.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
+import 'theme.dart';
 
 /// Entrega un archivo ya descargado; las pruebas lo sustituyen.
 typedef ShareFile = Future<void> Function(File file, Rect origin);
@@ -92,23 +95,15 @@ class _FilesPageState extends State<FilesPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('Archivos')),
-        actions: [
-          IconButton(
-            tooltip: _hidden
-                ? tr('Esconder los ocultos')
-                : tr('Ver los ocultos'),
-            icon: Icon(
-              _hidden
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-            ),
-            onPressed: () => setState(() => _hidden = !_hidden),
-          ),
-        ],
-      ),
+    return BigPage(
+      title: tr('Archivos'),
+      actions: [
+        RoundButton(
+          icon: _hidden ? Ic.eye : Ic.eyeOff,
+          tooltip: _hidden ? tr('Esconder los ocultos') : tr('Ver los ocultos'),
+          onPressed: () => setState(() => _hidden = !_hidden),
+        ),
+      ],
       body: Loader<Folder>(
         load: _load,
         onUntrusted: widget.onUntrusted,
@@ -120,17 +115,18 @@ class _FilesPageState extends State<FilesPage> {
           final slash = folder.path.lastIndexOf('/');
           return ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: listPadding(context),
             itemCount: list.length + 2,
             itemBuilder: (context, i) {
               if (i == 0) {
                 return ListTile(
+                  contentPadding: const EdgeInsets.only(left: 4),
                   title: Text(folder.path, style: theme.textTheme.titleSmall),
                   trailing: folder.path == '/'
                       ? null
                       : IconButton(
                           tooltip: tr('Carpeta de arriba'),
-                          icon: const Icon(Icons.arrow_upward),
+                          icon: const Icon(Ic.arrowUp, size: 20),
                           onPressed: () => _open(
                             slash <= 0 ? '/' : folder.path.substring(0, slash),
                           ),
@@ -158,19 +154,27 @@ class _FilesPageState extends State<FilesPage> {
               }
               final e = list[i - 1];
               final path = _join(folder.path, e.name);
-              return ListTile(
-                leading: Icon(
-                  e.dir ? Icons.folder : Icons.insert_drive_file_outlined,
-                  color: e.dir ? theme.colorScheme.primary : null,
+              return GroupItem(
+                first: i == 1,
+                last: i == list.length,
+                inset: tileInset,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                  minLeadingWidth: 30,
+                  horizontalTitleGap: 16,
+                  leading: e.dir
+                      ? const IconTile(Ic.folder, Tint.violet)
+                      : const IconTile(Ic.file, Tint.slate),
+                  title: Text(e.name),
+                  subtitle: Text(
+                    [
+                      if (!e.dir) formatBytes(e.size.toDouble()),
+                      formatWhen(e.time, now),
+                    ].join(', '),
+                  ),
+                  trailing: const Chevron(),
+                  onTap: () => e.dir ? _open(path) : _openFile(path, e),
                 ),
-                title: Text(e.name),
-                subtitle: Text(
-                  [
-                    if (!e.dir) formatBytes(e.size.toDouble()),
-                    formatWhen(e.time, now),
-                  ].join(', '),
-                ),
-                onTap: () => e.dir ? _open(path) : _openFile(path, e),
               );
             },
           );
@@ -254,8 +258,9 @@ class _FilePageState extends State<FilePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final size = widget.entry.size;
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.entry.name)),
+    return BigPage(
+      title: widget.entry.name,
+      compact: true,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -265,7 +270,7 @@ class _FilePageState extends State<FilePage> {
               onUntrusted: widget.onUntrusted,
               builder: (context, file, _) => file.binary
                   ? MessageView(
-                      icon: Icons.insert_drive_file_outlined,
+                      icon: Ic.file,
                       text: tr('No es texto. Descárgalo para abrirlo.'),
                     )
                   : ListView(
@@ -302,7 +307,7 @@ class _FilePageState extends State<FilePage> {
                   ? FilledButton.icon(
                       key: _button,
                       onPressed: _download,
-                      icon: const Icon(Icons.download),
+                      icon: const Icon(Ic.download, size: 18),
                       label: Text(
                         tr('Descargar, {0}', [formatBytes(size.toDouble())]),
                       ),

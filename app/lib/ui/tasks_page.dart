@@ -8,6 +8,8 @@ import 'log_view.dart';
 import 'server_page.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
 
 /// Tareas programadas del panel, con el registro de cada una. No se cambian.
 class TasksPage extends StatelessWidget {
@@ -16,60 +18,62 @@ class TasksPage extends StatelessWidget {
   final Future<void> Function(UntrustedCertificate) onUntrusted;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Tareas programadas'))),
+  Widget build(BuildContext context) => BigPage(
+    title: tr('Tareas programadas'),
     body: Loader<List<PanelTask>>(
       load: client.tasks,
       onUntrusted: onUntrusted,
       builder: (context, tasks, _) => ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: listPadding,
+        padding: listPadding(context),
         children: [
           if (tasks.isEmpty)
             Padding(
               padding: EdgeInsets.only(top: 80),
               child: MessageView(
-                icon: Icons.inbox_outlined,
+                icon: Ic.inbox,
                 text: tr('No hay tareas programadas en este panel.'),
               ),
             ),
-          for (final t in tasks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  title: Text(t.name),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          if (tasks.isNotEmpty)
+            Group(
+              inset: stateInset,
+              children: [
+                for (final t in tasks)
+                  StateRow(
+                    icon: StateIcon.of(context, t.active ? true : null, ''),
+                    over: [
+                      t.active ? tr('Activa') : tr('Apagada'),
+                      if (t.kindLabel.isNotEmpty) t.kindLabel,
+                    ].join(' · '),
+                    title: t.name,
+                    trailing: const Chevron(),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => LogPage(
+                          title: tr('Registro'),
+                          name: t.name,
+                          load: () => client.taskLog(t.id),
+                          onUntrusted: onUntrusted,
+                          empty: tr('Todavía no hay registro de esta tarea.'),
+                        ),
+                      ),
+                    ),
                     children: [
-                      if (t.kindLabel.isNotEmpty) Text(t.kindLabel),
-                      if (t.when.isNotEmpty) Text(t.when),
+                      const SizedBox(height: 2),
+                      if (t.when.isNotEmpty)
+                        Text(
+                          t.when,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       if (t.last case final last?)
                         Text(
                           tr('Corrió: {0}', [formatWhen(last, DateTime.now())]),
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
-                      const SizedBox(height: 4),
-                      StatusLabel(
-                        ok: t.active ? true : null,
-                        text: t.active ? tr('Activa') : tr('Apagada'),
-                      ),
                     ],
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LogPage(
-                        title: tr('Registro'),
-                        name: t.name,
-                        load: () => client.taskLog(t.id),
-                        onUntrusted: onUntrusted,
-                        empty: tr('Todavía no hay registro de esta tarea.'),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              ],
             ),
         ],
       ),

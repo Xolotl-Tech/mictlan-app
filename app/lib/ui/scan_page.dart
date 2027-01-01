@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../panels/link.dart';
 import '../l10n.dart';
+import 'parts.dart';
 
 /// Lee con la cámara el código de enlace y lo devuelve al cerrarse, o null.
 Future<String?> scanLink(BuildContext context) =>
@@ -35,8 +36,9 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Escanear QR'))),
+  Widget build(BuildContext context) => BigPage(
+    title: tr('Escanear QR'),
+    compact: true,
     body: Column(
       children: [
         Expanded(

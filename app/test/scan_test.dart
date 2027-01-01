@@ -77,7 +77,8 @@ void main() {
     if (server != null) await store.save(server);
     await t.pumpWidget(
       MaterialApp(
-        theme: buildTheme(Brightness.light),
+        theme: buildTheme(shotLook),
+        debugShowCheckedModeBanner: false,
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => Navigator.of(context).push<void>(
@@ -146,6 +147,8 @@ void main() {
     expect(find.byType(TextFormField), findsOneWidget);
 
     apiOn = true;
+    await t.ensureVisible(find.text('Conectar y guardar'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Conectar y guardar'));
     await t.pumpAndSettle();
     expect(find.text('abrir'), findsOneWidget);
@@ -204,10 +207,14 @@ void main() {
     camera.see(link);
     await t.pumpAndSettle();
     expect(find.textContaining('Pégala aquí abajo'), findsOneWidget);
+    await t.ensureVisible(find.text('Conectar y guardar'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Conectar y guardar'));
     await t.pumpAndSettle();
     expect(find.text('Pega la clave de API.'), findsOneWidget);
     await t.enterText(find.byType(TextFormField).last, 'clave');
+    await t.ensureVisible(find.text('Conectar y guardar'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Conectar y guardar'));
     await t.pumpAndSettle();
     expect(store.servers.single.secret, 'clave');

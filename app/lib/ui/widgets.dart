@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../panels/panel_http.dart';
+import 'icons.dart';
+import 'parts.dart';
 import 'theme.dart';
 import '../l10n.dart';
 
@@ -23,54 +25,47 @@ class UsageBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = StatusColors.of(context).forPercent(percent);
+    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
             Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.bodyMedium,
-                overflow: TextOverflow.ellipsis,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: label,
+                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                    if (detail != null)
+                      TextSpan(text: '  $detail', style: text.bodySmall),
+                  ],
+                ),
+                style: text.bodyLarge,
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${percent.round()} %',
-              style: theme.textTheme.titleSmall?.copyWith(
+              style: text.titleSmall?.copyWith(
+                color: StatusColors.of(context).levelOf(percent),
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: (percent / 100).clamp(0, 1).toDouble(),
-            minHeight: 8,
-            color: color,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            semanticsLabel: label,
-          ),
-        ),
-        if (detail != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            detail!,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+        const SizedBox(height: 7),
+        Meter(percent, label: label),
       ],
     );
   }
 }
 
-/// Punto de color con texto: el estado nunca depende solo del color.
+/// Ícono de color con texto: el estado nunca depende solo del color.
 class StatusLabel extends StatelessWidget {
   const StatusLabel({super.key, required this.ok, required this.text});
 
@@ -90,14 +85,21 @@ class StatusLabel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
-          ok == true ? Icons.circle : Icons.circle_outlined,
-          size: 10,
+          switch (ok) {
+            true => Ic.circleCheck,
+            false => Ic.circleX,
+            null => Ic.circleMinus,
+          },
+          size: 15,
           color: color,
         ),
         const SizedBox(width: 6),
-        Text(
-          text,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+        Flexible(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: color, fontWeight: FontWeight.w500),
+          ),
         ),
       ],
     );
@@ -135,10 +137,7 @@ class MessageView extends StatelessWidget {
             ),
             if (actionLabel != null) ...[
               const SizedBox(height: 20),
-              FilledButton.tonal(
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
+              OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
           ],
         ),
@@ -204,8 +203,6 @@ Future<bool> confirmCertificate(BuildContext context, UntrustedCertificate e) {
     destructive: e.changed,
   );
 }
-
-const listPadding = EdgeInsets.fromLTRB(16, 8, 16, 24);
 
 /// Ejecuta una acción con aviso de progreso y de resultado.
 Future<bool> runAction(

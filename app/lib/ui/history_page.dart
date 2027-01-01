@@ -8,6 +8,8 @@ import '../panels/history.dart';
 import 'line_chart.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
 
 /// Gráficas de lo que ha usado el servidor. Las guarda Mictlan en él.
 class HistoryPage extends StatefulWidget {
@@ -182,8 +184,8 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final h = _data;
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Gráficas'))),
+    return BigPage(
+      title: tr('Gráficas'),
       body: Column(
         children: [
           Padding(
@@ -206,14 +208,14 @@ class _HistoryPageState extends State<HistoryPage> {
                 ? _error == null
                       ? const Center(child: CircularProgressIndicator())
                       : MessageView(
-                          icon: Icons.show_chart,
+                          icon: Ic.chartLine,
                           text: describeError(_error!),
                           actionLabel: tr('Reintentar'),
                           onAction: _load,
                         )
                 : h.points.length < 2
                 ? MessageView(
-                    icon: Icons.show_chart,
+                    icon: Ic.chartLine,
                     text: tr(
                       'Todavía no hay historial. Mictlan empezó a guardarlo hace un momento: vuelve en unos minutos.',
                     ),
@@ -227,7 +229,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       duration: const Duration(milliseconds: 150),
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: listPadding,
+                        padding: listPadding(context),
                         children: [
                           _chart(
                             'CPU',

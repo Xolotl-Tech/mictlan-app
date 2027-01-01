@@ -8,6 +8,8 @@ import 'log_view.dart';
 import 'server_page.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
 
 /// Contenedores del servidor. Crearlos y borrarlos no se hace desde aquí.
 class DockerPage extends StatelessWidget {
@@ -20,8 +22,8 @@ class DockerPage extends StatelessWidget {
   final Future<void> Function(UntrustedCertificate) onUntrusted;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('Docker')),
+  Widget build(BuildContext context) => BigPage(
+    title: 'Docker',
     body: Loader<DockerState>(
       load: client.docker,
       every: const Duration(seconds: 10),
@@ -32,7 +34,7 @@ class DockerPage extends StatelessWidget {
               padding: const EdgeInsets.only(top: 80),
               children: [
                 MessageView(
-                  icon: Icons.inbox_outlined,
+                  icon: Ic.inbox,
                   text: state.installed
                       ? tr('No hay contenedores en este servidor.')
                       : tr('Este servidor no tiene Docker.'),
@@ -48,59 +50,60 @@ class DockerPage extends StatelessWidget {
     List<DockerContainer> all,
     Future<void> Function() reload,
   ) {
-    final theme = Theme.of(context);
+    final small = Theme.of(context).textTheme.bodySmall;
     final now = DateTime.now();
-    final grouped = all.any((c) => c.project.isNotEmpty);
+    final projects = <String, List<DockerContainer>>{};
+    for (final c in all) {
+      (projects[c.project] ??= []).add(c);
+    }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: listPadding,
+      padding: listPadding(context),
       children: [
-        for (final (i, c) in all.indexed) ...[
-          if (grouped && (i == 0 || all[i - 1].project != c.project))
-            Padding(
-              padding: EdgeInsets.fromLTRB(4, i == 0 ? 0 : 12, 4, 8),
-              child: Text(
-                c.project.isEmpty
-                    ? tr('Sueltos')
-                    : tr('Proyecto {0}', [c.project]),
-                style: theme.textTheme.titleSmall,
-              ),
+        for (final (i, e) in projects.entries.indexed) ...[
+          if (projects.length > 1 || e.key.isNotEmpty)
+            Section(
+              e.key.isEmpty ? tr('Sueltos') : tr('Proyecto {0}', [e.key]),
+              first: i == 0,
             ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                title: Text(c.name),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Group(
+            inset: stateInset,
+            children: [
+              for (final c in e.value)
+                StateRow(
+                  icon: StateIcon.of(context, c.healthy, ''),
+                  over: c.status(now),
+                  title: c.name,
+                  trailing: const Chevron(),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ContainerPage(
+                          client: client,
+                          container: c,
+                          onUntrusted: onUntrusted,
+                        ),
+                      ),
+                    );
+                    if (context.mounted) await reload();
+                  },
                   children: [
-                    Text(c.shortImage, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text(
+                      c.shortImage,
+                      style: small,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     if (c.ports.isNotEmpty)
                       Text(
                         tr(c.ports.length == 1 ? 'Puerto {0}' : 'Puertos {0}', [
                           c.ports.map((p) => p.label).join(', '),
                         ]),
+                        style: small,
                       ),
-                    const SizedBox(height: 4),
-                    _Status(c, now),
                   ],
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ContainerPage(
-                        client: client,
-                        container: c,
-                        onUntrusted: onUntrusted,
-                      ),
-                    ),
-                  );
-                  if (context.mounted) await reload();
-                },
-              ),
-            ),
+            ],
           ),
         ],
       ],
@@ -185,8 +188,9 @@ class ContainerPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(container.name)),
+  Widget build(BuildContext context) => BigPage(
+    title: container.name,
+    over: 'Docker',
     body: Loader<(DockerContainer?, List<LogLine>, String?)>(
       load: _load,
       onUntrusted: onUntrusted,
@@ -194,7 +198,7 @@ class ContainerPage extends StatelessWidget {
         final (c, lines, problem) = data;
         if (c == null) {
           return MessageView(
-            icon: Icons.inbox_outlined,
+            icon: Ic.inbox,
             text: tr('Ese contenedor ya no existe.'),
           );
         }
@@ -243,7 +247,7 @@ class ContainerPage extends StatelessWidget {
                           onPressed: () => _run(context, c, a, reload),
                           child: Text(a.label),
                         )
-                      : FilledButton.tonal(
+                      : OutlinedButton(
                           onPressed: () => _run(context, c, a, reload),
                           child: Text(a.label),
                         ),

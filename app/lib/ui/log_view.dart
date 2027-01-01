@@ -5,6 +5,8 @@ import '../panels/panel_http.dart';
 import '../panels/server_logs.dart';
 import 'server_page.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
 
 /// Una página que solo enseña un registro.
 class LogPage extends StatelessWidget {
@@ -25,8 +27,8 @@ class LogPage extends StatelessWidget {
   final Future<void> Function(UntrustedCertificate) onUntrusted;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title)),
+  Widget build(BuildContext context) => BigPage(
+    title: title,
     body: Loader<List<LogLine>>(
       load: load,
       onUntrusted: onUntrusted,
@@ -78,12 +80,12 @@ class LogView extends StatelessWidget {
             if (lines.isNotEmpty)
               IconButton(
                 tooltip: tr('Copiar registros'),
-                icon: const Icon(Icons.copy_outlined),
+                icon: const Icon(Ic.copy, size: 20),
                 onPressed: () => _copy(context),
               ),
             IconButton(
               tooltip: tr('Actualizar'),
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Ic.refreshCw, size: 20),
               onPressed: reload,
             ),
           ],

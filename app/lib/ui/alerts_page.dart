@@ -10,6 +10,8 @@ import 'rules_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
 
 /// Historial de alertas de un servidor, con lo que se puede hacer en cada una.
 class AlertsList extends StatelessWidget {
@@ -35,10 +37,22 @@ class AlertsList extends StatelessWidget {
     return null;
   }
 
+  /// Ya vienen de la más nueva a la más vieja.
+  List<(String, List<ServerAlert>)> _days() {
+    final now = DateTime.now();
+    final days = <(String, List<ServerAlert>)>[];
+    for (final a in state.alerts) {
+      final day = formatWhenDay(a.time, now);
+      if (days.isEmpty || days.last.$1 != day) days.add((day, []));
+      days.last.$2.add(a);
+    }
+    return days;
+  }
+
   @override
   Widget build(BuildContext context) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
-    padding: listPadding,
+    padding: listPadding(context),
     children: [
       if (phone case final phone?)
         ListenableBuilder(
@@ -47,20 +61,25 @@ class AlertsList extends StatelessWidget {
               ? const SizedBox.shrink()
               : Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.notifications_off_outlined),
-                      title: Text(tr('Este teléfono no te avisa')),
-                      subtitle: Text(
-                        tr(
-                          'Las alertas se guardan aquí, pero sin notificación.',
+                  child: Group(
+                    children: [
+                      ListTile(
+                        contentPadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+                        leading: const IconTile(Ic.bellOff, Tint.red),
+                        horizontalTitleGap: 16,
+                        minLeadingWidth: 30,
+                        title: Text(tr('Este teléfono no te avisa')),
+                        subtitle: Text(
+                          tr(
+                            'Las alertas se guardan aquí, pero sin notificación.',
+                          ),
+                        ),
+                        trailing: TextButton(
+                          onPressed: () => enablePhoneAlerts(context, phone),
+                          child: Text(tr('Activar')),
                         ),
                       ),
-                      trailing: TextButton(
-                        onPressed: () => enablePhoneAlerts(context, phone),
-                        child: Text(tr('Activar')),
-                      ),
-                    ),
+                    ],
                   ),
                 ),
         ),
@@ -68,26 +87,31 @@ class AlertsList extends StatelessWidget {
         Padding(
           padding: EdgeInsets.only(top: 80),
           child: MessageView(
-            icon: Icons.verified_user_outlined,
+            icon: Ic.shieldCheck,
             text: tr(
               'Todo en orden. Si pasa algo en el servidor, aparecerá aquí.',
             ),
           ),
         ),
-      for (final a in state.alerts)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: _AlertCard(
-            a,
-            client,
-            alerts: alerts,
-            reload: reload,
-            extra: switch (_proposal(a.rule)) {
-              final p? => RuleDetails(p, alerts, reload),
-              null => null,
-            },
-          ),
+      for (final (i, (day, list)) in _days().indexed) ...[
+        Section(day, first: i == 0),
+        Group(
+          inset: stateInset,
+          children: [
+            for (final a in list)
+              _AlertRow(
+                a,
+                client,
+                alerts: alerts,
+                reload: reload,
+                extra: switch (_proposal(a.rule)) {
+                  final p? => RuleDetails(p, alerts, reload),
+                  null => null,
+                },
+              ),
+          ],
         ),
+      ],
     ],
   );
 }
@@ -107,8 +131,8 @@ Future<void> enablePhoneAlerts(BuildContext context, PhoneAlerts phone) async {
   }
 }
 
-class _AlertCard extends StatelessWidget {
-  const _AlertCard(
+class _AlertRow extends StatelessWidget {
+  const _AlertRow(
     this.alert,
     this.client, {
     required this.alerts,
@@ -181,85 +205,79 @@ class _AlertCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = StatusColors.of(context);
-    final (icon, color) = switch (alert.level) {
-      AlertLevel.critical => (Icons.error, colors.bad),
-      AlertLevel.warning => (Icons.warning_amber, colors.warn),
-      AlertLevel.info => (Icons.info_outline, theme.colorScheme.primary),
-    };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(alert.title, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  extra ?? Text(alert.body),
-                  const SizedBox(height: 4),
-                  Text(
-                    formatWhen(alert.time, DateTime.now()),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (alert.cert case final site?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: RenewCertificate(
-                        client: alerts,
-                        site: site,
-                        onDone: reload,
-                      ),
-                    ),
-                  if (alert.service != null || alert.ip != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Wrap(
-                        spacing: 8,
-                        children: [
-                          if (alert.service != null)
-                            FilledButton.tonal(
-                              onPressed: () => _restart(context),
-                              child: Text(tr('Iniciar servicio')),
-                            ),
-                          if (alert.ip != null)
-                            FilledButton.tonal(
-                              onPressed: () => _block(context),
-                              child: Text(tr('Bloquear {0}', [alert.ip])),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
+    final buttons = [
+      if (alert.service != null)
+        OutlinedButton(
+          onPressed: () => _restart(context),
+          child: Text(tr('Iniciar servicio')),
+        ),
+      if (alert.ip != null)
+        OutlinedButton(
+          onPressed: () => _block(context),
+          child: Text(tr('Bloquear {0}', [alert.ip])),
+        ),
+    ];
+    return StateRow(
+      icon: switch (alert.level) {
+        AlertLevel.critical => StateIcon(Ic.circleX, colors.bad, tr('Grave')),
+        AlertLevel.warning => StateIcon(
+          Ic.triangleAlert,
+          colors.warn,
+          tr('Aviso'),
+        ),
+        AlertLevel.info => StateIcon(
+          Ic.info,
+          theme.colorScheme.onSurfaceVariant,
+          tr('Información'),
+        ),
+      },
+      over: alert.kind.label,
+      overEnd: _clock(alert.time),
+      title: alert.title,
+      children: [
+        const SizedBox(height: 2),
+        extra ??
+            Text(
+              alert.body,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ],
-        ),
-      ),
+        if (alert.cert case final site?)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: RenewCertificate(client: alerts, site: site, onDone: reload),
+          ),
+        if (buttons.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
+          ),
+      ],
     );
   }
 }
 
-String formatWhen(DateTime t, DateTime now) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  final clock = '${two(t.hour)}:${two(t.minute)}';
-  final days = DateTime.utc(
-    now.year,
-    now.month,
-    now.day,
-  ).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
-  return switch (days) {
-    0 => tr('Hoy, {0}', [clock]),
-    1 => tr('Ayer, {0}', [clock]),
-    _ => '${formatDate(t)}, $clock',
-  };
-}
+String _clock(DateTime t) =>
+    '${'${t.hour}'.padLeft(2, '0')}:${'${t.minute}'.padLeft(2, '0')}';
+
+int _daysAgo(DateTime t, DateTime now) => DateTime.utc(
+  now.year,
+  now.month,
+  now.day,
+).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
+
+String formatWhenDay(DateTime t, DateTime now) => switch (_daysAgo(t, now)) {
+  0 => tr('Hoy'),
+  1 => tr('Ayer'),
+  _ => formatDate(t),
+};
+
+String formatWhen(DateTime t, DateTime now) => switch (_daysAgo(t, now)) {
+  0 => tr('Hoy, {0}', [_clock(t)]),
+  1 => tr('Ayer, {0}', [_clock(t)]),
+  _ => '${formatDate(t)}, ${_clock(t)}',
+};
 
 /// Qué avisa, desde cuánto y por dónde.
 class AlertSettingsPage extends StatefulWidget {
@@ -339,11 +357,11 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Ajustes de alertas'))),
+  Widget build(BuildContext context) => BigPage(
+    title: tr('Ajustes de alertas'),
     body: _error != null
         ? MessageView(
-            icon: Icons.cloud_off,
+            icon: Ic.cloudOff,
             text: describeError(_error!),
             actionLabel: tr('Reintentar'),
             onAction: _load,
@@ -351,135 +369,122 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
         : _state == null
         ? const Center(child: CircularProgressIndicator())
         : ListView(
-            padding: listPadding,
+            padding: listPadding(context),
             children: [
               if (widget.phone case final phone?) ...[
-                _Heading(tr('Este teléfono')),
-                Card(
-                  child: ListenableBuilder(
-                    listenable: phone,
-                    builder: (context, _) => Column(
-                      children: [
-                        SwitchListTile(
-                          title: Text(tr('Notificaciones de Mictlan')),
-                          subtitle: Text(
-                            Theme.of(context).platform == TargetPlatform.iOS
-                                ? tr(
-                                    'Al momento con la app abierta. Cerrada, cuando iOS lo permite: puede tardar horas.',
-                                  )
-                                : tr('Al momento, también con la app cerrada.'),
-                          ),
-                          value: phone.enabled,
-                          onChanged: (on) => on
-                              ? enablePhoneAlerts(context, phone)
-                              : phone.setEnabled(false),
+                Section(tr('Este teléfono'), first: true),
+                ListenableBuilder(
+                  listenable: phone,
+                  builder: (context, _) => Group(
+                    children: [
+                      SwitchListTile(
+                        title: Text(tr('Notificaciones de Mictlan')),
+                        subtitle: Text(
+                          Theme.of(context).platform == TargetPlatform.iOS
+                              ? tr(
+                                  'Al momento con la app abierta. Cerrada, cuando iOS lo permite: puede tardar horas.',
+                                )
+                              : tr('Al momento, también con la app cerrada.'),
                         ),
-                        if (phone.enabled)
-                          ListTile(
-                            title: Text(tr('Enviar una prueba')),
-                            trailing: const Icon(Icons.send_outlined),
-                            onTap: () => runAction(
-                              context,
-                              () => widget.client.test('app'),
-                              done: tr('Prueba enviada.'),
-                            ),
+                        value: phone.enabled,
+                        onChanged: (on) => on
+                            ? enablePhoneAlerts(context, phone)
+                            : phone.setEnabled(false),
+                      ),
+                      if (phone.enabled)
+                        ListTile(
+                          title: Text(tr('Enviar una prueba')),
+                          trailing: const Icon(Ic.send, size: 18),
+                          onTap: () => runAction(
+                            context,
+                            () => widget.client.test('app'),
+                            done: tr('Prueba enviada.'),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               ],
-              _Heading(tr('Qué avisar')),
-              Card(
-                child: Column(
-                  children: [
-                    for (final k in AlertKind.values)
-                      if (k != AlertKind.other)
-                        SwitchListTile(
-                          title: Text(k.label),
-                          subtitle: Text(k.detail),
-                          value: !_settings.muted.contains(k.name),
-                          onChanged: (on) => _save(
-                            _settings.copyWith(
-                              muted: on
-                                  ? ({..._settings.muted}..remove(k.name))
-                                  : {..._settings.muted, k.name},
-                            ),
+              Section(tr('Qué avisar'), first: widget.phone == null),
+              Group(
+                children: [
+                  for (final k in AlertKind.values)
+                    if (k != AlertKind.other)
+                      SwitchListTile(
+                        title: Text(k.label),
+                        subtitle: Text(k.detail),
+                        value: !_settings.muted.contains(k.name),
+                        onChanged: (on) => _save(
+                          _settings.copyWith(
+                            muted: on
+                                ? ({..._settings.muted}..remove(k.name))
+                                : {..._settings.muted, k.name},
                           ),
                         ),
-                  ],
-                ),
+                      ),
+                ],
               ),
-              _Heading(tr('A partir de cuánto')),
-              Card(
-                child: Column(
-                  children: [
-                    _Limit(
-                      tr('Disco'),
-                      _settings.disk,
-                      (v) => _save(_settings.copyWith(disk: v)),
-                    ),
-                    _Limit(
-                      'CPU',
-                      _settings.cpu,
-                      (v) => _save(_settings.copyWith(cpu: v)),
-                    ),
-                    _Limit(
-                      tr('Memoria'),
-                      _settings.memory,
-                      (v) => _save(_settings.copyWith(memory: v)),
-                    ),
-                  ],
-                ),
+              Section(tr('A partir de cuánto')),
+              Group(
+                children: [
+                  _Limit(
+                    tr('Disco'),
+                    _settings.disk,
+                    (v) => _save(_settings.copyWith(disk: v)),
+                  ),
+                  _Limit(
+                    'CPU',
+                    _settings.cpu,
+                    (v) => _save(_settings.copyWith(cpu: v)),
+                  ),
+                  _Limit(
+                    tr('Memoria'),
+                    _settings.memory,
+                    (v) => _save(_settings.copyWith(memory: v)),
+                  ),
+                ],
               ),
               if (_state!.rules case final rules?) ...[
-                _Heading(tr('Responder a ataques')),
-                Card(
-                  child: ListTile(
-                    title: Text(tr('Reglas propuestas por Claude')),
-                    subtitle: Text(
-                      rules.problem.isNotEmpty
+                Section(tr('Responder a ataques')),
+                Group(
+                  children: [
+                    LinkRow(
+                      leading: const IconTile(Ic.bot, Tint.violet),
+                      title: tr('Reglas propuestas por Claude'),
+                      detail: rules.problem.isNotEmpty
                           ? rules.problem
                           : rules.on
                           ? tr('Activo')
                           : tr('Apagado'),
+                      onTap: () => _rules(rules),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _rules(rules),
-                  ),
-                ),
-              ],
-              _Heading(tr('Avisar también por')),
-              Card(
-                child: Column(
-                  children: [
-                    for (final spec in channelSpecs)
-                      ListTile(
-                        title: Text(spec.label),
-                        subtitle: Text(
-                          _state!.channels[spec.id]?['on'] == true
-                              ? tr('Activo')
-                              : tr('Apagado'),
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _channel(spec),
-                      ),
                   ],
                 ),
+              ],
+              Section(tr('Avisar también por')),
+              Group(
+                inset: tileInset,
+                children: [
+                  for (final spec in channelSpecs)
+                    LinkRow(
+                      leading: switch (spec.id) {
+                        'whatsapp' => const IconTile(
+                          Ic.messageCircle,
+                          Tint.green,
+                        ),
+                        'telegram' => const IconTile(Ic.send, Tint.blue),
+                        _ => const IconTile(Ic.hash, Tint.red),
+                      },
+                      title: spec.label,
+                      detail: _state!.channels[spec.id]?['on'] == true
+                          ? tr('Activo')
+                          : tr('Apagado'),
+                      onTap: () => _channel(spec),
+                    ),
+                ],
               ),
             ],
           ),
-  );
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
   );
 }
 
@@ -506,8 +511,16 @@ class _LimitState extends State<_Limit> {
         children: [
           Row(
             children: [
-              Expanded(child: Text(widget.label)),
-              Text('${value.round()} %'),
+              Expanded(
+                child: Text(
+                  widget.label,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+              Text(
+                '${value.round()} %',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
             ],
           ),
           Slider(
@@ -666,18 +679,24 @@ class _ChannelPageState extends State<ChannelPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.spec.label)),
+  Widget build(BuildContext context) => BigPage(
+    title: widget.spec.label,
+    over: tr('Avisar también por'),
     body: ListView(
-      padding: listPadding,
+      padding: listPadding(context),
       children: [
-        Text(tr(widget.spec.intro)),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr('Avisar por {0}', [widget.spec.label])),
-          value: _on,
-          onChanged: (v) => setState(() => _on = v),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+          child: Text(tr(widget.spec.intro)),
+        ),
+        Group(
+          children: [
+            SwitchListTile(
+              title: Text(tr('Avisar por {0}', [widget.spec.label])),
+              value: _on,
+              onChanged: (v) => setState(() => _on = v),
+            ),
+          ],
         ),
         for (final f in widget.spec.fields)
           Padding(

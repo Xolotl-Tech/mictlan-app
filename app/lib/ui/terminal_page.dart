@@ -10,6 +10,9 @@ import '../panels/panel_http.dart';
 import '../panels/terminal.dart';
 import 'widgets.dart';
 import '../l10n.dart';
+import 'icons.dart';
+import 'parts.dart';
+import 'theme.dart';
 
 /// Terminal del servidor: pide permiso la primera vez, y Face ID, huella o el
 /// código del teléfono cada vez que se abre.
@@ -179,8 +182,10 @@ class _TerminalPageState extends State<TerminalPage> {
           navigator.pop();
         }
       },
-      child: Scaffold(
-        appBar: AppBar(title: Text(tr('Terminal de {0}', [widget.name]))),
+      child: BigPage(
+        title: tr('Terminal'),
+        over: widget.name,
+        compact: session != null,
         body: session != null
             ? _Session(session: session, terminal: _terminal!)
             : _busy
@@ -216,7 +221,7 @@ class _TerminalPageState extends State<TerminalPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
       children: [
-        Icon(Icons.terminal, size: 48, color: theme.colorScheme.primary),
+        Icon(Ic.terminal, size: 44, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(height: 16),
         if (_problem != null) ...[
           Text(
@@ -369,12 +374,13 @@ class _SessionState extends State<_Session> {
           enableSuggestions: false,
           deleteDetection: true,
           keyboardType: TextInputType.visiblePassword,
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(10),
+          theme: _dark,
           textStyle: TerminalStyle(fontSize: _size),
         ),
       ),
       Material(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        color: StatusColors.of(context).raised,
         child: SafeArea(
           top: false,
           child: SizedBox(
@@ -389,35 +395,35 @@ class _SessionState extends State<_Session> {
                 _Key(
                   tr('Subir'),
                   () => _terminal.keyInput(TerminalKey.arrowUp),
-                  icon: Icons.keyboard_arrow_up,
+                  icon: Ic.chevronUp,
                 ),
                 _Key(
                   tr('Bajar'),
                   () => _terminal.keyInput(TerminalKey.arrowDown),
-                  icon: Icons.keyboard_arrow_down,
+                  icon: Ic.chevronDown,
                 ),
                 _Key(
                   tr('Izquierda'),
                   () => _terminal.keyInput(TerminalKey.arrowLeft),
-                  icon: Icons.keyboard_arrow_left,
+                  icon: Ic.chevronLeft,
                 ),
                 _Key(
                   tr('Derecha'),
                   () => _terminal.keyInput(TerminalKey.arrowRight),
-                  icon: Icons.keyboard_arrow_right,
+                  icon: Ic.chevronRight,
                 ),
                 for (final c in const ['/', '-', '|', '~'])
                   _Key(c, () => _terminal.textInput(c)),
-                _Key(tr('Pegar'), _paste, icon: Icons.content_paste),
+                _Key(tr('Pegar'), _paste, icon: Ic.clipboardPaste),
                 _Key(
                   tr('Letra más chica'),
                   () => setState(() => _size = (_size - 1).clamp(8, 24)),
-                  icon: Icons.text_decrease,
+                  icon: Ic.aArrowDown,
                 ),
                 _Key(
                   tr('Letra más grande'),
                   () => setState(() => _size = (_size + 1).clamp(8, 24)),
-                  icon: Icons.text_increase,
+                  icon: Ic.aArrowUp,
                 ),
               ],
             ),
@@ -427,6 +433,33 @@ class _SessionState extends State<_Session> {
     ],
   );
 }
+
+const _dark = TerminalTheme(
+  cursor: amber,
+  selectionCursor: amber,
+  selection: Color(0x66F5B62E),
+  foreground: Color(0xFFE6E8EB),
+  background: obsidian,
+  black: Color(0xFF2C3037),
+  red: Color(0xFFFF7B72),
+  green: Color(0xFF46C07A),
+  yellow: Color(0xFFF5B62E),
+  blue: Color(0xFF6E9BFF),
+  magenta: Color(0xFFB79AF2),
+  cyan: Color(0xFF4FC3CF),
+  white: Color(0xFFD5D9DE),
+  brightBlack: Color(0xFF7B828D),
+  brightRed: Color(0xFFFFA198),
+  brightGreen: Color(0xFF7FE0A6),
+  brightYellow: Color(0xFFFFD067),
+  brightBlue: Color(0xFFA2C0FF),
+  brightMagenta: Color(0xFFD3C0FA),
+  brightCyan: Color(0xFF8FE0E8),
+  brightWhite: Colors.white,
+  searchHitBackground: Color(0xFFF5B62E),
+  searchHitBackgroundCurrent: Color(0xFFFFD067),
+  searchHitForeground: Color(0xFF14161A),
+);
 
 /// Tecla que el teclado del teléfono no tiene. No le quita el foco.
 class _Key extends StatelessWidget {
