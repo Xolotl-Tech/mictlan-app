@@ -69,8 +69,10 @@ anteriores puede verse la última pantalla.
 Las detecta Mictlan en el servidor. Cada teléfono decide si notifica, en
 Alertas, Ajustes.
 
-- Android: al momento, también con la app cerrada. Mantiene una notificación
-  fija, que es lo que Android exige para no cortar la conexión.
+- Android: en segundos, también con la app cerrada, si se permiten las
+  notificaciones y el uso de batería sin restricción. Mantiene una notificación
+  fija, que es lo que Android exige para no cortar la conexión. «Forzar
+  detención» apaga los avisos hasta volver a abrir la app.
 - iPhone: al momento con la app abierta. Cerrada, solo cuando iOS concede una
   revisión en segundo plano, que puede tardar horas; si se cierra a la fuerza,
   no revisa. Avisar siempre al momento requiere push de Apple, que necesita la
