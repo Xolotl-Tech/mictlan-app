@@ -12,7 +12,7 @@ tiene IP pública. Vigila el servidor y te dice qué pasó: un servicio detenido
 el disco lleno, un ataque por SSH o un bot que escanea tus sitios, y si ese bot
 encontró algo.
 
-![Resumen, alertas, gráficas y Docker en la app, con datos de ejemplo](docs/capturas.png)
+![Servidores en grupos, resumen, alertas y gráficas en la app, con datos de ejemplo](docs/capturas.png)
 
 > **Beta.** El programa del servidor corre como root. Tuvo una revisión interna,
 > no una auditoría de seguridad externa. Pruébalo en un servidor que no sea
@@ -31,6 +31,7 @@ encontró algo.
 - Las alertas siguen funcionando aunque el panel se caiga.
 - La app pide Face ID, huella, rostro o el código del teléfono al abrirla y
   antes de cada cambio en el servidor.
+- Varios servidores en la misma app, en grupos por cliente o proyecto si quieres.
 - Gráficas de CPU, memoria, disco y red de hasta 30 días.
 - Contenedores de Docker: verlos, iniciarlos, detenerlos y leer sus registros.
 - Terminal del servidor, apagada hasta que la permites en el plugin. Abre como

@@ -12,7 +12,7 @@ IP. It watches the server and tells you what happened: a service that stopped,
 a full disk, an SSH attack, or a bot scanning your sites, and whether that bot
 found anything.
 
-![Summary, alerts, charts and Docker in the app, with sample data](docs/capturas.png)
+![Servers in groups, summary, alerts and charts in the app, with sample data](docs/capturas.png)
 
 > **Beta.** The server program runs as root. It has had an internal review, not
 > an external security audit. Try it on a server you can afford to break.
@@ -31,6 +31,7 @@ found anything.
 - Alerts keep working when the panel is down.
 - The app asks for Face ID, a fingerprint, face or the phone's passcode when it
   opens and before every change to the server.
+- Several servers in one app, in groups by client or project if you want.
 - Charts of CPU, memory, disk and network for up to 30 days.
 - Docker containers: view, start, stop and restart them, and read their logs.
 - A server terminal, off until you allow it in the plugin. It opens as **root**,
