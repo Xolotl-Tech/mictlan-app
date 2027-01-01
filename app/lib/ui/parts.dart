@@ -366,18 +366,36 @@ EdgeInsets listPadding(BuildContext context) =>
 
 /// Título de un grupo dentro de una lista.
 class Section extends StatelessWidget {
-  const Section(this.text, {super.key, this.first = false});
+  const Section(this.text, {super.key, this.first = false, this.trailing});
   final String text;
   final bool first;
 
+  /// Un botón a la derecha, que ya trae su propio margen.
+  final Widget? trailing;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(4, first ? 4 : 22, 4, 8),
-    child: Semantics(
+  Widget build(BuildContext context) {
+    final title = Semantics(
       header: true,
       child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-    ),
-  );
+    );
+    final trailing = this.trailing;
+    if (trailing == null) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(4, first ? 4 : 22, 4, 8),
+        child: title,
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.fromLTRB(4, first ? 0 : 12, 0, 0),
+      child: Row(
+        children: [
+          Expanded(child: title),
+          trailing,
+        ],
+      ),
+    );
+  }
 }
 
 /// Filas juntas en una sola tarjeta, separadas por una línea que empieza donde
