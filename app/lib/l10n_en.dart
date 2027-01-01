@@ -920,4 +920,7 @@ const english = <String, String>{
   'Aviso': 'Warning',
   'Información': 'Information',
   'En línea, casi lleno': 'Online, almost full',
+  'Todos': 'All',
+  'Proxy inverso': 'Reverse proxy',
+  'Estático': 'Static',
 };

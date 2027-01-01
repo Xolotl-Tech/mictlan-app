@@ -14,6 +14,9 @@ class FakeAaPanel {
   bool ipAllowed = true;
   bool apiEnabled = true;
   int siteCount = 2;
+
+  /// Proyectos por tipo; el panel solo los da si se le pide ese tipo.
+  final projects = <String, List<Map<String, Object?>>>{};
   final siteStatus = <String, String>{};
   final actions = <Map<String, String>>[];
   String? nextError;
@@ -133,7 +136,26 @@ class FakeAaPanel {
             ],
           },
         };
+      case '/project/nodejs/get_project_list model':
+        return {'page': '', 'data': projects['Node'] ?? const []};
       case '/data getData':
+        if (form['project_type'] case final type? when !legacy) {
+          return {
+            'page': '',
+            'data': [
+              for (final p in projects[type] ?? const <Map<String, Object?>>[])
+                {
+                  'id': p['id'],
+                  'name': p['name'],
+                  'path': '/www/wwwroot/${p['name']}',
+                  'status': '1',
+                  'php_version': 'Static',
+                  'ssl': -1,
+                  'project_type': type,
+                },
+            ],
+          };
+        }
         final limit = int.parse(form['limit']!);
         // Como page.Page: una página pasada del final repite la última.
         final last = siteCount == 0 ? 1 : (siteCount / limit).ceil();
@@ -152,6 +174,7 @@ class FakeAaPanel {
                   'name': 'sitio$id.com',
                   'path': '/www/wwwroot/sitio$id.com',
                   'status': siteStatus['$id'] ?? '1',
+                  'project_type': 'PHP',
                   'php_version': id == 1 ? '8.2' : 'Static',
                   'ssl': id == 1 ? {'endtime': 60} : -1,
                 }

@@ -270,6 +270,7 @@ func newHandler(cfg AgentConfig) (http.Handler, error) {
 	}
 	mux.Handle("/_mictlan/tasks/", paired(tasksHandler(aaPanelDir, cronDir)))
 	mux.Handle("/_mictlan/errors/", paired(siteLogsHandler("/")))
+	mux.Handle("/_mictlan/tech/", paired(siteTechHandler("/")))
 	mux.Handle("/_mictlan/docker/", paired(newDocker("/var/run/docker.sock").handler()))
 	if cfg.Backups != nil {
 		mux.Handle("/_mictlan/backups/", paired(cfg.Backups.handler()))

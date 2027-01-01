@@ -890,4 +890,7 @@ const chinese = <String, String>{
   'Aviso': '警告',
   'Información': '信息',
   'En línea, casi lleno': '在线，即将占满',
+  'Todos': '全部',
+  'Proxy inverso': '反向代理',
+  'Estático': '静态',
 };
