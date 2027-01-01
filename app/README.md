@@ -85,8 +85,10 @@ Alertas, Ajustes.
 Las pruebas de `test/tezcapanel_live_test.dart` necesitan un Tezcapanel de
 pruebas (`TEZCA_URL`, `TEZCA_USER`, `TEZCA_PASSWORD`); sin él se omiten.
 
-- Android: `flutter build apk --release`. Está firmado con la clave de
-  depuración; para Google Play configura la tuya en `android/app/build.gradle.kts`.
+- Android: `flutter build apk --release`. Sin `android/key.properties`
+  sale con la clave de depuración, que no sirve para actualizar encima del APK de
+  Releases. Para usar tu propia firma, crea ese archivo con `storeFile`,
+  `storePassword`, `keyAlias` y `keyPassword`. Git lo ignora.
 - iOS: necesita una Mac con Xcode. Abre `ios/Runner.xcworkspace`, elige tu
   equipo en Signing & Capabilities y ejecuta en el iPhone.
 

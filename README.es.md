@@ -12,6 +12,8 @@ tiene IP pública. Vigila el servidor y te dice qué pasó: un servicio detenido
 el disco lleno, un ataque por SSH o un bot que escanea tus sitios, y si ese bot
 encontró algo.
 
+![Resumen, alertas, gráficas y Docker en la app, con datos de ejemplo](docs/capturas.png)
+
 > **Beta.** El programa del servidor corre como root. Tuvo una revisión interna,
 > no una auditoría de seguridad externa. Pruébalo en un servidor que no sea
 > crítico.
@@ -46,7 +48,10 @@ encontró algo.
 - Un servidor Linux con systemd y aaPanel. x86_64, o arm64 como experimento:
   no lo hemos probado.
 - Un dominio en Cloudflare y un túnel (`cloudflared`) corriendo en el servidor.
-- Android 7 o posterior. En iPhone, por ahora, compilas la app con Xcode.
+- Android 7 o posterior. En iPhone, el archivo de Releases va sin firma: fírmalo
+  con tu propia cuenta de Apple, con una herramienta como Sideloadly o AltStore, o
+  compila la app con Xcode. Con una cuenta gratis hay que volver a firmarla cada 7
+  días.
 
 ## Instalar
 
@@ -109,9 +114,12 @@ aaPanel ni Cloudflare, ni cuenta con su respaldo.
 - `server/`: programa en Go que corre junto al panel.
 - `aapanel-plugin/`: el plugin. `sh aapanel-plugin/construir.sh` arma su zip.
 
+La app, el plugin y el programa del servidor llevan el mismo número de versión.
+
 Las pruebas se corren con `go test ./...` en `server/` y `flutter test` en
 `app/`. Las claves de `app/test/fixtures` son de un certificado inventado para
-las pruebas; no protegen nada.
+las pruebas; no protegen nada. Para ayudar, consulta
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Seguridad
 
