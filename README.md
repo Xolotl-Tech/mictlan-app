@@ -99,7 +99,9 @@ endorsed by Anthropic, aaPanel or Cloudflare.
 
 - **iPhone alerts** are instant only while the app is open. In the background,
   iOS decides when to check, which can take hours.
-- **Android background alerts** have not been tested on many phones.
+- **Android alerts** also arrive with the app closed, if you allow notifications
+  and unrestricted battery use. Force-stopping the app stops them until you open
+  it again. Not tested on many phones.
 - Experimental: rules suggested by Claude, ARM servers, and Telegram, Slack and
   WhatsApp alerts.
 - Alerts sent to Telegram, Slack or WhatsApp and Claude's suggestions are in

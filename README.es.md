@@ -100,7 +100,9 @@ aaPanel ni Cloudflare, ni cuenta con su respaldo.
 
 - **Alertas en iPhone:** son al momento solo con la app abierta. En segundo
   plano, iOS decide cuándo revisar y puede tardar horas.
-- **Alertas en segundo plano en Android:** no se han probado en muchos teléfonos.
+- **Alertas en Android:** también llegan con la app cerrada, si permites las
+  notificaciones y el uso de batería sin restricción. «Forzar detención» las
+  apaga hasta que vuelvas a abrir la app. No se ha probado en muchos teléfonos.
 - Experimental: las reglas sugeridas por Claude, los servidores ARM y las alertas
   por Telegram, Slack y WhatsApp.
 - Las alertas por Telegram, Slack y WhatsApp y las sugerencias de Claude están
