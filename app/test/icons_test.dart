@@ -66,6 +66,7 @@ void main() {
             child: RepaintBoundary(
               key: key,
               child: Icon(
+                // ignore: non_const_argument_for_const_parameter
                 IconData(code, fontFamily: 'Lucide'),
                 size: 20,
                 color: const Color(0xFF000000),
