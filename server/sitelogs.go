@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -15,16 +16,21 @@ import (
 
 var (
 	reErrorLog = regexp.MustCompile(`(?mi)^\s*(?:error_log|ErrorLog)\s+["']?([^\s;"']+)`)
+	reBlock    = regexp.MustCompile(`(?mi)^[ \t]*(?:server\s*\{|<VirtualHost\b)`)
 	reHosts    = regexp.MustCompile(`(?mi)^\s*(?:server_name|ServerName|ServerAlias)\s+([^;\n]+)`)
 )
 
 var errNoSite = errors.New("no existe el sitio")
 
-// siteErrors da las últimas líneas de errores de un sitio. El nombre viene del
-// teléfono y solo se compara: las rutas salen de la configuración.
-func siteErrors(root, site string) ([]logLine, error) {
-	var logs []string
-	known, nginx := false, false
+// siteConf es lo que un servidor web tiene configurado para un sitio.
+type siteConf struct {
+	text  string
+	nginx bool
+}
+
+// siteConfs busca la configuración de un sitio. El nombre viene del teléfono y
+// solo se compara: las rutas salen de la configuración.
+func siteConfs(root, site string) (found []siteConf) {
 	for _, src := range []struct {
 		pattern      string
 		panel, nginx bool
@@ -38,38 +44,68 @@ func siteErrors(root, site string) ([]logLine, error) {
 	} {
 		files, _ := filepath.Glob(filepath.Join(root, src.pattern))
 		for _, file := range files {
-			text := readFile(file)
 			if src.panel {
-				if reProject.ReplaceAllString(strings.TrimSuffix(filepath.Base(file), ".conf"), "") != site {
-					continue
+				if reProject.ReplaceAllString(strings.TrimSuffix(filepath.Base(file), ".conf"), "") == site {
+					found = append(found, siteConf{readFile(file), src.nginx})
 				}
-			} else if !serves(text, site) {
 				continue
 			}
-			known, nginx = true, nginx || src.nginx
-			for _, m := range reErrorLog.FindAllStringSubmatch(text, -1) {
-				path := strings.ReplaceAll(m[1], "${APACHE_LOG_DIR}", "/var/log/apache2")
-				if filepath.IsAbs(path) && path != "/dev/null" && !strings.Contains(path, "$") {
-					logs = append(logs, path)
+			for _, text := range serverBlocks(readFile(file)) {
+				if serves(text, site) {
+					found = append(found, siteConf{text, src.nginx})
 				}
 			}
 		}
 	}
-	if !known {
-		return nil, errNoSite
+	return found
+}
+
+// serverBlocks separa los sitios que comparten archivo, para no dar los
+// registros de uno como si fueran de otro.
+func serverBlocks(text string) (out []string) {
+	from := 0
+	for _, m := range reBlock.FindAllStringIndex(text, -1) {
+		out, from = append(out, text[from:m[0]]), m[0]
 	}
-	// Con Nginx y Apache configurados a la vez, el que está en uso escribió
-	// después.
-	var newest string
+	return append(out, text[from:])
+}
+
+// logPaths da los registros que nombra re en esa configuración.
+func logPaths(confs []siteConf, re *regexp.Regexp) (logs []string) {
+	for _, c := range confs {
+		for _, m := range re.FindAllStringSubmatch(c.text, -1) {
+			path := strings.ReplaceAll(m[1], "${APACHE_LOG_DIR}", "/var/log/apache2")
+			if filepath.IsAbs(path) && path != "/dev/null" && !strings.Contains(path, "$") {
+				logs = append(logs, path)
+			}
+		}
+	}
+	return logs
+}
+
+// newestLog elige el registro en uso: con Nginx y Apache configurados a la vez,
+// es el que se escribió después. Vacío si no existe ninguno.
+func newestLog(root string, logs []string) (newest string) {
 	var when time.Time
 	for _, path := range logs {
 		if st, err := os.Stat(filepath.Join(root, path)); err == nil && (newest == "" || st.ModTime().After(when)) {
 			newest, when = path, st.ModTime()
 		}
 	}
-	if newest != "" {
+	return newest
+}
+
+// siteErrors da las últimas líneas de errores de un sitio.
+func siteErrors(root, site string) ([]logLine, error) {
+	confs := siteConfs(root, site)
+	if len(confs) == 0 {
+		return nil, errNoSite
+	}
+	logs := logPaths(confs, reErrorLog)
+	if newest := newestLog(root, logs); newest != "" {
 		return lastLines(filepath.Join(root, newest), nil)
 	}
+	nginx := slices.ContainsFunc(confs, func(c siteConf) bool { return c.nginx })
 	if len(logs) == 0 && nginx {
 		// Sin registro propio, Nginx escribe en el general y dice de quién es.
 		return lastLines(filepath.Join(root, "/var/log/nginx/error.log"), func(l string) bool {

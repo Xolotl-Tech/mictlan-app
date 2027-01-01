@@ -2,6 +2,7 @@ import 'package:mictlan/panels/alerts.dart';
 import 'package:mictlan/panels/docker.dart';
 import 'package:mictlan/panels/history.dart';
 import 'package:mictlan/panels/server_logs.dart';
+import 'package:mictlan/panels/traffic.dart';
 
 AlertState alertState(
   List<ServerAlert> alerts, {
@@ -137,6 +138,17 @@ class FakeAlerts implements AlertsClient {
   Future<List<LogLine>> taskLog(String id) => dockerLogs(id);
   @override
   Future<List<LogLine>> siteErrors(String site) => dockerLogs(site);
+
+  /// Un SiteTraffic, o algo que lanzar.
+  Object Function(HistoryRange)? onTraffic;
+
+  @override
+  Future<SiteTraffic> siteTraffic(String site, HistoryRange range) async {
+    calls.add('traffic $site ${range.name}');
+    final r = onTraffic!(range);
+    if (r is SiteTraffic) return r;
+    throw r;
+  }
 
   @override
   Future<DockerState> dockerControl(String id, DockerAction action) async {

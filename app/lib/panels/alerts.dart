@@ -4,6 +4,7 @@ import 'link.dart';
 import 'models.dart';
 import 'panel_http.dart';
 import 'server_logs.dart';
+import 'traffic.dart';
 import '../l10n.dart';
 
 /// Alertas que detecta Mictlan junto al panel.
@@ -399,6 +400,18 @@ class AlertsClient {
   /// Lo último que Nginx o Apache anotaron como error de un sitio.
   Future<List<LogLine>> siteErrors(String site) =>
       _lines('errors/', query: {'site': site});
+
+  /// Un registro de visitas grande puede tardar en leerse.
+  Future<SiteTraffic> siteTraffic(String site, HistoryRange range) async =>
+      SiteTraffic.fromJson(
+        await _extra(
+          'GET',
+          'traffic/',
+          'points',
+          query: {'site': site, 'range': range.name},
+          timeout: const Duration(seconds: 60),
+        ),
+      );
 
   Future<List<LogLine>> _lines(
     String path, {
