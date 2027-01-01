@@ -329,6 +329,10 @@ const english = <String, String>{
   'Editar grupo': 'Edit group',
   'Borrar grupo': 'Delete group',
   'Crear grupo': 'Create group',
+  'Cambiar nombre': 'Rename',
+  'Nombre en la app': 'Name in the app',
+  'El nombre del servidor real no cambia.':
+      'The real server\'s name does not change.',
   'Mover a un grupo': 'Move to a group',
   'Nombre del grupo': 'Group name',
   'Cliente, empresa o proyecto': 'Client, company or project',

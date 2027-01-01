@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mictlan/data/server_store.dart';
 import 'package:mictlan/main.dart';
+import 'package:mictlan/panels/link.dart';
 import 'package:mictlan/panels/models.dart';
 import 'package:mictlan/ui/home_page.dart';
 
@@ -210,6 +211,54 @@ void main() {
     expect(store.groupOf('10'), isNull);
   });
 
+  testWidgets('cambiar el nombre de un servidor', (t) async {
+    final linked = ServerConfig(
+      id: '10',
+      name: 'Enlace',
+      kind: PanelKind.aapanel,
+      origin: Uri.parse('https://panel.mictlan'),
+      secret: '',
+      pinnedCert: 'ab12',
+      link: PanelLink(relay: 'r.mx', id: 'A' * 43, token: 't'),
+    );
+    final store = await open(
+      t,
+      servers: [linked, citas],
+      groups: const [
+        ServerGroup(id: 'a', name: 'Café', servers: {'10'}),
+      ],
+    );
+    final before = store.servers.first.toJson();
+    var told = 0;
+    store.addListener(() => told++);
+
+    await tap(t, find.byTooltip('Acciones de Enlace'));
+    await tap(t, find.text('Cambiar nombre'));
+    await t.enterText(find.byType(TextFormField), '  ');
+    await tap(t, find.text('Guardar'));
+    expect(find.text('Escribe un nombre.'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), ' Producción ');
+    await tap(t, find.text('Guardar'));
+    expect(find.text('Producción'), findsOneWidget);
+    expect(find.text('Enlace'), findsNothing);
+    // Así se enteran los avisos del teléfono.
+    expect(told, 1);
+    expect(store.groupOf('10')?.name, 'Café');
+
+    await tap(t, find.text('Producción'));
+    await tap(t, find.byTooltip('Más opciones'));
+    await tap(t, find.text('Cambiar nombre'));
+    await t.enterText(find.byType(TextFormField), 'Tienda');
+    await tap(t, find.text('Guardar'));
+    expect(find.text('Tienda'), findsOneWidget);
+
+    // Nada más cambió, y quedó guardado.
+    final again = ServerStore();
+    await again.load();
+    expect(again.servers.first.toJson(), {...before, 'name': 'Tienda'});
+    expect(again.servers.last.name, 'Citas');
+  });
+
   testWidgets('agregar un servidor dentro de un grupo', (t) async {
     final store = await open(
       t,
@@ -291,6 +340,12 @@ void main() {
     await tap(t, find.byTooltip('Acciones de Café Aurora'));
     await shot('4-menu-grupo');
     await t.tapAt(const Offset(20, 800));
+    await t.pumpAndSettle();
+    await tap(t, find.byTooltip('Acciones de Tienda'));
+    await shot('6-menu-servidor');
+    await tap(t, find.text('Cambiar nombre'));
+    await shot('7-cambiar-nombre');
+    await tap(t, find.text('Cancelar'));
     await t.pumpAndSettle();
     await tap(t, find.text('Citas'));
     await tap(t, find.byTooltip('Más opciones'));
