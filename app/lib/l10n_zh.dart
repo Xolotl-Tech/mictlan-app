@@ -915,9 +915,35 @@ const chinese = <String, String>{
   'Nadie visitó este sitio en {0}.': '{0}没有人访问此网站。',
   '{0} % de las solicitudes llegaron por Cloudflare u otro intermediario, y el registro guarda su IP, no la de quien visita.':
       '{0}% 的请求经过 Cloudflare 或其他代理，日志记录的是代理的 IP，而不是访客的 IP。',
-  'Las {0} que más solicitudes hicieron. Toca una para copiarla.':
-      '请求最多的 {0} 个。点按即可复制。',
-  'Toca una para copiarla.': '点按即可复制。',
   'Cuenta lo que el sitio anota en su registro de visitas. aaPanel normalmente no anota imágenes, estilos ni scripts.':
       '统计网站访问日志中的记录。aaPanel 通常不记录图片、样式和脚本。',
+  'Esta IP no entró en {0}.': '{0}此 IP 没有访问。',
+  'De quién es': '归属',
+  'País de la red': '网络所属国家',
+  'Primera vez': '首次访问',
+  'Última vez': '最近访问',
+  'El país es donde está registrada la red, no donde está quien visita.':
+      '国家是网络的注册地，不代表访客所在位置。',
+  'El DNS público no dice de quién es esta IP.': '公共 DNS 没有说明此 IP 的归属。',
+  'Es una IP de Cloudflare: detrás puede haber muchas personas, y el registro no dice cuáles.':
+      '这是 Cloudflare 的 IP：背后可能有许多人，日志没有记录是谁。',
+  'Es este servidor o un equipo de su red: por ejemplo, un túnel o una tarea que visita el sitio.':
+      '这是本服务器或其网络中的设备，例如隧道或访问该网站的任务。',
+  'Respuestas': '响应',
+  'Correctas (2xx)': '成功 (2xx)',
+  'Redirecciones (3xx)': '重定向 (3xx)',
+  'Negadas o no encontradas (4xx)': '拒绝或未找到 (4xx)',
+  'Fallas del servidor (5xx)': '服务器错误 (5xx)',
+  'Lo que más pidió': '请求最多的内容',
+  'Con qué entró': '使用的程序',
+  'Lo dice quien visita, así que puede ser falso.': '由访客自行提供，可能不真实。',
+  'Últimas solicitudes': '最近的请求',
+  'Petición que no es web': '非网页请求',
+  'Copiar IP': '复制 IP',
+  'En este tiempo': '此时段内',
+  'Las {0} que más solicitudes hicieron. Toca una para ver qué hizo.':
+      '请求最多的 {0} 个。点按即可查看其活动。',
+  'Toca una para ver qué hizo.': '点按即可查看其活动。',
+  'Ver más': '查看更多',
+  'Nombre': '名称',
 };
