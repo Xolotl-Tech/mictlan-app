@@ -74,6 +74,12 @@ class GuardedAlerts implements AlertsClient {
   Future<SiteTraffic> siteTraffic(String site, HistoryRange range) =>
       _alerts.siteTraffic(site, range);
   @override
+  Future<SiteTraffic> visitorTraffic(
+    String site,
+    String ip,
+    HistoryRange range,
+  ) => _alerts.visitorTraffic(site, ip, range);
+  @override
   Future<List<SiteCertificate>> certificates() => _alerts.certificates();
 
   /// No cambia nada: manda un aviso de prueba a los canales ya guardados.

@@ -106,19 +106,12 @@ void main() {
     await shot('trafico-2');
     expect(find.text('214'), findsOneWidget);
     expect(find.textContaining('intermediario'), findsNothing);
-    String? copied;
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (c) async {
-        if (c.method == 'Clipboard.setData') {
-          copied = (c.arguments as Map)['text'] as String;
-        }
-        return null;
-      },
-    );
-    await t.tap(find.text('203.0.113.48'));
+    await t.tap(find.text('IPs distintas'));
     await t.pumpAndSettle();
-    expect(copied, '203.0.113.48');
+    expect(find.textContaining('Las 50 que más'), findsOneWidget);
+    await shot('trafico-todas');
+    await t.pageBack();
+    await t.pumpAndSettle();
 
     await t.tap(find.text('7 d'));
     await t.pumpAndSettle();
@@ -162,6 +155,131 @@ void main() {
     expect(find.text('Cloudflare, no un visitante'), findsOneWidget);
     expect(find.text('Este servidor o su red'), findsOneWidget);
     expect(find.textContaining('menos de 1 %'), findsOneWidget);
+  });
+
+  /// Una IP, como la manda el servidor.
+  SiteTraffic visitor(String ip, {String? via, Map<String, Object?>? owner}) {
+    final at = now.millisecondsSinceEpoch ~/ 1000;
+    return SiteTraffic.fromJson({
+      'now': at,
+      'span': 86400,
+      'step': 1800,
+      'from': at - 86400,
+      'points': [
+        for (var i = 0; i < 48; i++)
+          [at - 86400 + i * 1800, i > 20 && i < 30 ? 80 + i % 4 * 12 : 2, 9000],
+      ],
+      'requests': 812,
+      'bytes': 7400000,
+      'distinct': 1,
+      'hidden': 0,
+      'ips': [
+        {
+          'ip': ip,
+          'requests': 812,
+          'bytes': 7400000,
+          'last': at - 900,
+          'via': ?via,
+        },
+      ],
+      'detail': {
+        'owner': owner ?? <String, Object?>{},
+        'first': at - 80000,
+        'status': [120, 0, 690, 2],
+        'pages': [
+          {'text': '/wp-login.php', 'count': 644},
+          {'text': '/producto/104', 'count': 61},
+          {'text': '', 'count': 2},
+        ],
+        'agents': [
+          {
+            'text': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36',
+            'count': 810,
+          },
+        ],
+        'recent': [
+          for (var i = 0; i < 12; i++)
+            {
+              't': at - 900 - i * 40,
+              'method': i == 3 ? '' : 'POST',
+              'path': i == 3 ? '' : '/wp-login.php',
+              'status': i == 3 ? 400 : (i % 5 == 0 ? 200 : 403),
+            },
+        ],
+      },
+    });
+  }
+
+  testWidgets('tráfico: tocar una IP enseña qué hizo', (t) async {
+    await open(t, (_) => traffic());
+    alerts.onVisitor = (ip) => visitor(
+      ip,
+      owner: {
+        'host': 'srv48.ejemplo.net',
+        'net': 'EJEMPLO-AS - Ejemplo Hosting',
+        'country': 'DE',
+      },
+    );
+    await t.drag(find.byType(ListView), const Offset(0, -560));
+    await t.pumpAndSettle();
+    await shot('trafico-lista');
+    await t.tap(find.text('203.0.113.48'));
+    await t.pumpAndSettle();
+    expect(alerts.calls.last, 'visitor tienda.ejemplo.com 203.0.113.48 day');
+    expect(find.text('EJEMPLO-AS - Ejemplo Hosting'), findsOneWidget);
+    await shot('ip-1');
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (c) async {
+        if (c.method == 'Clipboard.setData') {
+          copied = (c.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await t.tap(find.byTooltip('Copiar IP'));
+    await t.pump(const Duration(seconds: 6));
+    await t.pumpAndSettle();
+    expect(copied, '203.0.113.48');
+    await t.drag(find.byType(ListView), const Offset(0, -700));
+    await t.pumpAndSettle();
+    await shot('ip-2');
+    expect(find.text('690'), findsOneWidget);
+    expect(find.text('Redirecciones (3xx)'), findsNothing);
+    await t.drag(find.byType(ListView), const Offset(0, -700));
+    await t.pumpAndSettle();
+    await shot('ip-3');
+    expect(find.text('POST /wp-login.php'), findsWidgets);
+  });
+
+  testWidgets('tráfico: con una sola IP, el total la abre', (t) async {
+    final last = now.millisecondsSinceEpoch ~/ 1000;
+    await open(
+      t,
+      (_) => traffic(
+        ips: [
+          {
+            'ip': '127.0.0.1',
+            'requests': 9,
+            'bytes': 1,
+            'last': last,
+            'via': 'local',
+          },
+        ],
+      ),
+    );
+    alerts.onVisitor = (ip) => visitor(ip, via: 'local');
+    await t.drag(find.byType(ListView), const Offset(0, -560));
+    await t.pumpAndSettle();
+    await t.tap(find.text('IPs distintas'));
+    await t.pumpAndSettle();
+    expect(alerts.calls.last, 'visitor tienda.ejemplo.com 127.0.0.1 day');
+    expect(find.textContaining('Es este servidor'), findsOneWidget);
+    alerts.onVisitor = (_) => const PanelException('Actualiza el plugin.');
+    await t.tap(find.text('1 h'));
+    await t.pumpAndSettle();
+    expect(find.text('Actualiza el plugin.'), findsOneWidget);
   });
 
   testWidgets('tráfico: sin visitas, y sin registro', (t) async {

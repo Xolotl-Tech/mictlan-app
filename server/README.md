@@ -121,13 +121,18 @@ por su cuenta.
   envía el contenido del script.
 - **Errores de un sitio:** las últimas 300 líneas del registro que Nginx o Apache
   tienen configurado para él.
-- **Tráfico de un sitio:** solicitudes, datos enviados y las 50 IP que más
+- **Tráfico de un sitio:** solicitudes, datos enviados y las 200 IP que más
   pidieron, sumados del registro de visitas de Nginx o Apache y de sus recortes
-  (`.gz` también). Se lee al pedirlo, hasta 512 MB por consulta, y no se guarda ni
-  se envía a nadie más. Solo cuenta lo que el sitio anota: aaPanel normalmente
-  deja fuera imágenes, estilos y scripts. Detrás de Cloudflare el registro trae la IP
-  de Cloudflare, no la de quien visita, salvo que el servidor web esté configurado
+  (`.gz` también). Se lee al pedirlo, hasta 512 MB por consulta, y no se guarda
+  aparte. Solo cuenta lo que el sitio anota: aaPanel normalmente deja fuera
+  imágenes, estilos y scripts. Detrás de Cloudflare el registro trae la IP de
+  Cloudflare, no la de quien visita, salvo que el servidor web esté configurado
   para recuperarla.
+- **Una IP:** al abrirla se ve qué pidió, qué le contestó el sitio y con qué
+  programa entró. Las direcciones salen sin lo que va después del «?», que puede
+  traer claves. Para saber de qué red es, el servidor pregunta por esa IP al DNS
+  público y a [Team Cymru](https://team-cymru.com/ip-asn-mapping), también por
+  DNS. Solo ocurre con la IP que abres, y nunca con las locales ni las de Cloudflare.
 
 ### Docker
 

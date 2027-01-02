@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"fmt"
+	"net/netip"
 	"os"
 	"strings"
 	"testing"
@@ -145,5 +146,79 @@ func BenchmarkParseVisit(b *testing.B) {
 	var days dayCache
 	for b.Loop() {
 		parseVisit(line, &days)
+	}
+}
+
+func TestVisitDetail(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	put(t, root+aaPanelDir+"/vhost/nginx/a.com.conf", "access_log /a.log;")
+	line := func(ip string, min int, request string, status int, ua string) string {
+		at := now.Add(-time.Duration(min) * time.Minute)
+		return fmt.Sprintf("%s - - [%s] \"%s\" %d 10 \"-\" \"%s\"\n", ip, at.Format("02/Jan/2006:15:04:05 -0700"), request, status, ua)
+	}
+	put(t, root+"/a.log.1", line("203.0.113.9", 200, "GET /vieja HTTP/1.1", 200, "curl"))
+	os.Chtimes(root+"/a.log.1", now.Add(-time.Hour), now.Add(-time.Hour))
+	put(t, root+"/a.log", line("198.51.100.1", 9, "GET /ajena HTTP/1.1", 200, "otro")+
+		line("203.0.113.9", 8, "GET /entrar?clave=secreta HTTP/1.1", 302, "curl")+
+		line("203.0.113.9", 8, "POST /entrar HTTP/2.0", 200, "raro \\x22x")+
+		line("203.0.113.9", 7, `\x16\x03`, 400, "-")+
+		line("203.0.113.9", 6, "GET /a HTTP/1.1", 502, "curl"))
+	got, err := readTraffic(context.Background(), root, "a.com", netip.MustParseAddr("203.0.113.9"), now, 86400, 1800, trafficBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := got.Detail
+	if got.Requests != 5 || got.Distinct != 1 || d.First != now.Add(-200*time.Minute).Unix() || d.Status != [4]int64{2, 1, 1, 1} {
+		t.Errorf("%+v %+v", got, d)
+	}
+	if d.Pages[0] != (countedText{"/entrar", 2}) || d.Agents[0] != (countedText{"curl", 3}) || len(d.Agents) != 2 {
+		t.Error(d.Pages, d.Agents)
+	}
+	recent := ""
+	for _, v := range d.Recent {
+		recent += fmt.Sprint(v.Method, v.Path, v.Status, " ")
+	}
+	if recent != "GET/a502 400 POST/entrar200 GET/entrar302 GET/vieja200 " {
+		t.Error(recent)
+	}
+}
+
+type fakeDNS map[string]string
+
+func (f fakeDNS) LookupTXT(_ context.Context, name string) ([]string, error) { return f.get(name) }
+func (f fakeDNS) LookupAddr(_ context.Context, a string) ([]string, error)   { return f.get(a) }
+func (f fakeDNS) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, error) {
+	s, err := f.get(host)
+	if err != nil {
+		return nil, err
+	}
+	return []netip.Addr{netip.MustParseAddr(s[0])}, nil
+}
+func (f fakeDNS) get(name string) ([]string, error) {
+	if s, ok := f[name]; ok {
+		return []string{s}, nil
+	}
+	return nil, os.ErrNotExist
+}
+
+func TestLookupOwner(t *testing.T) {
+	dns := fakeDNS{
+		"216.90.108.31":                       "a.ejemplo.net.",
+		"a.ejemplo.net.":                      "216.90.108.31",
+		"31.108.90.216.origin.asn.cymru.com.": "23028 701 | 216.90.108.0/24 | US | arin | 1998-09-25",
+		"AS23028.asn.cymru.com.":              "23028 | US | arin | 2002-01-04 | TEAM-CYMRU - Team Cymru Inc., US",
+		"203.0.113.9":                         "crawl.googlebot.com.", // no apunta de vuelta
+		"crawl.googlebot.com.":                "192.0.2.1",
+		"7.6.5.4.3.2.1.0.f.e.d.c.b.a.9.8.7.6.5.4.3.2.1.0.8.b.d.0.1.0.0.2.origin6.asn.cymru.com.": "64500 | 2001:db8::/32 | MX | lacnic | 2005-03-14",
+	}
+	for ip, want := range map[string]ipOwner{
+		"216.90.108.31":                        {"a.ejemplo.net", "TEAM-CYMRU - Team Cymru Inc.", "US"},
+		"203.0.113.9":                          {},
+		"2001:db8:123:4567:89ab:cdef:123:4567": {"", "AS64500", "MX"},
+	} {
+		if got := lookupOwner(context.Background(), dns, netip.MustParseAddr(ip))(); got != want {
+			t.Errorf("%s: %+v", ip, got)
+		}
 	}
 }

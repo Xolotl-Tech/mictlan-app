@@ -156,6 +156,20 @@ class FakeAlerts implements AlertsClient {
     throw r;
   }
 
+  Object Function(String ip)? onVisitor;
+
+  @override
+  Future<SiteTraffic> visitorTraffic(
+    String site,
+    String ip,
+    HistoryRange range,
+  ) async {
+    calls.add('visitor $site $ip ${range.name}');
+    final r = onVisitor!(ip);
+    if (r is SiteTraffic) return r;
+    throw r;
+  }
+
   @override
   Future<DockerState> dockerControl(String id, DockerAction action) async {
     calls.add('docker ${action.name} $id');
