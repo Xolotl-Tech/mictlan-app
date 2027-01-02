@@ -15,6 +15,10 @@ class FakeAaPanel {
   bool apiEnabled = true;
   int siteCount = 2;
 
+  /// El panel no logra apagar un proyecto.
+  bool stuck = false;
+  static const _failed = {'error_msg': 'Project did not start'};
+
   /// Proyectos por tipo; el panel solo los da si se le pide ese tipo.
   final projects = <String, List<Map<String, Object?>>>{};
   final siteStatus = <String, String>{};
@@ -79,7 +83,15 @@ class FakeAaPanel {
         });
       } else {
         final data = _data(path, action, form);
-        json(legacy ? data : {'status': 0, 'timestamp': 0, 'message': data});
+        json(
+          legacy
+              ? data
+              : {
+                  'status': data == _failed ? -1 : 0,
+                  'timestamp': 0,
+                  'message': data,
+                },
+        );
       }
     }
     await res.close();
@@ -190,6 +202,16 @@ class FakeAaPanel {
         };
       default:
         actions.add({'path': path, 'action': action, ...form});
+        final project = (projects['Node'] ?? const [])
+            .where((p) => p['name'] == form['project_name'])
+            .firstOrNull;
+        if (path.endsWith('/stop_project') && stuck) return _failed;
+        if (path.endsWith('/stop_project')) project!['run'] = false;
+        if (path.endsWith('/start_project')) project!['run'] = [99];
+        if (path.endsWith('/modify_project')) {
+          (project!['project_config']! as Map)['is_power_on'] =
+              form['is_power_on'];
+        }
         if (action == 'SiteStop') siteStatus[form['id']!] = '0';
         if (action == 'SiteStart') siteStatus[form['id']!] = '1';
         return {'result': 'Executed successfully!'};

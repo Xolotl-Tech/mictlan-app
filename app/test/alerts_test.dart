@@ -612,8 +612,12 @@ void main() {
       for (final s in ['Todos 3', 'PHP 1', 'Node.js 1', 'Python 1']) {
         expect(find.text(s), findsOneWidget);
       }
-      // Un proyecto no se pausa desde aquí.
-      expect(find.byType(Switch), findsNWidgets(2));
+      // Un proyecto de Node se apaga, no se pausa.
+      expect(find.byType(Switch), findsNWidgets(3));
+      await tap(t, find.text('Node.js 1'));
+      await tap(t, find.byType(Switch));
+      expect(find.text('¿Apagar api?'), findsOneWidget);
+      await tap(t, find.text('Cancelar'));
       await tap(t, find.text('Python 1'));
       expect(find.text('blog.ejemplo.com'), findsOneWidget);
       expect(find.text('tienda.ejemplo.com'), findsNothing);

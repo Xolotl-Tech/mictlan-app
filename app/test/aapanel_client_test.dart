@@ -103,12 +103,78 @@ void main() {
       ],
     });
     final sites = (await client.sites()).where((s) => s.project);
+    // Solo los que el panel dijo si corren.
+    expect(sites.map((s) => s.canToggle), [true, true, false, false]);
     expect(sites.map((s) => (s.name, s.tech, s.active, s.runtime)), [
       ('api', SiteTech.node, true, 'Node v22.11.0'),
       ('cola', SiteTech.node, false, ''),
       ('bot', SiteTech.python, true, ''),
       ('a.mx', SiteTech.proxy, true, ''),
     ]);
+  });
+
+  group('prender y apagar un proyecto de Node', () {
+    late Site api;
+    String last(String s) => s.split('/').last;
+    List<String> done() => [
+      for (final a in panel.actions)
+        [last(a['path']!), ?a['is_power_on']].join(' '),
+    ];
+    Future<void> prepare({Object powerOn = 1}) async {
+      await start();
+      panel.projects['Node'] = [
+        {
+          'id': 7,
+          'name': 'api',
+          'ps': 'nota',
+          'path': '/www/wwwroot/api',
+          'run': [41],
+          'project_config': {
+            'project_cwd': '/www/wwwroot/api',
+            'is_power_on': powerOn,
+          },
+        },
+      ];
+      api = (await client.sites()).last;
+    }
+
+    test(
+      'apagado no vuelve solo; prendido, sí arranca con el servidor',
+      () async {
+        await prepare();
+        expect(api.canToggle, isTrue);
+        await client.setSiteActive(api, false);
+        expect(done(), ['modify_project 0', 'stop_project']);
+        expect(panel.actions.first['project_ps'], 'nota');
+        expect((await client.sites()).last.active, isFalse);
+        panel.actions.clear();
+        await client.setSiteActive(api, true);
+        expect(done(), ['start_project', 'modify_project 1']);
+        expect((await client.sites()).last.active, isTrue);
+      },
+    );
+
+    test('ya prendido, no lo reinicia', () async {
+      await prepare();
+      await client.setSiteActive(api, true);
+      expect(done(), isEmpty);
+    });
+
+    test('si no se apaga, queda como estaba', () async {
+      await prepare();
+      panel.stuck = true;
+      await expectLater(
+        client.setSiteActive(api, false),
+        throwsA(
+          isA<PanelException>().having(
+            (e) => e.message,
+            'texto',
+            'Project did not start',
+          ),
+        ),
+      );
+      expect(done(), ['modify_project 0', 'stop_project', 'modify_project 1']);
+    });
   });
 
   test('la API antigua solo da sus sitios, sin repetirlos', () async {

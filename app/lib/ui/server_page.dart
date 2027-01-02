@@ -807,9 +807,15 @@ class _SitesState extends State<_Sites> {
     if (!active) {
       final ok = await confirm(
         context,
-        title: tr('¿Pausar {0}?', [s.name]),
-        body: tr('Los visitantes verán una página de sitio detenido.'),
-        action: tr('Pausar'),
+        title: s.project
+            ? tr('¿Apagar {0}?', [s.name])
+            : tr('¿Pausar {0}?', [s.name]),
+        body: s.project
+            ? tr(
+                'El programa se detiene y lo que dependa de él deja de funcionar hasta que lo vuelvas a prender.',
+              )
+            : tr('Los visitantes verán una página de sitio detenido.'),
+        action: s.project ? tr('Apagar') : tr('Pausar'),
         destructive: true,
       );
       if (!ok || !context.mounted) return;
@@ -819,6 +825,8 @@ class _SitesState extends State<_Sites> {
       () => client.setSiteActive(s, active),
       done: active
           ? tr('{0} activo.', [s.name])
+          : s.project
+          ? tr('{0} apagado.', [s.name])
           : tr('{0} en pausa.', [s.name]),
     );
     await reload();
@@ -904,7 +912,7 @@ class _SitesState extends State<_Sites> {
       if (s.detail.isNotEmpty) s.detail,
     ].join(' · '),
     title: s.name,
-    trailing: client.canToggleSites && !s.project
+    trailing: client.canToggleSites && s.canToggle
         ? Switch(value: s.active, onChanged: (v) => _toggle(context, s, v))
         : null,
     children: [

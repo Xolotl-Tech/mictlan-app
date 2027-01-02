@@ -80,7 +80,7 @@ class AaPanelClient implements PanelClient {
     if (failed) {
       final message = body['message'];
       final text = message is Map
-          ? message['result'] ?? message['msg']
+          ? message['result'] ?? message['msg'] ?? message['error_msg']
           : message ?? body['msg'];
       throw PanelException(_explain('${text ?? tr('Error desconocido')}'));
     }
@@ -322,11 +322,47 @@ class AaPanelClient implements PanelClient {
     'proxy': SiteTech.proxy,
   };
 
-  /// Dónde dice el panel si un proyecto está corriendo.
-  static const _running = {
-    'Node': '/project/nodejs/get_project_list',
-    'Python': '/project/python/GetProjectList',
-    'Go': '/project/go/get_project_list',
+  /// Los que el panel sabe prender y apagar: su módulo, y cómo llama a la
+  /// lista, a prender y a apagar.
+  static const _modules = {
+    SiteTech.node: (
+      '/project/nodejs/',
+      'get_project_list',
+      'start_project',
+      'stop_project',
+    ),
+    SiteTech.python: (
+      '/project/python/',
+      'GetProjectList',
+      'StartProject',
+      'StopProject',
+    ),
+    SiteTech.go: (
+      '/project/go/',
+      'get_project_list',
+      'start_project',
+      'stop_project',
+    ),
+  };
+
+  /// Trae si cada proyecto corre y cómo está configurado.
+  Future<List<Map<String, dynamic>>> _liveProjects(SiteTech tech) async {
+    final (module, list, _, _) = _modules[tech]!;
+    return _rows(
+      await _call(
+        '$module$list',
+        'model',
+        params: const {'p': '1', 'limit': '1000'},
+        timeout: const Duration(seconds: 40),
+      ),
+    );
+  }
+
+  static bool? _isRunning(Map<String, dynamic>? live) => switch (live?['run']) {
+    null => null,
+    final bool run => run,
+    final List pids => pids.isNotEmpty,
+    _ => true,
   };
 
   Future<List<Site>> _projectSites(String type, SiteTech tech) async {
@@ -344,17 +380,9 @@ class AaPanelClient implements PanelClient {
       return const [];
     }
     final live = <String, Map<String, dynamic>>{};
-    if (_running[type] case final path? when rows.isNotEmpty) {
+    if (rows.isNotEmpty && _modules.containsKey(tech)) {
       try {
-        final list = _rows(
-          await _call(
-            path,
-            'model',
-            params: const {'p': '1', 'limit': '1000'},
-            timeout: const Duration(seconds: 40),
-          ),
-        );
-        for (final p in list) {
+        for (final p in await _liveProjects(tech)) {
           live['${p['id']}'] = p;
         }
       } on ServerDown {
@@ -365,7 +393,13 @@ class AaPanelClient implements PanelClient {
     }
     return [
       for (final r in rows)
-        _site(r, tech: tech, project: true, live: live['${r['id']}']),
+        _site(
+          r,
+          tech: tech,
+          // El panel trata a WP2 como a cualquier sitio.
+          project: type != 'WP2',
+          live: live['${r['id']}'],
+        ),
     ];
   }
 
@@ -381,13 +415,9 @@ class AaPanelClient implements PanelClient {
       id: '${s['id']}',
       name: plainText('${s['name']}'),
       path: plainText('${s['path'] ?? ''}'),
-      active: switch (live?['run']) {
-        null => '${s['status']}' == '1',
-        final bool run => run,
-        final List pids => pids.isNotEmpty,
-        _ => true,
-      },
+      active: _isRunning(live) ?? '${s['status']}' == '1',
       project: project,
+      canToggle: !project || _isRunning(live) != null,
       tech:
           tech ??
           (s['project_type'] == 'WP'
@@ -410,12 +440,69 @@ class AaPanelClient implements PanelClient {
   }
 
   @override
-  Future<void> setSiteActive(Site site, bool active) => _call(
-    '/site',
-    active ? 'SiteStart' : 'SiteStop',
-    params: {'id': site.id, 'name': site.name},
-    timeout: const Duration(seconds: 40),
-  );
+  Future<void> setSiteActive(Site site, bool active) => site.project
+      ? _setProjectActive(site, active)
+      : _call(
+          '/site',
+          active ? 'SiteStart' : 'SiteStop',
+          params: {'id': site.id, 'name': site.name},
+          timeout: const Duration(seconds: 40),
+        );
+
+  Future<void> _setProjectActive(Site site, bool active) async {
+    final (module, _, start, stop) = _modules[site.tech]!;
+    final live = (await _liveProjects(site.tech))
+        .where((p) => '${p['id']}' == site.id)
+        .firstOrNull;
+    if (live == null) {
+      throw PanelException(tr('aaPanel ya no tiene este proyecto.'));
+    }
+    final name = '${live['name']}';
+    // Si otro ya lo hizo, repetirlo daría error o lo reiniciaría.
+    final done = _isRunning(live) == active;
+    Future<void> run() => _call(
+      '$module${active ? start : stop}',
+      'model',
+      params: {'project_name': name},
+      timeout: const Duration(seconds: 90),
+    );
+
+    // aaPanel vuelve a prender solo un proyecto de Node que se cae o se apaga,
+    // mientras tenga marcado el arranque automático. Python y Go no lo
+    // necesitan: el panel recuerda que los apagó una persona.
+    final config = live['project_config'];
+    if (site.tech != SiteTech.node ||
+        config is! Map ||
+        const {'1', 'true', 'True'}.contains('${config['is_power_on']}') ==
+            active) {
+      if (!done) await run();
+      return;
+    }
+    Future<void> autostart(bool on) => _call(
+      '${module}modify_project',
+      'model',
+      params: {
+        'project_name': name,
+        'project_cwd': '${config['project_cwd'] ?? live['path']}',
+        'project_ps': '${live['ps'] ?? ''}',
+        'is_power_on': on ? '1' : '0',
+      },
+      timeout: const Duration(seconds: 40),
+    );
+    if (active) {
+      if (!done) await run();
+      await autostart(true);
+      return;
+    }
+    await autostart(false);
+    try {
+      if (!done) await run();
+    } catch (_) {
+      // No se apagó: que siga como estaba.
+      await autostart(true).catchError((_) {});
+      rethrow;
+    }
+  }
 
   @override
   Future<List<PanelDatabase>> databases() async => [

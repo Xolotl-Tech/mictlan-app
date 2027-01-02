@@ -16,7 +16,7 @@ Las claves se guardan en el llavero de iOS o cifradas con Android Keystore.
 | Terminal, con Face ID, huella o código | Sí, con Mictlan | Sí, con Mictlan |
 | Iniciar, detener y reiniciar servicios | Sí | Sí |
 | Ver sitios, separados por tecnología (PHP, Node.js, Python…) | Sí | Sí |
-| Pausar y activar sitios | Sí | No (el panel no lo aplica en Nginx) |
+| Pausar y activar sitios; prender y apagar proyectos de Node, Python y Go | Sí | No (el panel no lo aplica en Nginx) |
 | Ver y respaldar bases de datos | Sí (MySQL) | Sí |
 | Reiniciar el servidor | Sí | No (el agente no lo permite) |
 | Alertas (con Mictlan en el servidor) | Sí | Sí |
