@@ -40,6 +40,7 @@ encontró algo.
 - En español, inglés y chino, con tema claro u oscuro.
 - Archivos del servidor con aaPanel: verlos y descargarlos, sin poder cambiarlos.
 - Copias de tus respaldos en Pixqui Cloud u otro Nextcloud, cifradas antes de salir del servidor.
+- Tráfico de cada sitio, de hasta 30 días, y las IP de donde viene.
 - Errores de cada sitio, tareas programadas y aviso cuando falla un respaldo de aaPanel.
 - Avisa antes de que venza el SSL de un sitio y, si es de Let's Encrypt en
   aaPanel, lo renueva con un botón.

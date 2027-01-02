@@ -11,6 +11,30 @@ import '../l10n.dart';
 import 'icons.dart';
 import 'parts.dart';
 
+/// Cuánto tiempo abarcan las gráficas de abajo.
+class RangePicker extends StatelessWidget {
+  const RangePicker(this.range, this.onPick, {super.key});
+  final HistoryRange range;
+  final ValueChanged<HistoryRange> onPick;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    child: SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<HistoryRange>(
+        showSelectedIcon: false,
+        segments: [
+          for (final r in HistoryRange.values)
+            ButtonSegment(value: r, label: Text(r.label)),
+        ],
+        selected: {range},
+        onSelectionChanged: (s) => onPick(s.first),
+      ),
+    ),
+  );
+}
+
 /// Gráficas de lo que ha usado el servidor. Las guarda Mictlan en él.
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key, required this.client});
@@ -188,21 +212,7 @@ class _HistoryPageState extends State<HistoryPage> {
       title: tr('Gráficas'),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<HistoryRange>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final r in HistoryRange.values)
-                    ButtonSegment(value: r, label: Text(r.label)),
-                ],
-                selected: {_range},
-                onSelectionChanged: (s) => _pick(s.first),
-              ),
-            ),
-          ),
+          RangePicker(_range, _pick),
           Expanded(
             child: h == null || _error != null
                 ? _error == null

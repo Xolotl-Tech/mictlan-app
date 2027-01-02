@@ -27,6 +27,7 @@ import 'server_form_page.dart';
 import 'tasks_page.dart';
 import 'terminal_page.dart';
 import 'theme.dart';
+import 'traffic_page.dart';
 import 'widgets.dart';
 import '../l10n.dart';
 import 'icons.dart';
@@ -248,6 +249,9 @@ class _ServerPageState extends State<ServerPage> {
     ),
   );
 
+  void _openTraffic(Site s) =>
+      _push(TrafficPage(client: _alerts!, site: s.name));
+
   Future<void> _trustAndLeave(UntrustedCertificate e) async {
     Navigator.of(context).popUntil((r) => r == ModalRoute.of(context));
     await _trust(e);
@@ -354,8 +358,15 @@ class _ServerPageState extends State<ServerPage> {
           key: key,
           load: _sites,
           onUntrusted: _trust,
-          builder: (_, data, reload) =>
-              _Sites(_client, data.$1, data.$2, _alerts, reload, _openErrors),
+          builder: (_, data, reload) => _Sites(
+            _client,
+            data.$1,
+            data.$2,
+            _alerts,
+            reload,
+            _openErrors,
+            _openTraffic,
+          ),
         ),
         3 when _alerts == null => MessageView(
           icon: Ic.bellOff,
@@ -759,6 +770,7 @@ class _Sites extends StatelessWidget {
     this.alerts,
     this.reload,
     this.openErrors,
+    this.openTraffic,
   );
   final PanelClient client;
   final List<Site> list;
@@ -766,6 +778,7 @@ class _Sites extends StatelessWidget {
   final AlertsClient? alerts;
   final Future<void> Function() reload;
   final void Function(Site) openErrors;
+  final void Function(Site) openTraffic;
 
   SiteCertificate? _certificate(Site s) {
     for (final c in certificates) {
@@ -835,14 +848,23 @@ class _Sites extends StatelessWidget {
             else if (s.sslExpires case final date?)
               ExpiryLabel(date),
             if (alerts != null)
-              TextButton(
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 40),
-                  alignment: Alignment.centerLeft,
-                ),
-                onPressed: () => openErrors(s),
-                child: Text(tr('Ver errores')),
+              Wrap(
+                spacing: 20,
+                children: [
+                  for (final (label, open) in [
+                    (tr('Ver tráfico'), openTraffic),
+                    (tr('Ver errores'), openErrors),
+                  ])
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 40),
+                        alignment: Alignment.centerLeft,
+                      ),
+                      onPressed: () => open(s),
+                      child: Text(label),
+                    ),
+                ],
               ),
           ],
         ),

@@ -112,7 +112,7 @@ Traer una copia la deja en la carpeta de respaldos de aaPanel, o en
 `/var/lib/mictlan/recuperados` si ya hay una con ese nombre. No restaura nada
 por su cuenta.
 
-### Respaldos, tareas y errores
+### Respaldos, tareas, tráfico y errores
 
 - **Respaldos de aaPanel:** cada minuto lee lo nuevo en `/www/server/cron/*.log`
   y avisa si una tarea de respaldo escribió un error. No detecta un respaldo que
@@ -121,6 +121,13 @@ por su cuenta.
   envía el contenido del script.
 - **Errores de un sitio:** las últimas 300 líneas del registro que Nginx o Apache
   tienen configurado para él.
+- **Tráfico de un sitio:** solicitudes, datos enviados y las 50 IP que más
+  pidieron, sumados del registro de visitas de Nginx o Apache y de sus recortes
+  (`.gz` también). Se lee al pedirlo, hasta 512 MB por consulta, y no se guarda ni
+  se envía a nadie más. Solo cuenta lo que el sitio anota: aaPanel normalmente
+  deja fuera imágenes, estilos y scripts. Detrás de Cloudflare el registro trae la IP
+  de Cloudflare, no la de quien visita, salvo que el servidor web esté configurado
+  para recuperarla.
 
 ### Docker
 
