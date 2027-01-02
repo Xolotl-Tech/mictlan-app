@@ -69,6 +69,8 @@ class GuardedAlerts implements AlertsClient {
   @override
   Future<List<LogLine>> siteErrors(String site) => _alerts.siteErrors(site);
   @override
+  Future<Map<String, SiteTech>> siteTechs() => _alerts.siteTechs();
+  @override
   Future<SiteTraffic> siteTraffic(String site, HistoryRange range) =>
       _alerts.siteTraffic(site, range);
   @override

@@ -269,12 +269,21 @@ class _ServerPageState extends State<ServerPage> {
     ),
   );
 
-  /// Los certificados son un extra: sin ellos, los sitios se ven igual.
+  /// Los certificados y lo que averigua el servidor son un extra: sin ellos,
+  /// los sitios se ven igual.
   Future<(List<Site>, List<SiteCertificate>)> _sites() async {
     final certificates = _alerts?.certificates().catchError(
       (_) => const <SiteCertificate>[],
     );
-    return (await _client.sites(), await certificates ?? const []);
+    final techs = _alerts?.siteTechs().catchError(
+      (_) => const <String, SiteTech>{},
+    );
+    final sites = await _client.sites();
+    final seen = await techs ?? const {};
+    return (
+      [for (final s in sites) s.seenAs(seen[s.name])],
+      await certificates ?? const [],
+    );
   }
 
   Future<void> _trust(UntrustedCertificate e) async {
@@ -669,12 +678,10 @@ class _Rows extends StatelessWidget {
   const _Rows({
     required this.empty,
     required this.children,
-    this.note,
     this.inset = stateInset,
   });
   final double inset;
   final String empty;
-  final String? note;
   final List<Widget> children;
 
   @override
@@ -687,14 +694,8 @@ class _Rows extends StatelessWidget {
           padding: const EdgeInsets.only(top: 80),
           child: MessageView(icon: Ic.inbox, text: empty),
         )
-      else ...[
-        if (note != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-            child: Text(note!, style: Theme.of(context).textTheme.bodySmall),
-          ),
+      else
         Group(inset: inset, children: children),
-      ],
     ],
   );
 }
@@ -762,7 +763,7 @@ class _Services extends StatelessWidget {
   );
 }
 
-class _Sites extends StatelessWidget {
+class _Sites extends StatefulWidget {
   const _Sites(
     this.client,
     this.list,
@@ -780,11 +781,23 @@ class _Sites extends StatelessWidget {
   final void Function(Site) openErrors;
   final void Function(Site) openTraffic;
 
+  @override
+  State<_Sites> createState() => _SitesState();
+}
+
+class _SitesState extends State<_Sites> {
+  PanelClient get client => widget.client;
+  AlertsClient? get alerts => widget.alerts;
+  Future<void> Function() get reload => widget.reload;
+
+  /// La única tecnología a la vista; todas si es null.
+  SiteTech? _only;
+
   SiteCertificate? _certificate(Site s) {
-    for (final c in certificates) {
+    for (final c in widget.certificates) {
       if (c.site == s.name) return c;
     }
-    for (final c in certificates) {
+    for (final c in widget.certificates) {
       if (c.domains.contains(s.name)) return c;
     }
     return null;
@@ -812,59 +825,115 @@ class _Sites extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => _Rows(
-    empty: tr('No hay sitios en este panel.'),
-    note: client.canToggleSites
-        ? null
-        : tr(
-            'Solo lectura: Tezcapanel aún no aplica en Nginx la pausa de sitios.',
-          ),
-    children: [
-      for (final s in list)
-        StateRow(
-          icon: s.active
-              ? StateIcon.of(context, true, '')
-              : StateIcon(Ic.circleMinus, StatusColors.of(context).warn, ''),
-          over: [
-            s.active ? tr('Activo') : tr('En pausa'),
-            if (s.detail.isNotEmpty) s.detail,
-          ].join(' · '),
-          title: s.name,
-          trailing: client.canToggleSites
-              ? Switch(
-                  value: s.active,
-                  onChanged: (v) => _toggle(context, s, v),
-                )
-              : null,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              s.path,
-              overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) {
+    final groups = {
+      for (final tech in SiteTech.values)
+        if (widget.list.where((s) => s.tech == tech).toList() case final sites
+            when sites.isNotEmpty)
+          tech: sites,
+    };
+    final only = groups.containsKey(_only) ? _only : null;
+    final shown = [
+      for (final e in groups.entries)
+        if (only == null || e.key == only) e,
+    ];
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: listPadding(context),
+      children: [
+        if (groups.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 80),
+            child: MessageView(
+              icon: Ic.inbox,
+              text: tr('No hay sitios en este panel.'),
+            ),
+          )
+        else if (!client.canToggleSites)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+            child: Text(
+              tr(
+                'Solo lectura: Tezcapanel aún no aplica en Nginx la pausa de sitios.',
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (_certificate(s) case final c?)
-              CertificateStatus(c, client: alerts!, reload: reload)
-            else if (s.sslExpires case final date?)
-              ExpiryLabel(date),
-            if (alerts != null)
-              Wrap(
-                spacing: 20,
-                children: [
-                  for (final (label, open) in [
-                    (tr('Ver tráfico'), openTraffic),
-                    (tr('Ver errores'), openErrors),
-                  ])
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 40),
-                        alignment: Alignment.centerLeft,
-                      ),
-                      onPressed: () => open(s),
-                      child: Text(label),
-                    ),
-                ],
+          ),
+        if (groups.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final (tech, label, count) in [
+                  (null, tr('Todos'), widget.list.length),
+                  for (final e in groups.entries)
+                    (e.key, e.key.label, e.value.length),
+                ])
+                  ChoiceChip(
+                    label: Text('$label $count'),
+                    selected: tech == only,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _only = tech),
+                  ),
+              ],
+            ),
+          ),
+        for (final (i, e) in shown.indexed) ...[
+          Section(e.key.label, first: i == 0),
+          Group(
+            inset: stateInset,
+            children: [for (final s in e.value) _row(context, s)],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context, Site s) => StateRow(
+    icon: s.active
+        ? StateIcon.of(context, true, '')
+        : StateIcon(Ic.circleMinus, StatusColors.of(context).warn, ''),
+    over: [
+      s.active
+          ? tr('Activo')
+          : s.project
+          ? tr('Detenido')
+          : tr('En pausa'),
+      if (s.runtime.isNotEmpty) s.runtime,
+      if (s.detail.isNotEmpty) s.detail,
+    ].join(' · '),
+    title: s.name,
+    trailing: client.canToggleSites && !s.project
+        ? Switch(value: s.active, onChanged: (v) => _toggle(context, s, v))
+        : null,
+    children: [
+      const SizedBox(height: 2),
+      Text(
+        s.path,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      if (_certificate(s) case final c?)
+        CertificateStatus(c, client: alerts!, reload: reload)
+      else if (s.sslExpires case final date?)
+        ExpiryLabel(date),
+      if (alerts != null)
+        Wrap(
+          spacing: 20,
+          children: [
+            for (final (label, open) in [
+              (tr('Ver tráfico'), widget.openTraffic),
+              (tr('Ver errores'), widget.openErrors),
+            ])
+              TextButton(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 40),
+                  alignment: Alignment.centerLeft,
+                ),
+                onPressed: () => open(s),
+                child: Text(label),
               ),
           ],
         ),

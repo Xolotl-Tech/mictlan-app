@@ -401,6 +401,18 @@ class AlertsClient {
   Future<List<LogLine>> siteErrors(String site) =>
       _lines('errors/', query: {'site': site});
 
+  /// Con qué está hecho cada sitio, por su nombre. Solo trae los que el
+  /// servidor pudo averiguar.
+  Future<Map<String, SiteTech>> siteTechs() async {
+    final sites = (await _extra('GET', 'tech/', 'sites'))['sites']! as List;
+    final techs = SiteTech.values.asNameMap();
+    return {
+      for (final s in sites)
+        if (s case {'name': final String name, 'tech': final String tech})
+          name: ?techs[tech],
+    };
+  }
+
   /// Un registro de visitas grande puede tardar en leerse.
   Future<SiteTraffic> siteTraffic(String site, HistoryRange range) async =>
       SiteTraffic.fromJson(

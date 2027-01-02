@@ -273,14 +273,22 @@ class AaPanelClient implements PanelClient {
 
   static const _pageSize = 100;
 
-  Future<List<Map<String, dynamic>>> _table(String table) async {
+  Future<List<Map<String, dynamic>>> _table(
+    String table, [
+    Map<String, String> filter = const {},
+  ]) async {
     final all = <Map<String, dynamic>>[];
     for (var page = 1; ; page++) {
       final rows = _rows(
         await _call(
           '/data',
           'getData',
-          params: {'table': table, 'p': '$page', 'limit': '$_pageSize'},
+          params: {
+            'table': table,
+            'p': '$page',
+            'limit': '$_pageSize',
+            ...filter,
+          },
           timeout: const Duration(seconds: 40),
         ),
       );
@@ -294,24 +302,112 @@ class AaPanelClient implements PanelClient {
   }
 
   @override
-  Future<List<Site>> sites() async => [
-    for (final s in await _table('sites'))
-      Site(
-        id: '${s['id']}',
-        name: plainText('${s['name']}'),
-        path: plainText('${s['path'] ?? ''}'),
-        active: '${s['status']}' == '1',
-        detail: [
-          if (RegExp(r'^\d').hasMatch('${s['php_version'] ?? ''}'))
-            'PHP ${s['php_version']}',
-          if (s['ssl'] is Map) 'SSL' else tr('Sin SSL'),
-        ].join(' · '),
-        sslExpires: switch (s['ssl']) {
-          {'notAfter': final String date} => DateTime.tryParse(date),
-          _ => null,
-        },
-      ),
-  ];
+  Future<List<Site>> sites() async {
+    // Sin decir el tipo, aaPanel solo da los sitios PHP y WordPress.
+    final sites = [for (final s in await _table('sites')) _site(s)];
+    if (_prefix != '/v2') return sites;
+    final more = await Future.wait([
+      for (final MapEntry(key: type, value: tech) in _projects.entries)
+        _projectSites(type, tech),
+    ]);
+    return [...sites, for (final list in more) ...list];
+  }
+
+  static const _projects = {
+    'WP2': SiteTech.wordpress,
+    'Node': SiteTech.node,
+    'Python': SiteTech.python,
+    'Go': SiteTech.go,
+    'Java': SiteTech.java,
+    'proxy': SiteTech.proxy,
+  };
+
+  /// Dónde dice el panel si un proyecto está corriendo.
+  static const _running = {
+    'Node': '/project/nodejs/get_project_list',
+    'Python': '/project/python/GetProjectList',
+    'Go': '/project/go/get_project_list',
+  };
+
+  Future<List<Site>> _projectSites(String type, SiteTech tech) async {
+    final List<Map<String, dynamic>> rows;
+    try {
+      rows = [
+        for (final r in await _table('sites', {'project_type': type}))
+          // Una versión que no conoce el filtro repite los sitios PHP.
+          if (r['project_type'] == type) r,
+      ];
+    } on ServerDown {
+      rethrow;
+    } on PanelException {
+      // No todas las versiones tienen todos los tipos.
+      return const [];
+    }
+    final live = <String, Map<String, dynamic>>{};
+    if (_running[type] case final path? when rows.isNotEmpty) {
+      try {
+        final list = _rows(
+          await _call(
+            path,
+            'model',
+            params: const {'p': '1', 'limit': '1000'},
+            timeout: const Duration(seconds: 40),
+          ),
+        );
+        for (final p in list) {
+          live['${p['id']}'] = p;
+        }
+      } on ServerDown {
+        rethrow;
+      } on PanelException {
+        // Sin esto se queda el estado que guarda el panel.
+      }
+    }
+    return [
+      for (final r in rows)
+        _site(r, tech: tech, project: true, live: live['${r['id']}']),
+    ];
+  }
+
+  static Site _site(
+    Map<String, dynamic> s, {
+    SiteTech? tech,
+    bool project = false,
+    Map<String, dynamic>? live,
+  }) {
+    final php = RegExp(r'^\d').hasMatch('${s['php_version'] ?? ''}');
+    final ssl = s['ssl'] is Map ? s['ssl'] : live?['ssl'];
+    return Site(
+      id: '${s['id']}',
+      name: plainText('${s['name']}'),
+      path: plainText('${s['path'] ?? ''}'),
+      active: switch (live?['run']) {
+        null => '${s['status']}' == '1',
+        final bool run => run,
+        final List pids => pids.isNotEmpty,
+        _ => true,
+      },
+      project: project,
+      tech:
+          tech ??
+          (s['project_type'] == 'WP'
+              ? SiteTech.wordpress
+              // "Other" es un PHP que no instaló el panel.
+              : php || s['php_version'] == 'Other'
+              ? SiteTech.php
+              : SiteTech.static),
+      runtime: switch (live?['project_config']) {
+        {'nodejs_version': final String v} when v.isNotEmpty => 'Node $v',
+        _ when php => 'PHP ${s['php_version']}',
+        _ => '',
+      },
+      detail: ssl is Map ? 'SSL' : tr('Sin SSL'),
+      sslExpires: switch (ssl) {
+        {'notAfter': final String date} => DateTime.tryParse(date),
+        _ => null,
+      },
+    );
+  }
 
   @override
   Future<void> setSiteActive(Site site, bool active) => _call(

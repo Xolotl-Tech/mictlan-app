@@ -1,6 +1,7 @@
 import 'package:mictlan/panels/alerts.dart';
 import 'package:mictlan/panels/docker.dart';
 import 'package:mictlan/panels/history.dart';
+import 'package:mictlan/panels/models.dart';
 import 'package:mictlan/panels/server_logs.dart';
 import 'package:mictlan/panels/traffic.dart';
 
@@ -129,6 +130,11 @@ class FakeAlerts implements AlertsClient {
     if (logs case final List<LogLine> l) return l;
     throw logs;
   }
+
+  Map<String, SiteTech> techs = const {};
+
+  @override
+  Future<Map<String, SiteTech>> siteTechs() async => techs;
 
   List<PanelTask> taskList = const [];
 

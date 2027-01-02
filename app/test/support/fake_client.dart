@@ -71,14 +71,26 @@ class FakeClient implements PanelClient {
       name: 'tienda.ejemplo.com',
       path: '/www/wwwroot/tienda.ejemplo.com',
       active: true,
-      detail: 'PHP 8.2 · SSL',
+      runtime: 'PHP 8.2',
+      detail: 'SSL',
     ),
     Site(
       id: '2',
       name: 'blog.ejemplo.com',
       path: '/www/wwwroot/blog.ejemplo.com',
       active: false,
+      tech: SiteTech.static,
       detail: 'Sin SSL',
+    ),
+    Site(
+      id: '3',
+      name: 'api',
+      path: '/www/wwwroot/api',
+      active: true,
+      tech: SiteTech.node,
+      runtime: 'Node v22.11.0',
+      detail: 'Sin SSL',
+      project: true,
     ),
   ];
 

@@ -186,14 +186,39 @@ class PanelService {
   final String version;
 }
 
+/// Con qué está hecho un sitio, en el orden en que se enseñan.
+enum SiteTech {
+  wordpress('WordPress'),
+  php('PHP'),
+  node('Node.js'),
+  python('Python'),
+  go('Go'),
+  java('Java'),
+  docker('Docker'),
+  proxy('Proxy inverso'),
+  static('Estático');
+
+  const SiteTech(this._label);
+  final String _label;
+
+  String get label => switch (this) {
+    proxy => tr('Proxy inverso'),
+    static => tr('Estático'),
+    _ => _label,
+  };
+}
+
 class Site {
   const Site({
     required this.id,
     required this.name,
     required this.path,
     required this.active,
+    this.tech = SiteTech.php,
+    this.runtime = '',
     this.detail = '',
     this.sslExpires,
+    this.project = false,
   });
   final String id;
   final String name;
@@ -202,7 +227,32 @@ class Site {
   /// Cuándo vence su certificado, si el panel lo dice.
   final DateTime? sslExpires;
   final bool active;
+  final SiteTech tech;
+
+  /// La versión con la que corre, por ejemplo `PHP 8.2`.
+  final String runtime;
   final String detail;
+
+  /// Un proyecto del panel (Node, Python…): no se pausa como un sitio.
+  final bool project;
+
+  /// Lo que el servidor averiguó viendo el sitio, que el panel no sabe. De un
+  /// proyecto el panel sí sabe qué es.
+  Site seenAs(SiteTech? seen) {
+    if (seen == null || seen == tech) return this;
+    if (project && tech != SiteTech.proxy) return this;
+    return Site(
+      id: id,
+      name: name,
+      path: path,
+      active: active,
+      tech: seen,
+      runtime: seen == SiteTech.wordpress ? runtime : '',
+      detail: detail,
+      sslExpires: sslExpires,
+      project: project,
+    );
+  }
 }
 
 class PanelDatabase {

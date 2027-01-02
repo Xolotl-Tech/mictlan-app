@@ -237,6 +237,18 @@ ThemeData buildTheme(Brightness brightness) {
         ),
       ),
     ),
+    chipTheme: ChipThemeData(
+      side: BorderSide.none,
+      shape: pill,
+      labelStyle: text.labelLarge?.copyWith(
+        color: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? colors.accent : muted,
+        ),
+      ),
+      color: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? tint : group,
+      ),
+    ),
     switchTheme: SwitchThemeData(
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       thumbColor: WidgetStateProperty.resolveWith(

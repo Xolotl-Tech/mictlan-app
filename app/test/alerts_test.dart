@@ -605,6 +605,22 @@ void main() {
       expect(niceTop(90 * 1024), 100 * 1024);
     });
 
+    testWidgets('sitios separados por tecnología', (t) async {
+      await open(t, alertState([]));
+      alerts.techs = {'blog.ejemplo.com': SiteTech.python};
+      await tap(t, find.text('Sitios'));
+      for (final s in ['Todos 3', 'PHP 1', 'Node.js 1', 'Python 1']) {
+        expect(find.text(s), findsOneWidget);
+      }
+      // Un proyecto no se pausa desde aquí.
+      expect(find.byType(Switch), findsNWidgets(2));
+      await tap(t, find.text('Python 1'));
+      expect(find.text('blog.ejemplo.com'), findsOneWidget);
+      expect(find.text('tienda.ejemplo.com'), findsNothing);
+      await tap(t, find.text('Todos 3'));
+      expect(find.text('tienda.ejemplo.com'), findsOneWidget);
+    });
+
     testWidgets('renovar un SSL desde Sitios', (t) async {
       await loadFonts(t);
       await open(t, alertState([]));

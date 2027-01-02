@@ -890,6 +890,9 @@ const chinese = <String, String>{
   'Aviso': '警告',
   'Información': '信息',
   'En línea, casi lleno': '在线，即将占满',
+  'Todos': '全部',
+  'Proxy inverso': '反向代理',
+  'Estático': '静态',
   'Este sitio no guarda un registro de visitas propio. Actívalo en su configuración para ver el tráfico.':
       '此网站没有单独的访问日志。请在其配置中启用后再查看流量。',
   'No se pudo leer el registro de visitas.': '无法读取访问日志。',

@@ -221,10 +221,13 @@ class TezcapanelClient implements PanelClient {
         name: '${s['domain']}',
         path: '${s['rootPath'] ?? ''}',
         active: s['active'] == true,
-        detail: [
-          if ('${s['phpVersion'] ?? ''}'.isNotEmpty) 'PHP ${s['phpVersion']}',
-          if (s['ssl'] == true) 'SSL' else tr('Sin SSL'),
-        ].join(' · '),
+        tech: '${s['phpVersion'] ?? ''}'.isEmpty
+            ? SiteTech.static
+            : SiteTech.php,
+        runtime: '${s['phpVersion'] ?? ''}'.isEmpty
+            ? ''
+            : 'PHP ${s['phpVersion']}',
+        detail: s['ssl'] == true ? 'SSL' : tr('Sin SSL'),
       ),
   ];
 

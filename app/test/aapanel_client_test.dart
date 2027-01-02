@@ -71,7 +71,8 @@ void main() {
   test('pausar y activar un sitio cambia su estado', () async {
     await start();
     var sites = await client.sites();
-    expect(sites.first.detail, 'PHP 8.2 · SSL');
+    expect((sites.first.runtime, sites.first.detail), ('PHP 8.2', 'SSL'));
+    expect(sites.map((s) => s.tech), [SiteTech.php, SiteTech.static]);
     expect(sites.last.detail, 'Sin SSL');
     await client.setSiteActive(sites.first, false);
     expect(panel.actions.single['name'], 'sitio1.com');
@@ -79,6 +80,60 @@ void main() {
     expect(sites.first.active, isFalse);
     await client.setSiteActive(sites.first, true);
     expect((await client.sites()).first.active, isTrue);
+  });
+
+  test('trae también los proyectos, y dice si corren', () async {
+    await start();
+    panel.projects.addAll({
+      'Node': [
+        {
+          'id': 7,
+          'name': 'api',
+          'run': [41],
+          'project_config': {'nodejs_version': 'v22.11.0'},
+        },
+        {'id': 8, 'name': 'cola', 'run': false},
+      ],
+      // Este panel no dice si los de Python corren: vale lo que guarda.
+      'Python': [
+        {'id': 9, 'name': 'bot'},
+      ],
+      'proxy': [
+        {'id': 10, 'name': 'a.mx'},
+      ],
+    });
+    final sites = (await client.sites()).where((s) => s.project);
+    expect(sites.map((s) => (s.name, s.tech, s.active, s.runtime)), [
+      ('api', SiteTech.node, true, 'Node v22.11.0'),
+      ('cola', SiteTech.node, false, ''),
+      ('bot', SiteTech.python, true, ''),
+      ('a.mx', SiteTech.proxy, true, ''),
+    ]);
+  });
+
+  test('la API antigua solo da sus sitios, sin repetirlos', () async {
+    await start(legacy: true);
+    expect(await client.sites(), hasLength(2));
+  });
+
+  test('lo que ve el servidor corrige al panel, salvo en proyectos', () {
+    Site site(SiteTech tech, {bool project = false}) => Site(
+      id: '1',
+      name: 'a',
+      path: '',
+      active: true,
+      tech: tech,
+      runtime: 'PHP 8.2',
+      project: project,
+    );
+    final node = site(SiteTech.php).seenAs(SiteTech.node);
+    expect((node.tech, node.runtime), (SiteTech.node, ''));
+    final wp = site(SiteTech.php).seenAs(SiteTech.wordpress);
+    expect((wp.tech, wp.runtime), (SiteTech.wordpress, 'PHP 8.2'));
+    final project = site(SiteTech.node, project: true);
+    expect(project.seenAs(SiteTech.proxy).tech, SiteTech.node);
+    final proxy = site(SiteTech.proxy, project: true);
+    expect(proxy.seenAs(SiteTech.python).tech, SiteTech.python);
   });
 
   for (final n in [0, 100, 250]) {

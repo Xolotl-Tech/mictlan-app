@@ -920,6 +920,9 @@ const english = <String, String>{
   'Aviso': 'Warning',
   'Información': 'Information',
   'En línea, casi lleno': 'Online, almost full',
+  'Todos': 'All',
+  'Proxy inverso': 'Reverse proxy',
+  'Estático': 'Static',
   'Este sitio no guarda un registro de visitas propio. Actívalo en su configuración para ver el tráfico.': 'This site does not keep its own access log. Turn it on in its configuration to see the traffic.',
   'No se pudo leer el registro de visitas.':
       'The access log could not be read.',
