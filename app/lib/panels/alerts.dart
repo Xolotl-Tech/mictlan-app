@@ -425,6 +425,30 @@ class AlertsClient {
         ),
       );
 
+  /// Lo mismo, pero solo de una dirección y con su detalle.
+  Future<SiteTraffic> visitorTraffic(
+    String site,
+    String ip,
+    HistoryRange range,
+  ) async {
+    final body = await _extra(
+      'GET',
+      'traffic/',
+      'points',
+      query: {'site': site, 'range': range.name, 'ip': ip},
+      timeout: const Duration(seconds: 60),
+    );
+    // La 2.7.0 no conoce «ip» y contesta con todo el sitio.
+    if (body['detail'] is! Map) {
+      throw PanelException(
+        tr(
+          'Tu servidor tiene una versión anterior de Mictlan. Actualiza el plugin para ver esto.',
+        ),
+      );
+    }
+    return SiteTraffic.fromJson(body);
+  }
+
   Future<List<LogLine>> _lines(
     String path, {
     Map<String, String>? query,

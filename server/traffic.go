@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/netip"
 	"os"
@@ -31,7 +32,7 @@ var errNoAccessLog = errors.New("el sitio no guarda visitas")
 const (
 	// Lo más que se lee por consulta. Un registro mayor se ve desde más tarde.
 	trafficBytes = 512 << 20
-	trafficIPs   = 50
+	trafficIPs   = 200
 	// Tope de direcciones distintas que se cuentan: un ataque trae millones.
 	trafficDistinct = 200_000
 )
@@ -64,6 +65,8 @@ type siteVisits struct {
 	Hidden int64     `json:"hidden"`
 	IPs    []visitor `json:"ips"`
 
+	Detail *visitDetail `json:"detail,omitempty"` // si se pidió una sola IP
+
 	start int64
 	seen  map[netip.Addr]*visitor
 }
@@ -72,9 +75,16 @@ type visit struct {
 	ip    netip.Addr
 	at    int64
 	bytes int64
+	// Trozos de la línea, que solo valen hasta leer la siguiente.
+	request, rest []byte
 }
 
 func siteTraffic(ctx context.Context, root, site string, now time.Time, span, step, budget int64) (*siteVisits, error) {
+	return readTraffic(ctx, root, site, netip.Addr{}, now, span, step, budget)
+}
+
+// readTraffic suma las visitas de un sitio; si only es válida, solo las suyas.
+func readTraffic(ctx context.Context, root, site string, only netip.Addr, now time.Time, span, step, budget int64) (*siteVisits, error) {
 	confs := siteConfs(root, site)
 	if len(confs) == 0 {
 		return nil, errNoSite
@@ -84,6 +94,9 @@ func siteTraffic(ctx context.Context, root, site string, now time.Time, span, st
 		return nil, errNoAccessLog
 	}
 	t := &siteVisits{Now: now.Unix(), Span: span, Step: step, start: now.Unix() - span, seen: map[netip.Addr]*visitor{}}
+	if only.IsValid() {
+		t.Detail = newVisitDetail(only)
+	}
 	t.Points = make([][3]int64, span/step)
 	for i := range t.Points {
 		t.Points[i][0] = t.start + int64(i)*step
@@ -114,6 +127,9 @@ func (t *siteVisits) readAll(ctx context.Context, path string, budget int64) err
 			}
 		}
 		first, read, whole, err := t.readFile(ctx, file, budget)
+		if t.Detail != nil {
+			t.Detail.endFile()
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -267,6 +283,12 @@ func (t *siteVisits) add(v visit) {
 	if v.at < t.start || v.at > t.Now {
 		return
 	}
+	if t.Detail != nil {
+		if v.ip != t.Detail.ip {
+			return
+		}
+		t.Detail.add(v)
+	}
 	p := &t.Points[min((v.at-t.start)/t.Step, int64(len(t.Points)-1))]
 	p[1]++
 	p[2] += v.bytes
@@ -286,6 +308,9 @@ func (t *siteVisits) add(v visit) {
 }
 
 func (t *siteVisits) finish() {
+	if t.Detail != nil {
+		t.Detail.finish()
+	}
 	t.Distinct = len(t.seen)
 	all := make([]*visitor, 0, len(t.seen))
 	for ip, v := range t.seen {
@@ -397,6 +422,7 @@ func parseVisit(line []byte, days *dayCache) (v visit, ok bool) {
 	if end < 0 || len(rest) < end+6 || rest[end+1] != ' ' || rest[end+5] != ' ' {
 		return v, false
 	}
+	v.request, v.rest = rest[:end], rest[end+2:]
 	rest = rest[end+6:] // detrás de «" 200 »
 	for _, c := range rest {
 		if c < '0' || c > '9' {
@@ -462,13 +488,29 @@ func trafficHandler(root string) http.Handler {
 			linkError(w, http.StatusBadRequest, "bad-request")
 			return
 		}
+		var only netip.Addr
+		if text := r.FormValue("ip"); text != "" {
+			var err error
+			if only, err = netip.ParseAddr(text); err != nil {
+				linkError(w, http.StatusBadRequest, "bad-request")
+				return
+			}
+			only = only.Unmap().WithZone("")
+		}
 		select {
 		case busy <- struct{}{}:
 			defer func() { <-busy }()
 		case <-r.Context().Done():
 			return
 		}
-		t, err := siteTraffic(r.Context(), root, r.FormValue("site"), time.Now(), v.span, v.step, trafficBytes)
+		var owner func() ipOwner
+		if only.IsValid() && via(only) == "" {
+			owner = lookupOwner(r.Context(), net.DefaultResolver, only)
+		}
+		t, err := readTraffic(r.Context(), root, r.FormValue("site"), only, time.Now(), v.span, v.step, trafficBytes)
+		if err == nil && owner != nil {
+			t.Detail.Owner = owner()
+		}
 		switch {
 		case r.Context().Err() != nil:
 		case errors.Is(err, errNoSite):
