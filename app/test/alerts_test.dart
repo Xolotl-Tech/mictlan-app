@@ -590,6 +590,13 @@ void main() {
       await tap(t, find.text('Ver errores').first);
       expect(find.text('tienda.ejemplo.com'), findsOneWidget);
       expect(find.textContaining('Sin errores'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+
+      alerts.onTraffic = (_) => const PanelException('Sin registro.');
+      await tap(t, find.text('Ver tráfico').first);
+      expect(alerts.calls.last, 'traffic tienda.ejemplo.com day');
+      expect(find.text('Sin registro.'), findsOneWidget);
     });
 
     test('ejes redondos', () {

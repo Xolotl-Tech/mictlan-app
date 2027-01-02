@@ -4,6 +4,7 @@ import '../panels/history.dart';
 import '../panels/models.dart';
 import '../panels/panel_client.dart';
 import '../panels/server_logs.dart';
+import '../panels/traffic.dart';
 
 /// Comprueba quién pide un cambio, o lanza si no es el dueño del teléfono.
 typedef Verify = Future<T> Function<T>(Future<T> Function() change);
@@ -69,6 +70,9 @@ class GuardedAlerts implements AlertsClient {
   Future<List<LogLine>> siteErrors(String site) => _alerts.siteErrors(site);
   @override
   Future<Map<String, SiteTech>> siteTechs() => _alerts.siteTechs();
+  @override
+  Future<SiteTraffic> siteTraffic(String site, HistoryRange range) =>
+      _alerts.siteTraffic(site, range);
   @override
   Future<List<SiteCertificate>> certificates() => _alerts.certificates();
 

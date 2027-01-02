@@ -40,6 +40,7 @@ found anything.
 - In English, Spanish and Chinese, with a light or dark theme.
 - Files of an aaPanel server: view and download them, read-only.
 - Copies of your backups in Pixqui Cloud or any Nextcloud, encrypted before they leave the server.
+- Each site's traffic for up to 30 days, and the IP addresses it comes from.
 - Each site's error log, scheduled tasks, and an alert when an aaPanel backup fails.
 - It warns you before a site's SSL certificate expires. If aaPanel got it from
   Let's Encrypt, a button renews it.

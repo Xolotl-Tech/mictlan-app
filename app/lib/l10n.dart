@@ -249,6 +249,8 @@ const serverTexts = <String>[
   'Ese token no ve ningún dominio. Dale permiso Zone, Read.',
   'No encontré la configuración de este sitio en Nginx ni en Apache.',
   'No se pudo leer el registro de errores.',
+  'Este sitio no guarda un registro de visitas propio. Actívalo en su configuración para ver el tráfico.',
+  'No se pudo leer el registro de visitas.',
   'Venció el SSL de {0}',
   'Los visitantes ven un aviso de sitio no seguro, o no pueden entrar.',
   'El SSL de {0} vence en menos de una hora',

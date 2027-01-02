@@ -893,4 +893,31 @@ const chinese = <String, String>{
   'Todos': '全部',
   'Proxy inverso': '反向代理',
   'Estático': '静态',
+  'Este sitio no guarda un registro de visitas propio. Actívalo en su configuración para ver el tráfico.':
+      '此网站没有单独的访问日志。请在其配置中启用后再查看流量。',
+  'No se pudo leer el registro de visitas.': '无法读取访问日志。',
+  'Ver tráfico': '查看流量',
+  'Tráfico': '流量',
+  'Solicitudes': '请求数',
+  'Datos enviados': '发送的数据',
+  'IPs distintas': '不同 IP 数',
+  'De dónde vienen': '访问来源',
+  'Total de {0}': '{0}总计',
+  'Total desde el {0}': '自{0}起总计',
+  '{0} a {1}': '{0} 至 {1}',
+  '{0}: {1}, máximo {2}': '{0}：{1}，最高 {2}',
+  '{0} % de las solicitudes': '占请求的 {0}%',
+  'menos de 1 % de las solicitudes': '占请求不到 1%',
+  'última: {0}': '最近：{0}',
+  'Cloudflare, no un visitante': 'Cloudflare，并非访客',
+  'Este servidor o su red': '本服务器或其网络',
+  '{0} copiada.': '已复制 {0}。',
+  'Nadie visitó este sitio en {0}.': '{0}没有人访问此网站。',
+  '{0} % de las solicitudes llegaron por Cloudflare u otro intermediario, y el registro guarda su IP, no la de quien visita.':
+      '{0}% 的请求经过 Cloudflare 或其他代理，日志记录的是代理的 IP，而不是访客的 IP。',
+  'Las {0} que más solicitudes hicieron. Toca una para copiarla.':
+      '请求最多的 {0} 个。点按即可复制。',
+  'Toca una para copiarla.': '点按即可复制。',
+  'Cuenta lo que el sitio anota en su registro de visitas. aaPanel normalmente no anota imágenes, estilos ni scripts.':
+      '统计网站访问日志中的记录。aaPanel 通常不记录图片、样式和脚本。',
 };
