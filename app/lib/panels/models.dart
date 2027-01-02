@@ -219,6 +219,7 @@ class Site {
     this.detail = '',
     this.sslExpires,
     this.project = false,
+    this.canToggle = true,
   });
   final String id;
   final String name;
@@ -233,8 +234,12 @@ class Site {
   final String runtime;
   final String detail;
 
-  /// Un proyecto del panel (Node, Python…): no se pausa como un sitio.
+  /// Un proyecto del panel (Node, Python…): un programa que se prende y se
+  /// apaga, no un sitio que se pausa.
   final bool project;
+
+  /// Falso si el panel no sabe prenderlo, o no dijo si está corriendo.
+  final bool canToggle;
 
   /// Lo que el servidor averiguó viendo el sitio, que el panel no sabe. De un
   /// proyecto el panel sí sabe qué es.
@@ -251,6 +256,7 @@ class Site {
       detail: detail,
       sslExpires: sslExpires,
       project: project,
+      canToggle: canToggle,
     );
   }
 }

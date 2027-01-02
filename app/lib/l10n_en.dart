@@ -948,4 +948,9 @@ const english = <String, String>{
       'The {0} with the most requests. Tap one to copy it.',
   'Toca una para copiarla.': 'Tap one to copy it.',
   'Cuenta lo que el sitio anota en su registro de visitas. aaPanel normalmente no anota imágenes, estilos ni scripts.': 'Counts what the site writes in its access log. aaPanel usually leaves out images, styles and scripts.',
+  '¿Apagar {0}?': 'Turn off {0}?',
+  'El programa se detiene y lo que dependa de él deja de funcionar hasta que lo vuelvas a prender.': 'The program stops, and whatever depends on it stops working until you turn it back on.',
+  'Apagar': 'Turn off',
+  '{0} apagado.': '{0} is off.',
+  'aaPanel ya no tiene este proyecto.': 'aaPanel no longer has this project.',
 };

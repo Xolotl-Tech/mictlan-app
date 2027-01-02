@@ -920,4 +920,10 @@ const chinese = <String, String>{
   'Toca una para copiarla.': '点按即可复制。',
   'Cuenta lo que el sitio anota en su registro de visitas. aaPanel normalmente no anota imágenes, estilos ni scripts.':
       '统计网站访问日志中的记录。aaPanel 通常不记录图片、样式和脚本。',
+  '¿Apagar {0}?': '要关闭 {0} 吗？',
+  'El programa se detiene y lo que dependa de él deja de funcionar hasta que lo vuelvas a prender.':
+      '程序将停止，依赖它的功能在重新开启之前都无法使用。',
+  'Apagar': '关闭',
+  '{0} apagado.': '{0} 已关闭。',
+  'aaPanel ya no tiene este proyecto.': 'aaPanel 中已没有此项目。',
 };
